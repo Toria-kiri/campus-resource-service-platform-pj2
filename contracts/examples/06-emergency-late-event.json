@@ -1,0 +1,157 @@
+{
+  "scenario": "M3在09:10确认，M1在09:40收到；按09:10更正而非到达时刻；202接收不是取消已完成",
+  "steps": [
+    {
+      "operationId": "D10",
+      "serverClock": "2026-11-30T09:10:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/restrictions",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "stop-demo-01"
+        },
+        "body": {
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "roomId": "101",
+          "kind": "EMERGENCY_STOP",
+          "effectiveAt": "2026-11-30T09:10:00+08:00",
+          "endAt": null,
+          "publicReason": "照明电路安全检查，教室临时停用",
+          "delegation": {
+            "actorId": "admin-demo-01",
+            "authorizationRef": "synthetic-resource-controller"
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "restrictionId": "restriction-demo-01",
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "roomId": "101",
+          "kind": "EMERGENCY_STOP",
+          "effectiveAt": "2026-11-30T09:10:00+08:00",
+          "endAt": null,
+          "createdAt": "2026-11-30T09:10:01+08:00",
+          "releasedAt": null,
+          "publicReason": "照明电路安全检查，教室临时停用",
+          "status": "ESTABLISHED",
+          "revision": 1,
+          "coordinationId": "coordination-demo-01"
+        },
+        "headers": {
+          "X-Request-Id": "stop-demo-01"
+        }
+      }
+    },
+    {
+      "operationId": "M114",
+      "serverClock": "2026-11-30T09:40:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/m1/restriction-events",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "deliver-demo-m1"
+        },
+        "body": {
+          "eventId": "event-demo-m1",
+          "eventType": "ESTABLISHED",
+          "restrictionId": "restriction-demo-01",
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "roomId": "101",
+          "revision": 1,
+          "effectiveAt": "2026-11-30T09:10:00+08:00",
+          "endAt": null,
+          "recordedAt": "2026-11-30T09:10:01+08:00",
+          "publicReason": "照明电路安全检查，教室临时停用",
+          "recipientModule": "M1",
+          "coordinationId": "coordination-demo-01"
+        }
+      },
+      "response": {
+        "status": 202,
+        "body": {
+          "eventId": "event-demo-m1",
+          "module": "M1",
+          "status": "ACCEPTED",
+          "receivedAt": "2026-11-30T09:40:00+08:00",
+          "updatedAt": "2026-11-30T09:40:00+08:00"
+        },
+        "headers": {
+          "X-Request-Id": "deliver-demo-m1",
+          "Location": "/service/v1/m1/restriction-events/event-demo-m1/receipt"
+        }
+      }
+    },
+    {
+      "operationId": "M115",
+      "serverClock": "2026-11-30T09:40:10+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/service/v1/m1/restriction-events/event-demo-m1/receipt",
+        "headers": {
+          "Authorization": "<service-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "eventId": "event-demo-m1",
+          "module": "M1",
+          "status": "COMPLETED",
+          "receivedAt": "2026-11-30T09:40:00+08:00",
+          "updatedAt": "2026-11-30T09:40:10+08:00"
+        },
+        "headers": {
+          "X-Request-Id": "query-example-correlation"
+        }
+      }
+    },
+    {
+      "operationId": "M106",
+      "serverClock": "2026-11-30T09:40:11+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/m1/reservations/res-demo-01",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "reservationId": "res-demo-01",
+          "roomId": "101",
+          "seatId": "10115",
+          "startAt": "2026-11-30T09:00:00+08:00",
+          "endAt": "2026-11-30T11:00:00+08:00",
+          "status": "SYSTEM_CANCELLED",
+          "version": 3,
+          "checkedInAt": null,
+          "actualEndAt": "2026-11-30T09:10:00+08:00",
+          "cancelReason": "照明电路安全检查，教室临时停用",
+          "allowedActions": [
+            "VIEW"
+          ]
+        },
+        "headers": {
+          "X-Request-Id": "query-example-correlation"
+        }
+      }
+    }
+  ]
+}

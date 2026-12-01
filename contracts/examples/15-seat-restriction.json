@@ -1,0 +1,99 @@
+{
+  "scenario": "Independent fixtures: single-seat restriction and missing seatId. Scope effects require A15 real integration verification.",
+  "steps": [
+    {
+      "operationId": "D10",
+      "serverClock": "2026-11-30T09:10:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/restrictions",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "single-seat-stop"
+        },
+        "body": {
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "roomId": "202",
+          "kind": "EMERGENCY_STOP",
+          "effectiveAt": "2026-11-30T09:10:00+08:00",
+          "endAt": null,
+          "publicReason": "照明电路安全检查，教室临时停用",
+          "delegation": {
+            "actorId": "admin-demo-01",
+            "authorizationRef": "synthetic-resource-controller"
+          },
+          "scope": "SEAT",
+          "seatId": "20201"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "restrictionId": "restriction-demo-01",
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "roomId": "202",
+          "kind": "EMERGENCY_STOP",
+          "effectiveAt": "2026-11-30T09:10:00+08:00",
+          "endAt": null,
+          "createdAt": "2026-11-30T09:10:01+08:00",
+          "releasedAt": null,
+          "publicReason": "照明电路安全检查，教室临时停用",
+          "status": "ESTABLISHED",
+          "revision": 1,
+          "coordinationId": "coordination-demo-01",
+          "scope": "SEAT",
+          "seatId": "20201"
+        },
+        "headers": {
+          "X-Request-Id": "stop-demo-01"
+        }
+      }
+    },
+    {
+      "operationId": "D10",
+      "serverClock": "2026-11-30T09:10:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/restrictions",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "missing-seat"
+        },
+        "body": {
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "roomId": "202",
+          "kind": "EMERGENCY_STOP",
+          "effectiveAt": "2026-11-30T09:10:00+08:00",
+          "endAt": null,
+          "publicReason": "照明电路安全检查，教室临时停用",
+          "delegation": {
+            "actorId": "admin-demo-01",
+            "authorizationRef": "synthetic-resource-controller"
+          },
+          "scope": "SEAT"
+        }
+      },
+      "response": {
+        "status": 422,
+        "body": {
+          "code": "VALIDATION_ERROR",
+          "message": "SEAT scope requires seatId",
+          "requestId": "missing-seat"
+        }
+      },
+      "requestSchemaExpectedValid": false
+    }
+  ]
+}

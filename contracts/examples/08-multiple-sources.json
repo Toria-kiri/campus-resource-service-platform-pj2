@@ -1,0 +1,90 @@
+{
+  "scenario": "解除工单A后B仍有效；查询结果不泄露B工单全文",
+  "steps": [
+    {
+      "operationId": "D12",
+      "serverClock": "2026-11-30T12:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/restrictions/restriction-demo-01/release",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "release-a-demo"
+        },
+        "body": {
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "expectedRevision": 1,
+          "releasedAt": "2026-11-30T12:00:00+08:00",
+          "recoveryRef": "recovery-demo-01",
+          "delegation": {
+            "actorId": "admin-demo-01",
+            "authorizationRef": "synthetic-resource-controller"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "restrictionId": "restriction-demo-01",
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "roomId": "101",
+          "kind": "EMERGENCY_STOP",
+          "effectiveAt": "2026-11-30T09:10:00+08:00",
+          "endAt": null,
+          "createdAt": "2026-11-30T09:10:01+08:00",
+          "releasedAt": "2026-11-30T12:00:00+08:00",
+          "publicReason": "照明电路安全检查，教室临时停用",
+          "status": "RELEASED",
+          "revision": 2,
+          "coordinationId": "event-demo-m1"
+        },
+        "headers": {
+          "X-Request-Id": "release-a-demo"
+        }
+      }
+    },
+    {
+      "operationId": "D06",
+      "serverClock": "2026-11-30T12:00:02+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/availability?roomId=101&startAt=2026-11-30T12%3A00%3A00%2B08%3A00&endAt=2026-11-30T13%3A00%3A00%2B08%3A00",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-11-30T12:00:00+08:00",
+          "endAt": "2026-11-30T13:00:00+08:00",
+          "available": false,
+          "asOf": "2026-11-30T12:00:02+08:00",
+          "resourceRevision": 8,
+          "segments": [
+            {
+              "startAt": "2026-11-30T12:00:00+08:00",
+              "endAt": null,
+              "kind": "RESTRICTION",
+              "publicReason": "另一项安全维修仍未完成",
+              "blocking": true
+            }
+          ],
+          "personalReservationCount": null
+        },
+        "headers": {
+          "X-Request-Id": "query-example-correlation"
+        }
+      }
+    }
+  ]
+}

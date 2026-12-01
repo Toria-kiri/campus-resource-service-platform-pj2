@@ -1,0 +1,236 @@
+{
+  "scenario": "十个新增操作的独立合成夹具；不是同一用户依次操作。账号及邮箱均为虚构值，不规定真实学号/学校域名。",
+  "steps": [
+    {
+      "operationId": "D32",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/d/accounts/students",
+        "headers": {
+          "Idempotency-Key": "synthetic-d32"
+        },
+        "body": {
+          "studentNumber": "synthetic-student",
+          "password": "synthetic-only-password",
+          "email": "synthetic@example.invalid"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "userId": "student-demo",
+          "studentNumber": "synthetic-student",
+          "email": "synthetic@example.invalid"
+        }
+      }
+    },
+    {
+      "operationId": "D33",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/d/sessions",
+        "headers": {
+          "Idempotency-Key": "synthetic-d33"
+        },
+        "body": {
+          "account": "synthetic-student",
+          "password": "synthetic-only-password"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "userId": "student-demo",
+          "expiresAt": "2026-12-01T23:00:00+08:00",
+          "csrfToken": "synthetic-csrf"
+        }
+      }
+    },
+    {
+      "operationId": "D34",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/d/sessions/logout",
+        "headers": {
+          "Idempotency-Key": "synthetic-d34",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "loggedOut": true
+        }
+      }
+    },
+    {
+      "operationId": "D35",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/rooms/101/check-in-code",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "roomId": "101",
+          "code": "012345",
+          "validDate": "2026-12-01",
+          "expiresAt": "2026-12-02T00:00:00+08:00"
+        }
+      }
+    },
+    {
+      "operationId": "D36",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/notifications/my?page=1&size=20",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "notificationId": "notice-demo",
+              "title": "预约提醒",
+              "content": "请查看本人预约。",
+              "businessModule": "M1",
+              "businessId": "res-demo",
+              "createdAt": "2026-12-01T08:45:00+08:00",
+              "readAt": null
+            }
+          ],
+          "page": 1,
+          "size": 20,
+          "hasMore": false
+        }
+      }
+    },
+    {
+      "operationId": "D37",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/notifications/unread-count",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "count": 1
+        }
+      }
+    },
+    {
+      "operationId": "D38",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/d/notifications/notice-demo/read",
+        "headers": {
+          "Idempotency-Key": "synthetic-d38",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "notificationId": "notice-demo",
+          "title": "预约提醒",
+          "content": "请查看本人预约。",
+          "businessModule": "M1",
+          "businessId": "res-demo",
+          "createdAt": "2026-12-01T08:45:00+08:00",
+          "readAt": "2026-12-01T08:46:00+08:00"
+        }
+      }
+    },
+    {
+      "operationId": "D39",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/v1/d/users/student-demo/email",
+        "headers": {
+          "Idempotency-Key": "synthetic-d39",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "expectedVersion": 1,
+          "email": "synthetic@example.invalid"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "userId": "student-demo",
+          "email": "synthetic@example.invalid",
+          "version": 2
+        }
+      }
+    },
+    {
+      "operationId": "M116",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/m1/admin/violations?subjectId=student-demo&page=1&size=20",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "violationId": "violation-demo",
+              "reservationId": "res-demo",
+              "month": "2026-12",
+              "occurredAt": "2026-12-01T09:16:00+08:00",
+              "corrected": false,
+              "correctionReason": null
+            }
+          ],
+          "page": 1,
+          "size": 20,
+          "hasMore": false
+        }
+      }
+    },
+    {
+      "operationId": "M117",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m1/admin/violations/violation-demo/correction",
+        "headers": {
+          "Idempotency-Key": "synthetic-m117",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "reason": "核实停用误判"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "violationId": "violation-demo",
+          "reservationId": "res-demo",
+          "month": "2026-12",
+          "occurredAt": "2026-12-01T09:16:00+08:00",
+          "corrected": true,
+          "correctionReason": "核实停用误判",
+          "correctedBy": "admin-demo",
+          "correctedAt": "2026-12-01T10:00:00+08:00"
+        }
+      }
+    }
+  ]
+}

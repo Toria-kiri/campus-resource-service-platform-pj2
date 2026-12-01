@@ -1,0 +1,3674 @@
+{
+  "components": {
+    "schemas": {
+      "Id": {
+        "type": "string",
+        "description": "不透明、区分大小写的稳定ID；格式/长度本身不赋予权限",
+        "minLength": 1
+      },
+      "Timestamp": {
+        "type": "string",
+        "description": "RFC3339且须含时区；校园规则按Asia/Shanghai，实际时刻不取整",
+        "format": "date-time",
+        "pattern": "(Z|[+-]\\d{2}:\\d{2})$"
+      },
+      "NullableTimestamp": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "Date": {
+        "type": "string",
+        "format": "date"
+      },
+      "Version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "Purpose": {
+        "type": "string",
+        "enum": [
+          "PERSONAL",
+          "WHOLE_ROOM",
+          "REPAIR"
+        ]
+      },
+      "OperationStatus": {
+        "type": "string",
+        "enum": [
+          "QUEUED",
+          "IN_FLIGHT",
+          "RESULT_UNKNOWN",
+          "SUCCEEDED",
+          "FAILED",
+          "CANCELLED"
+        ]
+      },
+      "FieldError": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "错误码字典见conventions.md"
+          },
+          "message": {
+            "type": "string",
+            "description": "脱敏公开信息"
+          },
+          "requestId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "Source": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "enum": [
+              "M1",
+              "M2",
+              "M3"
+            ]
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "resourceKey": {
+            "type": "string",
+            "description": "调用方持久生成的一条占用/限制代次；同工单可多条，旧来源不可复用",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "module",
+          "businessId",
+          "resourceKey"
+        ],
+        "additionalProperties": false
+      },
+      "Delegation": {
+        "type": "object",
+        "properties": {
+          "authorizationRef": {
+            "type": "string",
+            "description": "由经评审的可信委托/授权链证明，普通用户不能凭此字符串自报身份"
+          },
+          "actorId": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "authorizationRef",
+          "actorId"
+        ],
+        "additionalProperties": false,
+        "description": "仅服务到D，D必须核实该引用绑定服务、操作者、动作及资源。发证与验证机制未决U01。"
+      },
+      "Operation": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "module": {
+            "type": "string",
+            "enum": [
+              "D",
+              "M1",
+              "M2",
+              "M3"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/OperationStatus"
+          },
+          "operationType": {
+            "type": "string"
+          },
+          "targetId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "resultType": {
+            "type": "string"
+          },
+          "resultId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "error": {
+            "$ref": "#/components/schemas/Error"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "statusUrl": {
+            "type": "string",
+            "format": "uri-reference"
+          }
+        },
+        "required": [
+          "requestId",
+          "module",
+          "status",
+          "operationType",
+          "updatedAt",
+          "statusUrl"
+        ],
+        "additionalProperties": false,
+        "description": "操作进度不等于业务状态；SUCCEEDED须可查结果；FAILED有error，未知不得带虚构终局结论。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "FAILED"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        ]
+      },
+      "VersionCommand": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      },
+      "ReasonCommand": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "OpeningWindow": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}$"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "additionalProperties": false,
+        "description": "当日开放区间，结束须晚于开始；假日等日历策略待U06/U08，不默认365日全开。"
+      },
+      "Context": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roomScopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        },
+        "required": [
+          "userId",
+          "permissions",
+          "roomScopes"
+        ],
+        "additionalProperties": false,
+        "description": "Session可信身份；permissions及roomScopes为D只读授权结果，不返回密码、Cookie或其他用户档案。"
+      },
+      "AuthorizationCheck": {
+        "type": "object",
+        "properties": {
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          },
+          "action": {
+            "type": "string"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          }
+        },
+        "required": [
+          "delegation",
+          "action",
+          "roomId"
+        ],
+        "additionalProperties": false
+      },
+      "AuthorizationResult": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "authorizationVersion": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "allowed",
+          "reasonCode",
+          "authorizationVersion"
+        ],
+        "additionalProperties": false,
+        "description": "版本是快照，不能在稍后写入时替代权限重新校验。"
+      },
+      "Room": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "building": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "const": 50
+          },
+          "effectiveCapacity": {
+            "type": "integer",
+            "const": 50
+          },
+          "purposes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Purpose"
+            }
+          },
+          "openingWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningWindow"
+            }
+          },
+          "disabled": {
+            "type": "boolean",
+            "const": false
+          },
+          "archived": {
+            "type": "boolean",
+            "const": false
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "roomId",
+          "code",
+          "name",
+          "building",
+          "capacity",
+          "effectiveCapacity",
+          "purposes",
+          "openingWindows",
+          "disabled",
+          "archived",
+          "version"
+        ],
+        "additionalProperties": false,
+        "description": "U08候选：固定50席，单席维修不减整室容量；openingWindows为全局07:00–22:00只读投影；disabled/archived恒false，不提供管理写入口。"
+      },
+      "Seat": {
+        "type": "object",
+        "properties": {
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "code": {
+            "type": "string"
+          },
+          "hasSocket": {
+            "type": "boolean"
+          },
+          "disabled": {
+            "type": "boolean",
+            "const": false
+          },
+          "archived": {
+            "type": "boolean",
+            "const": false
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "seatId",
+          "roomId",
+          "code",
+          "hasSocket",
+          "disabled",
+          "archived",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "PublicSegment": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "WHOLE_ROOM",
+              "RESTRICTION",
+              "DISABLED",
+              "NOTICE"
+            ]
+          },
+          "publicReason": {
+            "type": "string"
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "SEAT"
+            ],
+            "default": "ROOM"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "kind",
+          "publicReason",
+          "blocking"
+        ],
+        "additionalProperties": false,
+        "description": "保留全部脱敏原因；未知结束限制可为null，不含学生ID/预约ID/内部工单内容。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "SEAT"
+                }
+              },
+              "required": [
+                "scope"
+              ]
+            },
+            "then": {
+              "required": [
+                "seatId"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "seatId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Availability": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "startAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "resourceRevision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSegment"
+            }
+          },
+          "personalReservationCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "x-review-blockers": [
+              "U10"
+            ]
+          }
+        },
+        "required": [
+          "roomId",
+          "startAt",
+          "endAt",
+          "available",
+          "asOf",
+          "resourceRevision",
+          "segments",
+          "personalReservationCount"
+        ],
+        "additionalProperties": false,
+        "description": "查询快照，不代替原子写入。personalReservationCount为查询区间不同个人来源数量候选口径，未审返回null，不是到场人数。seatId查询按个人预约语义；room-only查询按整室语义，单席维修不阻断整室。单席原因标scope/seatId，不能绘制成全室阻断；具体展示投影待D和前端共同评审。"
+      },
+      "PersonalClaimCreate": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "startAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          },
+          "kind": {
+            "const": "PERSONAL"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "subjectId": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "source",
+          "roomId",
+          "startAt",
+          "endAt",
+          "delegation",
+          "kind",
+          "seatId",
+          "subjectId"
+        ],
+        "additionalProperties": false,
+        "description": "仅M1，subjectId须等于经验证委托学生。"
+      },
+      "RoomClaimCreate": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "startAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          },
+          "kind": {
+            "const": "WHOLE_ROOM"
+          },
+          "confirmBefore": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "source",
+          "roomId",
+          "startAt",
+          "endAt",
+          "delegation",
+          "kind",
+          "confirmBefore"
+        ],
+        "additionalProperties": false,
+        "description": "仅M2。confirmBefore必须等于使用日前一天22:00（Asia/Shanghai），D自己推导核对，并在原子建立时检查now<confirmBefore；不按D调用当日重套创建日期窗。"
+      },
+      "ClaimCreate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PersonalClaimCreate"
+          },
+          {
+            "$ref": "#/components/schemas/RoomClaimCreate"
+          }
+        ]
+      },
+      "Claim": {
+        "type": "object",
+        "properties": {
+          "claimId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "WHOLE_ROOM"
+            ]
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "subjectId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "plannedStartAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "plannedEndAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "effectiveStartAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "effectiveEndAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ESTABLISHED",
+              "RELEASED",
+              "EXPIRED"
+            ]
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "confirmedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "claimId",
+          "source",
+          "kind",
+          "roomId",
+          "plannedStartAt",
+          "plannedEndAt",
+          "effectiveStartAt",
+          "effectiveEndAt",
+          "status",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "description": "服务响应仅来源调用方可见；区间到期即失效，不等后台更新status。完全释放可有效起止相等但保留原计划，不能用于新建零时长预约。 WHOLE_ROOM必须返回真实原子建立的confirmedAt，须严格早于其创建confirmBefore；不能用响应到达时刻冒充。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "WHOLE_ROOM"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "required": [
+                "confirmedAt"
+              ]
+            }
+          }
+        ]
+      },
+      "ClaimRelease": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "releaseFrom": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "reasonCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "expectedRevision",
+          "releaseFrom",
+          "reasonCode"
+        ],
+        "additionalProperties": false,
+        "description": "只截短精确来源的剩余区间，不回写其他来源；释放时间由可信业务服务计算。"
+      },
+      "EmergencyRestrictionCreate": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "publicReason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          },
+          "kind": {
+            "const": "EMERGENCY_STOP"
+          },
+          "endAt": {
+            "const": null,
+            "description": "首轮紧急限制持续，实际确认恢复后才解除；已知预计完工也不作为自动失效时间。"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "SEAT"
+            ],
+            "description": "缺省ROOM以兼容旧草案；SEAT必须明确seatId。",
+            "default": "ROOM"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          }
+        },
+        "required": [
+          "source",
+          "roomId",
+          "effectiveAt",
+          "publicReason",
+          "delegation",
+          "kind",
+          "endAt"
+        ],
+        "additionalProperties": false,
+        "description": "首轮effectiveAt为M3后端授权确认时间；null持续停用，不按22点/跨月/预计完工自动解除。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "SEAT"
+                }
+              },
+              "required": [
+                "scope"
+              ]
+            },
+            "then": {
+              "required": [
+                "seatId"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "seatId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "PlannedRestrictionCreate": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "publicReason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          },
+          "kind": {
+            "const": "PLANNED_STOP"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "SEAT"
+            ],
+            "description": "缺省ROOM以兼容旧草案；SEAT必须明确seatId。",
+            "default": "ROOM"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          }
+        },
+        "required": [
+          "source",
+          "roomId",
+          "effectiveAt",
+          "publicReason",
+          "delegation",
+          "kind",
+          "endAt"
+        ],
+        "additionalProperties": false,
+        "description": "未来区间、冲突拒绝；创建不授权P0实际施工。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "SEAT"
+                }
+              },
+              "required": [
+                "scope"
+              ]
+            },
+            "then": {
+              "required": [
+                "seatId"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "seatId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "RestrictionCreate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EmergencyRestrictionCreate"
+          },
+          {
+            "$ref": "#/components/schemas/PlannedRestrictionCreate"
+          }
+        ]
+      },
+      "Restriction": {
+        "type": "object",
+        "properties": {
+          "restrictionId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "EMERGENCY_STOP",
+              "PLANNED_STOP"
+            ]
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "releasedAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "publicReason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ESTABLISHED",
+              "RELEASED"
+            ]
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "coordinationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "SEAT"
+            ],
+            "description": "缺省ROOM以兼容旧草案；SEAT必须明确seatId。",
+            "default": "ROOM"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          }
+        },
+        "required": [
+          "restrictionId",
+          "source",
+          "roomId",
+          "kind",
+          "effectiveAt",
+          "endAt",
+          "createdAt",
+          "releasedAt",
+          "publicReason",
+          "status",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "description": "ESTABLISHED指限制已确认，未来计划须到时才阻断；不能把endAt当安全恢复许可。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "EMERGENCY_STOP"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "required": [
+                "coordinationId"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "SEAT"
+                }
+              },
+              "required": [
+                "scope"
+              ]
+            },
+            "then": {
+              "required": [
+                "seatId"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "seatId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "RestrictionRelease": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "releasedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "recoveryRef": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          }
+        },
+        "required": [
+          "source",
+          "expectedRevision",
+          "releasedAt",
+          "recoveryRef",
+          "delegation"
+        ],
+        "additionalProperties": false,
+        "description": "recoveryRef指M3已持久化的安全确认/合规未开工撤回依据，不由D重新作维修验收。"
+      },
+      "CloseCreate": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "仅精确原创建请求；关闭屏障须与创建串行，检查旧在途，不允许泛化为工单整室清空。"
+      },
+      "CloseResult": {
+        "type": "object",
+        "properties": {
+          "creationRequestId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "creationFenced": {
+            "const": true
+          },
+          "resourceCleared": {
+            "const": true
+          },
+          "closedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "creationRequestId",
+          "source",
+          "creationFenced",
+          "resourceCleared",
+          "closedAt"
+        ],
+        "additionalProperties": false,
+        "description": "仅两项安全保证已持久成立才返回200；202只是关闭仍待确认。"
+      },
+      "NoticeCreate": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "publicReason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          }
+        },
+        "required": [
+          "source",
+          "roomId",
+          "publicReason",
+          "delegation"
+        ],
+        "additionalProperties": false
+      },
+      "Notice": {
+        "type": "object",
+        "properties": {
+          "noticeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "publicReason": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "noticeId",
+          "source",
+          "roomId",
+          "publicReason",
+          "active",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "CodeVerification": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "reservationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "writeOnly": true
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          }
+        },
+        "required": [
+          "roomId",
+          "reservationId",
+          "code",
+          "delegation"
+        ],
+        "additionalProperties": false,
+        "description": "D仅供M1在线核验指定教室当日六位数字码；禁止记录或回显。每天Asia/Shanghai零点轮换，不限制连续错误次数。"
+      },
+      "CodeVerificationResult": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "verifiedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "verificationRef": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "valid",
+          "roomId",
+          "verifiedAt",
+          "verificationRef"
+        ],
+        "additionalProperties": false,
+        "description": "在线核验结果绑定学生、预约、教室及原操作；M1提交签到前重验窗口、版本、当日及有效停用。跨午夜须重新核验；不设计离线可复用凭证。"
+      },
+      "NotificationCreate": {
+        "type": "object",
+        "properties": {
+          "eventKey": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "recipientId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "businessModule": {
+            "type": "string",
+            "enum": [
+              "M1",
+              "M2",
+              "M3"
+            ]
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BEFORE_START",
+              "UNCHECKED_REMINDER",
+              "NO_SHOW",
+              "SYSTEM_CANCELLED",
+              "APPROVAL_RESULT",
+              "APPROVAL_EXPIRED",
+              "APPROVAL_REMINDER",
+              "APPLICATION_CHANGED",
+              "REPAIR_ASSIGNED",
+              "REPAIR_STATUS_CHANGED",
+              "VIOLATION_CORRECTED"
+            ]
+          },
+          "publicReason": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "eventKey",
+          "recipientId",
+          "businessModule",
+          "businessId",
+          "kind",
+          "title",
+          "content"
+        ],
+        "additionalProperties": false,
+        "description": "U03回答：站内信和邮件同时支持；业务模块决定收件人和业务事件，D从身份数据取邮箱；scheduledAt缺省立即受理，未来值表示定时投递。eventKey按可信业务模块去重，变载荷409。投递失败不改变业务结果。"
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "notificationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "eventKey": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "DELIVERED",
+              "DELIVERY_UNKNOWN",
+              "FAILED"
+            ]
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelDelivery"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "IN_APP及EMAIL各一项；不得重复渠道。"
+          }
+        },
+        "required": [
+          "notificationId",
+          "eventKey",
+          "status",
+          "updatedAt",
+          "channels"
+        ],
+        "additionalProperties": false,
+        "description": "总状态兼容旧字段；DELIVERED仅表示两渠道处理成功，不代表用户阅读。FAILED为至少一个渠道终局失败；队列/未知期间非终局。以channels分渠道事实为准。"
+      },
+      "AuditCreate": {
+        "type": "object",
+        "properties": {
+          "businessModule": {
+            "type": "string",
+            "enum": [
+              "M1",
+              "M2",
+              "M3",
+              "D"
+            ]
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "type": "string"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "occurredAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "correlationId": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "businessModule",
+          "businessId",
+          "action",
+          "occurredAt",
+          "correlationId"
+        ],
+        "additionalProperties": false,
+        "description": "操作者来自认证委托；不接收任意原始表单/令牌/编码/故障全文。"
+      },
+      "AuditRecord": {
+        "type": "object",
+        "properties": {
+          "auditId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "businessModule": {
+            "type": "string",
+            "enum": [
+              "M1",
+              "M2",
+              "M3",
+              "D"
+            ]
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "recordedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "auditId",
+          "businessModule",
+          "businessId",
+          "action",
+          "occurredAt",
+          "recordedAt"
+        ],
+        "additionalProperties": false
+      },
+      "RoomCreate": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "building": {
+            "type": "string",
+            "minLength": 1
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "purposes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Purpose"
+            }
+          },
+          "openingWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningWindow"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "building",
+          "capacity",
+          "purposes",
+          "openingWindows"
+        ],
+        "additionalProperties": false,
+        "description": "历史组件，仅保留旧草案追溯；D22–D27已退出当前接口，不可据此实现本期管理入口。",
+        "deprecated": true
+      },
+      "RoomChange": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "purposes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Purpose"
+            }
+          },
+          "openingWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningWindow"
+            }
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "历史组件，仅保留旧草案追溯；D22–D27已退出当前接口，不可据此实现本期管理入口。",
+        "anyOf": [
+          {
+            "required": [
+              "name"
+            ]
+          },
+          {
+            "required": [
+              "capacity"
+            ]
+          },
+          {
+            "required": [
+              "purposes"
+            ]
+          },
+          {
+            "required": [
+              "openingWindows"
+            ]
+          },
+          {
+            "required": [
+              "disabled"
+            ]
+          }
+        ],
+        "deprecated": true
+      },
+      "SeatCreate": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hasSocket": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "hasSocket"
+        ],
+        "additionalProperties": false,
+        "deprecated": true,
+        "description": "历史组件，仅保留旧草案追溯；D22–D27已退出当前接口，不可据此实现本期管理入口。"
+      },
+      "SeatChange": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "hasSocket": {
+            "type": "boolean"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "历史组件，仅保留旧草案追溯；D22–D27已退出当前接口，不可据此实现本期管理入口。",
+        "anyOf": [
+          {
+            "required": [
+              "hasSocket"
+            ]
+          },
+          {
+            "required": [
+              "disabled"
+            ]
+          }
+        ],
+        "deprecated": true
+      },
+      "ArchiveCommand": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "历史组件，仅保留旧草案追溯；D22–D27已退出当前接口，不可据此实现本期管理入口。",
+        "deprecated": true
+      },
+      "GrantChange": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subjectId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roomIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "subjectId",
+          "permissions",
+          "roomIds",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "U01/U08能力候选；提案expectedVersion=0仅当grantId不存在才创建，其余为匹配既有版本，冻结前不可调用。"
+      },
+      "Grant": {
+        "type": "object",
+        "properties": {
+          "grantId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "subjectId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roomIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "grantId",
+          "subjectId",
+          "permissions",
+          "roomIds",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "Worker": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "eligible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "workerId",
+          "displayName",
+          "eligible"
+        ],
+        "additionalProperties": false,
+        "description": "仅调度范围下必要派单标识，不含手机号。"
+      },
+      "RestrictionEvent": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "eventType": {
+            "type": "string",
+            "enum": [
+              "ESTABLISHED",
+              "RELEASED"
+            ]
+          },
+          "restrictionId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "recordedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "publicReason": {
+            "type": "string"
+          },
+          "recipientModule": {
+            "type": "string",
+            "enum": [
+              "M1",
+              "M2"
+            ]
+          },
+          "coordinationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "SEAT"
+            ],
+            "description": "缺省ROOM以兼容旧草案；SEAT必须明确seatId。",
+            "default": "ROOM"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          }
+        },
+        "required": [
+          "eventId",
+          "eventType",
+          "restrictionId",
+          "source",
+          "roomId",
+          "revision",
+          "effectiveAt",
+          "endAt",
+          "recordedAt",
+          "publicReason",
+          "recipientModule",
+          "coordinationId"
+        ],
+        "additionalProperties": false,
+        "description": "只含D已确认事实，解除事件也保留历史停用区间。不能用解除到达先后决定是否忽略历史影响。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "eventType": {
+                  "const": "RELEASED"
+                }
+              },
+              "required": [
+                "eventType"
+              ]
+            },
+            "then": {
+              "properties": {
+                "endAt": {
+                  "$ref": "#/components/schemas/Timestamp"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "SEAT"
+                }
+              },
+              "required": [
+                "scope"
+              ]
+            },
+            "then": {
+              "required": [
+                "seatId"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "seatId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "EventReceipt": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "module": {
+            "type": "string",
+            "enum": [
+              "M1",
+              "M2"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "PROCESSING",
+              "COMPLETED",
+              "FAILED"
+            ]
+          },
+          "receivedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "error": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "required": [
+          "eventId",
+          "module",
+          "status",
+          "receivedAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "description": "COMPLETED须含在途业务核对及同源清理已确认；200仅表示receipt查询成功，须读取status。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "FAILED"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        ]
+      },
+      "Coordination": {
+        "type": "object",
+        "properties": {
+          "restrictionId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventReceipt"
+            }
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "coordinationId": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "coordinationId",
+          "restrictionId",
+          "receipts",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "description": "逐模块结果独立，未收到回执不得补造COMPLETED。"
+      },
+      "ReservationCreate": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "startAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "roomId",
+          "seatId",
+          "startAt",
+          "endAt"
+        ],
+        "additionalProperties": false,
+        "description": "服务端强制整点、单次1–4小时、前一晚22点开放、同日07–22、未来开始；不接收学生ID或每日额度。"
+      },
+      "CheckIn": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "Reservation": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "startAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RESERVED",
+              "CHECKED_IN",
+              "CANCELLED",
+              "NO_SHOW",
+              "EARLY_FINISHED",
+              "COMPLETED",
+              "SYSTEM_CANCELLED"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "checkedInAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "actualEndAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "cancelReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resourceOperation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CANCEL",
+                "CHECK_IN",
+                "FINISH",
+                "VIEW"
+              ]
+            }
+          }
+        },
+        "required": [
+          "reservationId",
+          "roomId",
+          "seatId",
+          "startAt",
+          "endAt",
+          "status",
+          "version",
+          "checkedInAt",
+          "actualEndAt",
+          "cancelReason",
+          "allowedActions"
+        ],
+        "additionalProperties": false,
+        "description": "CONFIRMING是操作状态，不另造已经成功的RESERVED记录。resourceOperation可描述取消业务已决定但D清理仍未确认。allowedActions为快照，后端仍校验。"
+      },
+      "Eligibility": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$"
+          },
+          "violationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canCreate": {
+            "type": "boolean"
+          },
+          "cancellationProgress": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "PROCESSING",
+              "COMPLETED"
+            ]
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "month",
+          "violationCount",
+          "canCreate",
+          "cancellationProgress",
+          "asOf"
+        ],
+        "additionalProperties": false,
+        "description": "第三次月违约禁新约并取消已有有效预约；无日额度字段。"
+      },
+      "Violation": {
+        "type": "object",
+        "properties": {
+          "violationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "reservationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$"
+          },
+          "occurredAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "corrected": {
+            "type": "boolean"
+          },
+          "correctionReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correctedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correctedAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          }
+        },
+        "required": [
+          "violationId",
+          "reservationId",
+          "month",
+          "occurredAt",
+          "corrected",
+          "correctionReason"
+        ],
+        "additionalProperties": false,
+        "description": "corrected=true时响应必须包含更正人及时间；更正原因、旧事实及历史保留。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "corrected": {
+                  "const": true
+                }
+              },
+              "required": [
+                "corrected"
+              ]
+            },
+            "then": {
+              "required": [
+                "correctedBy",
+                "correctedAt"
+              ],
+              "properties": {
+                "correctedBy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "correctedAt": {
+                  "$ref": "#/components/schemas/Timestamp"
+                },
+                "correctionReason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ReservationReport": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "dateFrom": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "dateTo": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "reservationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plannedMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inferredUsageMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "noShowCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "roomId",
+          "dateFrom",
+          "dateTo",
+          "reservationCount",
+          "plannedMinutes",
+          "inferredUsageMinutes",
+          "completedCount",
+          "noShowCount"
+        ],
+        "additionalProperties": false,
+        "description": "P1且无导出；推算使用不证明本人到场，计数/历史更正口径须评审。"
+      },
+      "ApplicationCreate": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "startAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 200
+          },
+          "participantCount": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "roomId",
+          "startAt",
+          "endAt",
+          "purpose",
+          "participantCount"
+        ],
+        "additionalProperties": false,
+        "description": "用途去空白后校验长度；人数<=D有效容量；Asia/Shanghai首次受理日期后第3～7天（含两端），非小时窗口；同日1–8小时、半小时粒度。仅首次创建校验，审批/原请求恢复不重算。",
+        "x-calendar-date-window": {
+          "timezone": "Asia/Shanghai",
+          "minimumDays": 3,
+          "maximumDays": 7,
+          "inclusive": true,
+          "evaluateAt": "first-server-acceptance",
+          "description": "说明性扩展，跨字段/服务端日期关系由后端校验，不由标准JSON Schema执行。"
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "stage": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "stage",
+          "decision"
+        ],
+        "additionalProperties": false,
+        "description": "REJECT时comment去空白后2–200字符；APPROVE可不填。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "decision": {
+                  "const": "REJECT"
+                }
+              },
+              "required": [
+                "decision"
+              ]
+            },
+            "then": {
+              "required": [
+                "comment"
+              ],
+              "properties": {
+                "comment": {
+                  "minLength": 2,
+                  "maxLength": 200
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalRecord": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "reviewerId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ]
+          },
+          "comment": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "stage",
+          "reviewerId",
+          "decision",
+          "decidedAt"
+        ],
+        "additionalProperties": false
+      },
+      "Application": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "startAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "participantCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_L1",
+              "PENDING_L2",
+              "CONFIRMING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "WITHDRAWN",
+              "CONFLICT_FAILED",
+              "COMPLETED",
+              "SYSTEM_CANCELLED"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "currentStage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              1,
+              2,
+              null
+            ]
+          },
+          "deadlineAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "approvalRecords": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRecord"
+            }
+          },
+          "cancelReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actualEndAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "resourceOperation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "submittedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "submittedDate": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "useDate": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "finalizeBefore": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "approvedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "M2本地批准成功持久化时刻；须早于finalizeBefore。未批准为null，原成功查询不改此值。"
+          }
+        },
+        "required": [
+          "applicationId",
+          "roomId",
+          "startAt",
+          "endAt",
+          "purpose",
+          "participantCount",
+          "status",
+          "version",
+          "currentStage",
+          "deadlineAt",
+          "approvalRecords",
+          "cancelReason",
+          "actualEndAt",
+          "submittedAt",
+          "submittedDate",
+          "useDate",
+          "finalizeBefore",
+          "approvedAt"
+        ],
+        "additionalProperties": false,
+        "description": "用途及审批身份仅本人和授权审批者可见，不能传公共时间轴。 日期依据由后端持久化，finalizeBefore为使用日前一天22:00；M2和D均在此前成功才批准；未知跨截止只清理，不补批。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "APPROVED"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "approvedAt": {
+                  "$ref": "#/components/schemas/Timestamp"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "WorkOrderCreate": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ELECTRICAL",
+              "LIGHTING",
+              "FURNITURE",
+              "ENVIRONMENT",
+              "OTHER"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 1000
+          },
+          "suspectedSafetyIssue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "roomId",
+          "category",
+          "title",
+          "description",
+          "suspectedSafetyIssue"
+        ],
+        "additionalProperties": false,
+        "description": "字符长度按去首尾空白后计算；不采集图片/手机号/定位，疑似安全不自动封室。"
+      },
+      "Assessment": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "urgency": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "valid",
+          "urgency",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "有效性与紧急度，不自动给只有调度权限者停用权限。无效驳回走独立reject并满足条件。"
+      },
+      "Assignment": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "workerId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "handoverNote": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "workerId",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "维修中改派必须handoverNote，旧负责人历史保留且写权限撤回；首派与截止不重置。"
+      },
+      "ProgressCommand": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "FinishCommand": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "result": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "Acceptance": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "RETURN"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "confirmSafetyRecovery": {
+            "type": "boolean",
+            "x-review-blockers": [
+              "U04",
+              "U05"
+            ]
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "round",
+          "decision"
+        ],
+        "additionalProperties": false,
+        "description": "RETURN原因5–500；PASS可与安全恢复同次提交，但须未参与本轮且有两种权限、分别保存两项事实。confirmSafetyRecovery省略为未请求，不默认通过。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "decision": {
+                  "const": "RETURN"
+                }
+              },
+              "required": [
+                "decision"
+              ]
+            },
+            "then": {
+              "required": [
+                "reason"
+              ],
+              "properties": {
+                "reason": {
+                  "minLength": 5,
+                  "maxLength": 500
+                },
+                "confirmSafetyRecovery": {
+                  "const": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ResourceImpact": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "NOTICE_ONLY",
+              "PLANNED_STOP",
+              "EMERGENCY_STOP"
+            ]
+          },
+          "publicReason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plannedStartAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "plannedEndAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "discoveredAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "SEAT"
+            ],
+            "description": "缺省ROOM以兼容旧草案；SEAT必须明确seatId。",
+            "default": "ROOM"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "impact",
+          "publicReason"
+        ],
+        "additionalProperties": false,
+        "description": "计划须未来起止，紧急确认时间由后端取；不接受前端effectiveAt。首轮不追溯到发现时间，不以预计结束自动恢复。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "impact": {
+                  "const": "PLANNED_STOP"
+                }
+              },
+              "required": [
+                "impact"
+              ]
+            },
+            "then": {
+              "required": [
+                "plannedStartAt",
+                "plannedEndAt"
+              ]
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "plannedStartAt"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "plannedEndAt"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "SEAT"
+                }
+              },
+              "required": [
+                "scope"
+              ]
+            },
+            "then": {
+              "required": [
+                "seatId"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "seatId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Recovery": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "后端记录授权确认时间及验收事实，逐条请求D解除，不能凭客户端传已安全而跳过核实。"
+      },
+      "EvaluationCreate": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "score"
+        ],
+        "additionalProperties": false
+      },
+      "PlanWithdraw": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "必须尚未生效且从未开工，含待创建须安全关闭；不自动取消工单。"
+      },
+      "WorkProgress": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "content": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "workerId",
+          "content",
+          "occurredAt",
+          "round"
+        ],
+        "additionalProperties": false
+      },
+      "AcceptanceRecord": {
+        "type": "object",
+        "properties": {
+          "reviewerId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "RETURN"
+            ]
+          },
+          "decidedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewerId",
+          "round",
+          "decision",
+          "decidedAt"
+        ],
+        "additionalProperties": false
+      },
+      "Evaluation": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "score",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "ResourceSync": {
+        "type": "object",
+        "properties": {
+          "resourceKey": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "restrictionId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "CREATE_PENDING",
+              "CREATE_FAILED",
+              "ACTIVE",
+              "RELEASE_PENDING",
+              "RELEASED",
+              "CREATE_REJECTED"
+            ]
+          },
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "coordinationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "SEAT"
+            ],
+            "default": "ROOM"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          }
+        },
+        "required": [
+          "resourceKey",
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "本模块仅存同步/结果引用，不拥有D资源事实。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "SEAT"
+                }
+              },
+              "required": [
+                "scope"
+              ]
+            },
+            "then": {
+              "required": [
+                "seatId"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "seatId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "WorkOrder": {
+        "type": "object",
+        "properties": {
+          "workOrderId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ELECTRICAL",
+              "LIGHTING",
+              "FURNITURE",
+              "ENVIRONMENT",
+              "OTHER"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "suspectedSafetyIssue": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "PENDING_ACCEPTANCE",
+              "COMPLETED",
+              "CANCELLED",
+              "REJECTED"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "urgency": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "UNASSESSED",
+              "NOTICE_ONLY",
+              "PLANNED_STOP",
+              "EMERGENCY_STOP"
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "AWAITING_ASSESSMENT",
+              "AWAITING_ASSIGNMENT",
+              "AWAITING_START",
+              "REPAIR",
+              "ACCEPTANCE",
+              "TERMINAL"
+            ]
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "deadlineAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "workerId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkProgress"
+            }
+          },
+          "acceptances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptanceRecord"
+            }
+          },
+          "evaluation": {
+            "$ref": "#/components/schemas/Evaluation"
+          },
+          "resourceSync": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSync"
+            }
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "workOrderId",
+          "roomId",
+          "category",
+          "title",
+          "status",
+          "version",
+          "urgency",
+          "impact",
+          "phase",
+          "round",
+          "deadlineAt",
+          "resourceSync",
+          "createdAt"
+        ],
+        "additionalProperties": false,
+        "description": "字段按归属/当前分配/管理权限过滤：评价仅报修人/授权管理者可见；维修人仅必要详情，普通公开提示不用本对象。"
+      },
+      "RoomPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Room"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
+      "SeatPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Seat"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
+      "WorkerPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Worker"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
+      "AuditPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditRecord"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
+      "ReservationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reservation"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
+      "ViolationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
+      "ApplicationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Application"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
+      "WorkOrderPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOrder"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
+      "RoomId": {
+        "type": "string",
+        "enum": [
+          "101",
+          "102",
+          "103",
+          "201",
+          "202",
+          "203",
+          "301",
+          "302",
+          "303"
+        ]
+      },
+      "SeatId": {
+        "type": "string",
+        "pattern": "^(101|102|103|201|202|203|301|302|303)(0[1-9]|[1-4][0-9]|50)$"
+      },
+      "Register": {
+        "type": "object",
+        "properties": {
+          "studentNumber": {
+            "type": "string",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "writeOnly": true
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "studentNumber",
+          "password",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "仅学生自助注册，不接受角色或permissions。邮箱与学号学校规则、学籍校验及密码长度策略待U01评审；禁止自行约定学校域名。"
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "studentNumber": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "userId",
+          "studentNumber",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "注册结果；不包含密码或凭据。非学生账号由D授权初始化，禁止自助提权。"
+      },
+      "Login": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "account",
+          "password"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "csrfToken": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "userId",
+          "expiresAt",
+          "csrfToken"
+        ],
+        "additionalProperties": false,
+        "description": "Session由D创建；csrfToken只用于防CSRF，不是登录凭据。每次登录轮换会话。"
+      },
+      "LogoutResult": {
+        "type": "object",
+        "properties": {
+          "loggedOut": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "loggedOut"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "DisplayCode": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "validDate": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "roomId",
+          "code",
+          "validDate",
+          "expiresAt"
+        ],
+        "additionalProperties": false,
+        "description": "仅管理员展示屏可读，Cache-Control:no-store；expiresAt为次日校园时间零点，普通学生不可读取。仅本DTO允许返回动态码。"
+      },
+      "EmailChange": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "D授权身份管理员维护学校邮箱；学校域名及验证策略待U01，不信任任意前端邮箱。"
+      },
+      "EmailRecord": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "userId",
+          "email",
+          "version"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "ViolationCorrection": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "管理员确认误判；仅撤销指定违约，同一违约已更正重复操作无副作用。资格按有效违约重算，不强制解除其他有效禁约依据。"
+      },
+      "ChannelDelivery": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "IN_APP",
+              "EMAIL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "ACCEPTED",
+              "DELIVERY_UNKNOWN",
+              "FAILED"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "channel",
+          "status",
+          "attempts",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "description": "EMAIL ACCEPTED仅代表邮件服务接受，不代表阅读；IN_APP ACCEPTED表示站内记录可见。重试有限，次数/退避待U03配置评审。"
+      },
+      "InboxItem": {
+        "type": "object",
+        "properties": {
+          "notificationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          },
+          "businessModule": {
+            "type": "string",
+            "enum": [
+              "M1",
+              "M2",
+              "M3"
+            ]
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "readAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          }
+        },
+        "required": [
+          "notificationId",
+          "title",
+          "content",
+          "businessModule",
+          "businessId",
+          "createdAt",
+          "readAt"
+        ],
+        "additionalProperties": false,
+        "description": "只返回当前用户的站内信；关联详情仍由业务模块独立鉴权。"
+      },
+      "UnreadCount": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "InboxPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      }
+    }
+  },
+  "x-status": "DRAFT shared schema fragment; not a standalone OpenAPI API",
+  "x-version": "0.2.0-draft"
+}

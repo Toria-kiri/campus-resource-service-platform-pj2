@@ -1,0 +1,465 @@
+{
+  "scenario": "独立的M203申请夹具，其他权限/容量/资源条件均合法；日期关系预期供人工与后续真实业务测试核对，静态Schema不执行时钟政策",
+  "steps": [
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-01T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-1",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "applicationId": "app-calendar-1",
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20,
+          "status": "PENDING_L1",
+          "version": 1,
+          "currentStage": 1,
+          "deadlineAt": "2026-09-02T17:00:00+08:00",
+          "approvalRecords": [],
+          "cancelReason": null,
+          "actualEndAt": null,
+          "submittedAt": "2026-09-01T17:00:00+08:00",
+          "submittedDate": "2026-09-01",
+          "useDate": "2026-09-04",
+          "finalizeBefore": "2026-09-03T22:00:00+08:00",
+          "approvedAt": null
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-1"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": true,
+        "reason": "第3天早于提交时分仍可申请"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-01T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-2",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-08T08:00:00+08:00",
+          "endAt": "2026-09-08T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "applicationId": "app-calendar-2",
+          "roomId": "101",
+          "startAt": "2026-09-08T08:00:00+08:00",
+          "endAt": "2026-09-08T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20,
+          "status": "PENDING_L1",
+          "version": 1,
+          "currentStage": 1,
+          "deadlineAt": "2026-09-02T17:00:00+08:00",
+          "approvalRecords": [],
+          "cancelReason": null,
+          "actualEndAt": null,
+          "submittedAt": "2026-09-01T17:00:00+08:00",
+          "submittedDate": "2026-09-01",
+          "useDate": "2026-09-08",
+          "finalizeBefore": "2026-09-07T22:00:00+08:00",
+          "approvedAt": null
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-2"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": true,
+        "reason": "第7天包含上界"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-01T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-3",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-01T08:00:00+08:00",
+          "endAt": "2026-09-01T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "code": "INVALID_TIME",
+          "message": "使用日期不在受理日期后第3至7天内",
+          "requestId": "calendar-case-3"
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-3"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": false,
+        "reason": "当天不允许"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-01T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-4",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-02T08:00:00+08:00",
+          "endAt": "2026-09-02T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "code": "INVALID_TIME",
+          "message": "使用日期不在受理日期后第3至7天内",
+          "requestId": "calendar-case-4"
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-4"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": false,
+        "reason": "第1天不允许"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-01T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-5",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-03T08:00:00+08:00",
+          "endAt": "2026-09-03T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "code": "INVALID_TIME",
+          "message": "使用日期不在受理日期后第3至7天内",
+          "requestId": "calendar-case-5"
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-5"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": false,
+        "reason": "第2天不允许"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-01T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-6",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-09T08:00:00+08:00",
+          "endAt": "2026-09-09T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "code": "INVALID_TIME",
+          "message": "使用日期不在受理日期后第3至7天内",
+          "requestId": "calendar-case-6"
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-6"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": false,
+        "reason": "第8天不允许"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-01T23:59:59+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-7",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "applicationId": "app-calendar-7",
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20,
+          "status": "PENDING_L1",
+          "version": 1,
+          "currentStage": 1,
+          "deadlineAt": "2026-09-02T23:59:59+08:00",
+          "approvalRecords": [],
+          "cancelReason": null,
+          "actualEndAt": null,
+          "submittedAt": "2026-09-01T23:59:59+08:00",
+          "submittedDate": "2026-09-01",
+          "useDate": "2026-09-04",
+          "finalizeBefore": "2026-09-03T22:00:00+08:00",
+          "approvedAt": null
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-7"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": true,
+        "reason": "午夜前第3天"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-02T00:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-8",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "code": "INVALID_TIME",
+          "message": "使用日期不在受理日期后第3至7天内",
+          "requestId": "calendar-case-8"
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-8"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": false,
+        "reason": "午夜后变成第2天"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-09-01T16:30:00Z",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-9",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "code": "INVALID_TIME",
+          "message": "使用日期不在受理日期后第3至7天内",
+          "requestId": "calendar-case-9"
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-9"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": false,
+        "reason": "UTC显示9月1日但校园已是9月2日"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-12-29T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-10",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2027-01-01T08:00:00+08:00",
+          "endAt": "2027-01-01T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "applicationId": "app-calendar-10",
+          "roomId": "101",
+          "startAt": "2027-01-01T08:00:00+08:00",
+          "endAt": "2027-01-01T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20,
+          "status": "PENDING_L1",
+          "version": 1,
+          "currentStage": 1,
+          "deadlineAt": "2026-12-30T17:00:00+08:00",
+          "approvalRecords": [],
+          "cancelReason": null,
+          "actualEndAt": null,
+          "submittedAt": "2026-12-29T17:00:00+08:00",
+          "submittedDate": "2026-12-29",
+          "useDate": "2027-01-01",
+          "finalizeBefore": "2026-12-31T22:00:00+08:00",
+          "approvedAt": null
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-10"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": true,
+        "reason": "跨年日期相加第3天"
+      }
+    },
+    {
+      "operationId": "M203",
+      "serverClock": "2026-12-29T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications",
+        "headers": {
+          "Idempotency-Key": "calendar-case-11",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "startAt": "2027-01-05T08:00:00+08:00",
+          "endAt": "2027-01-05T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "applicationId": "app-calendar-11",
+          "roomId": "101",
+          "startAt": "2027-01-05T08:00:00+08:00",
+          "endAt": "2027-01-05T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20,
+          "status": "PENDING_L1",
+          "version": 1,
+          "currentStage": 1,
+          "deadlineAt": "2026-12-30T17:00:00+08:00",
+          "approvalRecords": [],
+          "cancelReason": null,
+          "actualEndAt": null,
+          "submittedAt": "2026-12-29T17:00:00+08:00",
+          "submittedDate": "2026-12-29",
+          "useDate": "2027-01-05",
+          "finalizeBefore": "2027-01-04T22:00:00+08:00",
+          "approvedAt": null
+        },
+        "headers": {
+          "X-Request-Id": "calendar-case-11"
+        }
+      },
+      "calendarExpectation": {
+        "allowed": true,
+        "reason": "跨年日期相加第7天"
+      }
+    }
+  ]
+}

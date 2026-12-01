@@ -1,0 +1,99 @@
+{
+  "scenario": "先查询404不证明失败；只有close屏障持久确认后才安全结束，晚到原创建必须被拒绝",
+  "steps": [
+    {
+      "operationId": "D13",
+      "serverClock": "2026-11-29T22:05:00+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/service/v1/d/operations/create-delayed-demo",
+        "headers": {
+          "Authorization": "<service-credential>"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "code": "NOT_FOUND",
+          "message": "未找到可访问的操作",
+          "requestId": "query-delayed-demo"
+        },
+        "headers": {
+          "X-Request-Id": "query-delayed-demo"
+        }
+      }
+    },
+    {
+      "operationId": "D14",
+      "serverClock": "2026-11-29T22:05:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/operations/create-delayed-demo/close",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "close-delayed-demo"
+        },
+        "body": {
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "reason": "撤回未生效且未开工的原计划"
+        }
+      },
+      "response": {
+        "status": 202,
+        "body": {
+          "requestId": "close-delayed-demo",
+          "module": "D",
+          "status": "QUEUED",
+          "operationType": "CLOSE_CREATION",
+          "updatedAt": "2026-11-29T22:05:00+08:00",
+          "statusUrl": "/service/v1/d/operations/close-delayed-demo"
+        },
+        "headers": {
+          "X-Request-Id": "close-delayed-demo",
+          "Location": "/service/v1/d/operations/close-delayed-demo"
+        }
+      }
+    },
+    {
+      "operationId": "D14",
+      "serverClock": "2026-11-30T10:00:02+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/operations/create-delayed-demo/close",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "close-delayed-demo"
+        },
+        "body": {
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "reason": "撤回未生效且未开工的原计划"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "creationRequestId": "create-delayed-demo",
+          "source": {
+            "module": "M3",
+            "businessId": "wo-demo-01",
+            "resourceKey": "wo-demo-01-stop-generation-1"
+          },
+          "creationFenced": true,
+          "resourceCleared": true,
+          "closedAt": "2026-11-30T10:00:02+08:00"
+        },
+        "headers": {
+          "X-Request-Id": "close-delayed-demo"
+        }
+      }
+    }
+  ]
+}

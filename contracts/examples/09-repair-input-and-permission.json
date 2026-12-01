@@ -1,0 +1,114 @@
+{
+  "scenario": "报修字段与权限失败；评分0为结构非法请求，独立夹具中维修参与者不可自验收",
+  "steps": [
+    {
+      "operationId": "M302",
+      "serverClock": "2026-11-30T09:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m3/work-orders",
+        "headers": {
+          "Idempotency-Key": "report-demo-01",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "roomId": "101",
+          "seatId": "10115",
+          "category": "LIGHTING",
+          "title": "后排照明持续闪烁",
+          "description": "后排靠窗位置照明持续闪烁，影响阅读，请安排检查。",
+          "suspectedSafetyIssue": false
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "workOrderId": "wo-demo-01",
+          "roomId": "101",
+          "seatId": "10115",
+          "category": "LIGHTING",
+          "title": "后排照明持续闪烁",
+          "description": "后排靠窗位置照明持续闪烁，影响阅读，请安排检查。",
+          "suspectedSafetyIssue": false,
+          "status": "SUBMITTED",
+          "version": 1,
+          "urgency": "NORMAL",
+          "impact": "UNASSESSED",
+          "phase": "AWAITING_ASSESSMENT",
+          "round": 1,
+          "deadlineAt": "2026-11-30T11:00:00+08:00",
+          "resourceSync": [],
+          "createdAt": "2026-11-30T09:00:00+08:00"
+        },
+        "headers": {
+          "X-Request-Id": "report-demo-01"
+        }
+      }
+    },
+    {
+      "operationId": "M313",
+      "serverClock": "2026-11-29T22:05:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m3/work-orders/wo-demo-01/acceptance",
+        "headers": {
+          "Idempotency-Key": "self-accept-demo",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "expectedVersion": 4,
+          "round": 1,
+          "decision": "PASS"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "code": "SELF_ACCEPTANCE_FORBIDDEN",
+          "message": "参与本轮维修的人员不能验收",
+          "requestId": "self-accept-demo"
+        },
+        "headers": {
+          "X-Request-Id": "self-accept-demo"
+        }
+      }
+    },
+    {
+      "operationId": "M316",
+      "serverClock": "2026-11-29T22:05:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m3/work-orders/wo-demo-01/evaluation",
+        "headers": {
+          "Idempotency-Key": "score-demo-invalid",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "expectedVersion": 8,
+          "score": 0
+        }
+      },
+      "response": {
+        "status": 422,
+        "body": {
+          "code": "VALIDATION_ERROR",
+          "message": "评分须为1至5的整数",
+          "requestId": "score-demo-invalid",
+          "fieldErrors": [
+            {
+              "field": "score",
+              "reason": "低于下界"
+            }
+          ]
+        },
+        "headers": {
+          "X-Request-Id": "score-demo-invalid"
+        }
+      },
+      "requestSchemaExpectedValid": false
+    }
+  ]
+}
