@@ -1,0 +1,303 @@
+{
+  "scenario": "独立夹具：21:59:59成功以D及M2均已在截止前确认作前提；22:00拒绝新批/新建；未知须清理后过期；原APPROVED响应晚到可查询，但未成功者不能补批",
+  "steps": [
+    {
+      "operationId": "D07",
+      "serverClock": "2026-09-03T21:59:59+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/claims",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "d-create-before-cutoff"
+        },
+        "body": {
+          "source": {
+            "module": "M2",
+            "businessId": "app-calendar",
+            "resourceKey": "app-calendar-room-1"
+          },
+          "kind": "WHOLE_ROOM",
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "confirmBefore": "2026-09-03T22:00:00+08:00",
+          "delegation": {
+            "actorId": "reviewer-demo-02",
+            "authorizationRef": "synthetic-reviewer-delegation"
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "X-Request-Id": "d-create-before-cutoff"
+        },
+        "body": {
+          "claimId": "claim-calendar-01",
+          "source": {
+            "module": "M2",
+            "businessId": "app-calendar",
+            "resourceKey": "app-calendar-room-1"
+          },
+          "kind": "WHOLE_ROOM",
+          "roomId": "101",
+          "plannedStartAt": "2026-09-04T08:00:00+08:00",
+          "plannedEndAt": "2026-09-04T10:00:00+08:00",
+          "effectiveStartAt": "2026-09-04T08:00:00+08:00",
+          "effectiveEndAt": "2026-09-04T10:00:00+08:00",
+          "status": "ESTABLISHED",
+          "revision": 1,
+          "confirmedAt": "2026-09-03T21:59:59.500000+08:00"
+        }
+      }
+    },
+    {
+      "operationId": "M208",
+      "serverClock": "2026-09-03T21:59:59+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications/app-calendar/decisions",
+        "headers": {
+          "Idempotency-Key": "approve-before-cutoff",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "expectedVersion": 2,
+          "stage": 2,
+          "decision": "APPROVE",
+          "comment": "满足场地使用条件"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "applicationId": "app-calendar",
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20,
+          "status": "APPROVED",
+          "version": 4,
+          "currentStage": null,
+          "deadlineAt": null,
+          "approvalRecords": [
+            {
+              "stage": 1,
+              "reviewerId": "reviewer-demo-01",
+              "decision": "APPROVE",
+              "decidedAt": "2026-09-02T23:00:00+08:00"
+            },
+            {
+              "stage": 2,
+              "reviewerId": "reviewer-demo-02",
+              "decision": "APPROVE",
+              "decidedAt": "2026-09-03T21:59:59+08:00"
+            }
+          ],
+          "cancelReason": null,
+          "actualEndAt": null,
+          "submittedAt": "2026-09-01T23:30:00+08:00",
+          "submittedDate": "2026-09-01",
+          "useDate": "2026-09-04",
+          "finalizeBefore": "2026-09-03T22:00:00+08:00",
+          "approvedAt": "2026-09-03T21:59:59.900000+08:00"
+        },
+        "headers": {
+          "X-Request-Id": "approve-before-cutoff"
+        }
+      }
+    },
+    {
+      "operationId": "M208",
+      "serverClock": "2026-09-03T22:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m2/applications/app-calendar/decisions",
+        "headers": {
+          "Idempotency-Key": "approve-at-cutoff",
+          "Cookie": "campus_session=<synthetic-session>",
+          "X-CSRF-Token": "<synthetic-csrf>"
+        },
+        "body": {
+          "expectedVersion": 2,
+          "stage": 2,
+          "decision": "APPROVE",
+          "comment": "满足场地使用条件"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "code": "APPROVAL_EXPIRED",
+          "message": "已到使用日前一天22:00，不能新批准",
+          "requestId": "approve-at-cutoff"
+        },
+        "headers": {
+          "X-Request-Id": "approve-at-cutoff"
+        }
+      }
+    },
+    {
+      "operationId": "D07",
+      "serverClock": "2026-09-03T22:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/claims",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "d-create-at-cutoff"
+        },
+        "body": {
+          "source": {
+            "module": "M2",
+            "businessId": "app-calendar",
+            "resourceKey": "app-calendar-room-1"
+          },
+          "kind": "WHOLE_ROOM",
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "confirmBefore": "2026-09-03T22:00:00+08:00",
+          "delegation": {
+            "actorId": "reviewer-demo-02",
+            "authorizationRef": "synthetic-reviewer-delegation"
+          }
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "code": "APPROVAL_EXPIRED",
+          "message": "已到整室占用确认截止，未完成的创建被拒绝",
+          "requestId": "d-create-at-cutoff"
+        },
+        "headers": {
+          "X-Request-Id": "d-create-at-cutoff"
+        }
+      }
+    },
+    {
+      "operationId": "M209",
+      "serverClock": "2026-09-03T22:00:00+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/m2/operations/expire-clean-calendar",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "requestId": "expire-clean-calendar",
+          "module": "M2",
+          "status": "RESULT_UNKNOWN",
+          "operationType": "EXPIRE_AND_CLEAN",
+          "targetId": "app-calendar",
+          "updatedAt": "2026-09-03T22:00:00+08:00",
+          "statusUrl": "/api/v1/m2/operations/expire-clean-calendar"
+        },
+        "headers": {
+          "X-Request-Id": "query-expire-clean"
+        }
+      }
+    },
+    {
+      "operationId": "M205",
+      "serverClock": "2026-09-03T22:01:00+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/m2/applications/app-calendar",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "applicationId": "app-calendar",
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20,
+          "status": "EXPIRED",
+          "version": 3,
+          "currentStage": null,
+          "deadlineAt": null,
+          "approvalRecords": [
+            {
+              "stage": 1,
+              "reviewerId": "reviewer-demo-01",
+              "decision": "APPROVE",
+              "decidedAt": "2026-09-02T23:00:00+08:00"
+            }
+          ],
+          "cancelReason": null,
+          "actualEndAt": null,
+          "submittedAt": "2026-09-01T23:30:00+08:00",
+          "submittedDate": "2026-09-01",
+          "useDate": "2026-09-04",
+          "finalizeBefore": "2026-09-03T22:00:00+08:00",
+          "approvedAt": null
+        },
+        "headers": {
+          "X-Request-Id": "query-expired-after-clean"
+        }
+      }
+    },
+    {
+      "operationId": "M205",
+      "serverClock": "2026-09-03T22:01:00+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/m2/applications/app-calendar",
+        "headers": {
+          "Cookie": "campus_session=<synthetic-session>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "applicationId": "app-calendar",
+          "roomId": "101",
+          "startAt": "2026-09-04T08:00:00+08:00",
+          "endAt": "2026-09-04T10:00:00+08:00",
+          "purpose": "学院学生学术交流活动",
+          "participantCount": 20,
+          "status": "APPROVED",
+          "version": 4,
+          "currentStage": null,
+          "deadlineAt": null,
+          "approvalRecords": [
+            {
+              "stage": 1,
+              "reviewerId": "reviewer-demo-01",
+              "decision": "APPROVE",
+              "decidedAt": "2026-09-02T23:00:00+08:00"
+            },
+            {
+              "stage": 2,
+              "reviewerId": "reviewer-demo-02",
+              "decision": "APPROVE",
+              "decidedAt": "2026-09-03T21:59:59+08:00"
+            }
+          ],
+          "cancelReason": null,
+          "actualEndAt": null,
+          "submittedAt": "2026-09-01T23:30:00+08:00",
+          "submittedDate": "2026-09-01",
+          "useDate": "2026-09-04",
+          "finalizeBefore": "2026-09-03T22:00:00+08:00",
+          "approvedAt": "2026-09-03T21:59:59.900000+08:00"
+        },
+        "headers": {
+          "X-Request-Id": "query-prior-committed-success"
+        }
+      }
+    }
+  ]
+}

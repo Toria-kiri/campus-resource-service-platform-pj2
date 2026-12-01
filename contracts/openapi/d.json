@@ -1,0 +1,5057 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Campus D API 契约草案",
+    "version": "0.3.0-draft",
+    "description": "待提供方/调用方共同评审；没有业务实现。需求权威 requirements_confirm.md 及2026-11-29澄清。所有路径、字段和认证载荷为技术提案；x-review-blockers未解除不启用对应行为。 2026-12-01 M2更新：按校园日期提前第3～7天，且终审及D占用确认早于使用日前一天22:00。"
+  },
+  "x-conventions": "../conventions.md",
+  "paths": {
+    "/api/v1/d/context": {
+      "get": {
+        "operationId": "D01",
+        "summary": "查询当前可信身份、权限和资源范围",
+        "description": "查询当前可信身份、权限和资源范围。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "D-01",
+          "Q01",
+          "S03"
+        ],
+        "x-permission": "当前登录用户",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Context"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "可信身份及当前登录用户；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/service/v1/d/authorization-checks": {
+      "post": {
+        "operationId": "D02",
+        "summary": "核实受委托用户的操作资格",
+        "description": "核实受委托用户的操作资格。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "D-01",
+          "Q05",
+          "Q07",
+          "S03",
+          "M3-R02"
+        ],
+        "x-permission": "M1/M2/M3可信服务及受委托用户",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/AuthorizationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/AuthorizationCheck"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "M1/M2/M3可信服务及受委托用户；当前合法业务阶段与版本；详见操作原说明"
+        ],
+        "x-state-effects": [
+          "核实受委托用户的操作资格。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+        ]
+      }
+    },
+    "/api/v1/d/rooms": {
+      "get": {
+        "operationId": "D03",
+        "summary": "查询授权教室主数据",
+        "description": "查询授权教室主数据。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "D-02",
+          "M1-F01",
+          "M2-F01",
+          "M3-F01"
+        ],
+        "x-permission": "登录且有对应用途范围",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Purpose"
+            }
+          },
+          {
+            "name": "building",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/RoomPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "EITHER",
+        "x-preconditions": [
+          "可信身份及登录且有对应用途范围；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/api/v1/d/rooms/{roomId}": {
+      "get": {
+        "operationId": "D04",
+        "summary": "查询教室主数据",
+        "description": "查询教室主数据。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "D-02",
+          "M1-F01",
+          "M2-R07",
+          "M3-R04"
+        ],
+        "x-permission": "教室访问/报修/管理范围",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Room"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "EITHER",
+        "x-preconditions": [
+          "可信身份及教室访问/报修/管理范围；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/api/v1/d/rooms/{roomId}/seats": {
+      "get": {
+        "operationId": "D05",
+        "summary": "查询教室座位",
+        "description": "查询教室座位。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "D-02",
+          "M1-F02",
+          "M3-R04"
+        ],
+        "x-permission": "对应教室范围",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/RoomId"
+            }
+          },
+          {
+            "name": "hasSocket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/SeatPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "EITHER",
+        "x-preconditions": [
+          "可信身份及对应教室范围；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/api/v1/d/availability": {
+      "get": {
+        "operationId": "D06",
+        "summary": "查询脱敏资源区间快照",
+        "description": "查询脱敏资源区间快照。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q01",
+          "Q12",
+          "M1-F03",
+          "M2-F02",
+          "M3-F06",
+          "M1-R21"
+        ],
+        "x-permission": "对应教室范围",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/RoomId"
+            }
+          },
+          {
+            "name": "seatId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/SeatId"
+            }
+          },
+          {
+            "name": "startAt",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Timestamp"
+            }
+          },
+          {
+            "name": "endAt",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Timestamp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Availability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "EITHER",
+        "x-preconditions": [
+          "可信身份及对应教室范围；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/service/v1/d/claims": {
+      "post": {
+        "operationId": "D07",
+        "summary": "原子建立个人或整室占用",
+        "description": "D 同一冲突域裁决座位/整室/维修/长期禁用/同人重叠。查询可用不构成预留；没有日额度字段。 对WHOLE_ROOM须核对confirmBefore等于校园使用日前一天22:00，在原子建立时检查now<confirmBefore并返回confirmedAt；截止后未完成的新建拒绝APPROVAL_EXPIRED，不因排队/重试而迟建。旧成功只返回历史，不重新创建。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q01",
+          "Q15",
+          "M1-R08",
+          "M1-R09",
+          "M1-R10",
+          "M2-R15",
+          "M2-R16",
+          "M1-R17"
+        ],
+        "x-permission": "M1仅个人/M2仅整室；须校验委托及来源",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U04"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Claim"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/ClaimCreate"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "仅M1 PERSONAL或M2 WHOLE_ROOM，可信委托且来源未封存，锁后重验冲突/截止"
+        ],
+        "x-state-effects": [
+          "D建立Claim和操作结果；M1/M2必须再保存业务结果才确认"
+        ]
+      }
+    },
+    "/service/v1/d/claims/{claimId}": {
+      "get": {
+        "operationId": "D08",
+        "summary": "核实本来源占用",
+        "description": "核实本来源占用。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q15",
+          "M1-R10",
+          "M2-R19",
+          "M1-R16",
+          "M2-R13"
+        ],
+        "x-permission": "原发起服务且来源匹配",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Claim"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信身份及原发起服务且来源匹配；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/service/v1/d/claims/{claimId}/release": {
+      "post": {
+        "operationId": "D09",
+        "summary": "按来源释放或截短占用",
+        "description": "按来源释放或截短占用。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M1-R11",
+          "M1-R13",
+          "M1-R14",
+          "M1-R15",
+          "M2-R14",
+          "Q11",
+          "M1-R20",
+          "M2-R18"
+        ],
+        "x-permission": "原发起服务且来源匹配",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U04"
+        ],
+        "parameters": [
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Claim"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/ClaimRelease"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "原占用与source匹配且revision正确；重放先于版本检查"
+        ],
+        "x-state-effects": [
+          "仅缩短/释放原Claim，不扩大区间"
+        ]
+      }
+    },
+    "/service/v1/d/restrictions": {
+      "post": {
+        "operationId": "D10",
+        "summary": "建立计划/紧急教室或单座位限制",
+        "description": "建立计划/紧急整室限制。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q01",
+          "Q03",
+          "Q08",
+          "M3-R17",
+          "M3-R18",
+          "M1-R19",
+          "M2-R17",
+          "M3-R13"
+        ],
+        "x-permission": "仅M3可信服务及资源管控授权",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U04",
+          "U05"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Restriction"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/RestrictionCreate"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "仅M3；范围合法；计划与现有占用冲突则拒绝"
+        ],
+        "x-state-effects": [
+          "D建立限制；紧急限制先阻断再持久协调，不以取消完成为建立前提"
+        ]
+      }
+    },
+    "/service/v1/d/restrictions/{restrictionId}": {
+      "get": {
+        "operationId": "D11",
+        "summary": "查询限制及历史来源",
+        "description": "查询限制及历史来源。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R20",
+          "M3-R21",
+          "Q11"
+        ],
+        "x-permission": "来源M3或授权协调接收服务",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "restrictionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Restriction"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信身份及来源M3或授权协调接收服务；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/service/v1/d/restrictions/{restrictionId}/release": {
+      "post": {
+        "operationId": "D12",
+        "summary": "只解除指定版本的本来源限制",
+        "description": "只解除指定版本的本来源限制。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R20",
+          "M3-R21",
+          "Q11",
+          "M1-R21",
+          "M3-R13"
+        ],
+        "x-permission": "仅M3及资源管控授权",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U04"
+        ],
+        "parameters": [
+          {
+            "name": "restrictionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Restriction"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/RestrictionRelease"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "仅M3，已完成独立验收/安全确认；来源及revision匹配"
+        ],
+        "x-state-effects": [
+          "解除该来源；其他限制保留，不恢复业务"
+        ]
+      }
+    },
+    "/service/v1/d/operations/{requestId}": {
+      "get": {
+        "operationId": "D13",
+        "summary": "按原请求核实资源操作",
+        "description": "404 不证明原操作不可能晚到成功；禁止据此关闭业务。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q10",
+          "Q11",
+          "Q15",
+          "M3-R22",
+          "M2-R21",
+          "M3-R23"
+        ],
+        "x-permission": "原调用服务；不可跨来源枚举",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信身份及原调用服务；不可跨来源枚举；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/service/v1/d/operations/{requestId}/close": {
+      "post": {
+        "operationId": "D14",
+        "summary": "封存创建请求并清理确切来源",
+        "description": "草案候选：持久封存原创建ID及来源代次，晚到旧创建必须拒绝；不是超时后强行写失败。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q11",
+          "Q15",
+          "M3-R22",
+          "M2-R21",
+          "M3-R21"
+        ],
+        "x-permission": "原创建服务及精确来源",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U04"
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/CloseResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/CloseCreate"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信原调用主体、原创建ID与来源绑定"
+        ],
+        "x-state-effects": [
+          "原子封存并清理来源；不能证明完成则202"
+        ]
+      }
+    },
+    "/service/v1/d/maintenance-notices": {
+      "post": {
+        "operationId": "D15",
+        "summary": "发布普通维修脱敏提示",
+        "description": "发布普通维修脱敏提示。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R16",
+          "M3-F06",
+          "M1-R18",
+          "M2-R17"
+        ],
+        "x-permission": "M3及对应教室权限",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Notice"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/NoticeCreate"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "M3及对应教室权限；当前合法业务阶段与版本；详见操作原说明"
+        ],
+        "x-state-effects": [
+          "发布普通维修脱敏提示。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+        ]
+      }
+    },
+    "/service/v1/d/maintenance-notices/{noticeId}/retract": {
+      "post": {
+        "operationId": "D16",
+        "summary": "撤除本工单提示",
+        "description": "撤除本工单提示。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R16",
+          "M3-R20",
+          "M3-F06"
+        ],
+        "x-permission": "原来源M3",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "noticeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Notice"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/VersionCommand"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "原来源M3；当前合法业务阶段与版本；详见操作原说明"
+        ],
+        "x-state-effects": [
+          "撤除本工单提示。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+        ]
+      }
+    },
+    "/service/v1/d/check-in-code-verifications": {
+      "post": {
+        "operationId": "D17",
+        "summary": "核验当日六位教室动态码",
+        "description": "核验当日教室动态码（能力候选）。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q02",
+          "M1-R12"
+        ],
+        "x-permission": "仅M1可信服务；不向学生返回编码",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U02"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/CodeVerificationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/CodeVerification"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "仅M1可信服务；不向学生返回编码；当前合法业务阶段与版本；详见操作原说明"
+        ],
+        "x-state-effects": [
+          "核验当日教室动态码（能力候选）。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+        ]
+      }
+    },
+    "/service/v1/d/notifications": {
+      "post": {
+        "operationId": "D18",
+        "summary": "受理即时或定时站内信及邮件通知",
+        "description": "受理业务通知投递。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q02",
+          "Q14",
+          "M1-R24",
+          "M1-R14",
+          "M1-R20"
+        ],
+        "x-permission": "M1/M2/M3及最小必要接收范围",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U03"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/NotificationCreate"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "M1/M2/M3及最小必要接收范围；当前合法业务阶段与版本；详见操作原说明"
+        ],
+        "x-state-effects": [
+          "受理业务通知投递。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+        ]
+      }
+    },
+    "/service/v1/d/notifications/{notificationId}": {
+      "get": {
+        "operationId": "D19",
+        "summary": "核实通知投递结果",
+        "description": "核实通知投递结果。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "Q14",
+          "D-03",
+          "M1-R24"
+        ],
+        "x-permission": "原发起服务",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U03"
+        ],
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信身份及原发起服务；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/service/v1/d/audit-events": {
+      "post": {
+        "operationId": "D20",
+        "summary": "记录必要公共审计",
+        "description": "记录必要公共审计。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "D-03",
+          "M3-R24",
+          "M2-R22",
+          "M3-R15"
+        ],
+        "x-permission": "可信业务服务",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U07"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/AuditRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/AuditCreate"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信业务服务；当前合法业务阶段与版本；详见操作原说明"
+        ],
+        "x-state-effects": [
+          "记录必要公共审计。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+        ]
+      }
+    },
+    "/api/v1/d/audit-events": {
+      "get": {
+        "operationId": "D21",
+        "summary": "授权查询公共审计",
+        "description": "授权查询公共审计。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "D-03",
+          "Q14"
+        ],
+        "x-permission": "独立审计授权与资源范围",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U07"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/RoomId"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/AuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "可信身份及独立审计授权与资源范围；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/api/v1/d/grants/{grantId}": {
+      "put": {
+        "operationId": "D28",
+        "summary": "配置受限角色/资源授权（能力候选）",
+        "description": "配置受限角色/资源授权（能力候选）。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "D-01",
+          "S03"
+        ],
+        "x-permission": "授权管理权限且不可越权授予",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U06",
+          "U08"
+        ],
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "会话绑定的CSRF令牌；缺失或不匹配返回403。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Grant"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/GrantChange"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "授权管理权限且不可越权授予；当前合法业务阶段与版本；详见操作原说明"
+        ],
+        "x-state-effects": [
+          "配置受限角色/资源授权（能力候选）。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+        ]
+      }
+    },
+    "/service/v1/d/maintenance-workers": {
+      "get": {
+        "operationId": "D29",
+        "summary": "查询授权教室的可派维修人员",
+        "description": "查询授权教室的可派维修人员。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R07",
+          "S03"
+        ],
+        "x-permission": "M3及调度授权",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/RoomId"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/WorkerPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信身份及M3及调度授权；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/service/v1/d/restriction-events/{eventId}": {
+      "get": {
+        "operationId": "D31",
+        "summary": "核实可信事件及历史区间",
+        "description": "核实可信事件及历史区间。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M1-R22",
+          "M2-R18",
+          "M3-R21"
+        ],
+        "x-permission": "事件指定接收模块或来源M3",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U05"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/RestrictionEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信身份及事件指定接收模块或来源M3；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/service/v1/d/coordination/{coordinationId}": {
+      "get": {
+        "operationId": "D30",
+        "summary": "查询停用逐模块协调进度",
+        "description": "查询停用逐模块协调进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R19",
+          "M3-R22",
+          "Q10"
+        ],
+        "x-permission": "来源M3；业务接收方仅查自己的回执",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09",
+          "U05"
+        ],
+        "parameters": [
+          {
+            "name": "coordinationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Coordination"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "可信身份及来源M3；业务接收方仅查自己的回执；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/api/v1/d/accounts/students": {
+      "post": {
+        "operationId": "D32",
+        "summary": "学生自助注册",
+        "description": "学生自助注册。详见共同规范及回答审查记录。",
+        "tags": [
+          "D"
+        ],
+        "security": [],
+        "x-requirements": [
+          "D-01",
+          "U01"
+        ],
+        "x-permission": "匿名，仅创建学生账号",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "本操作负责的事实已确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Account"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/Register"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "ANONYMOUS",
+        "x-preconditions": [
+          "匿名学生注册；学号/学校邮箱校验策略待U01，不接受role"
+        ],
+        "x-state-effects": [
+          "D创建学生账号与安全密码摘要；不直接发放管理员权限"
+        ]
+      }
+    },
+    "/api/v1/d/sessions": {
+      "post": {
+        "operationId": "D33",
+        "summary": "账号密码登录",
+        "description": "账号密码登录。详见共同规范及回答审查记录。",
+        "tags": [
+          "D"
+        ],
+        "security": [],
+        "x-requirements": [
+          "D-01",
+          "U01"
+        ],
+        "x-permission": "匿名，D统一认证",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "本操作负责的事实已确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Session"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "登录设置随机会话Cookie；退出撤销服务端会话并发送同作用域Max-Age=0 Cookie。"
+              }
+            }
+          },
+          "429": {
+            "description": "登录尝试过多；阈值/退避待U01评审",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/Login"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "ANONYMOUS",
+        "x-preconditions": [
+          "账号密码有效；尝试限制及会话策略待审"
+        ],
+        "x-state-effects": [
+          "建立D Session，Set-Cookie及csrfToken；失败401/限流429"
+        ]
+      }
+    },
+    "/api/v1/d/sessions/logout": {
+      "post": {
+        "operationId": "D34",
+        "summary": "退出当前会话",
+        "description": "退出当前会话。详见共同规范及回答审查记录。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "D-01",
+          "U01"
+        ],
+        "x-permission": "当前登录用户",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "会话绑定的CSRF令牌；缺失或不匹配返回403。"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "本操作负责的事实已确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/LogoutResult"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "登录设置随机会话Cookie；退出撤销服务端会话并发送同作用域Max-Age=0 Cookie。"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "当前Session及CSRF合法"
+        ],
+        "x-state-effects": [
+          "撤销Session并清Cookie；重复退出同键无副作用"
+        ]
+      }
+    },
+    "/api/v1/d/rooms/{roomId}/check-in-code": {
+      "get": {
+        "operationId": "D35",
+        "summary": "管理员读取当日教室码",
+        "description": "管理员读取当日教室码。详见共同规范及回答审查记录。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "Q02",
+          "M1-R12",
+          "U02"
+        ],
+        "x-permission": "具有教室码展示权限的管理员，全校范围",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U02",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "本操作负责的事实已确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/DisplayCode"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "管理员具有该教室展示权限"
+        ],
+        "x-state-effects": [
+          "只读返回当日码，不改变预约或签到"
+        ]
+      }
+    },
+    "/api/v1/d/notifications/my": {
+      "get": {
+        "operationId": "D36",
+        "summary": "本人站内通知列表",
+        "description": "本人站内通知列表。详见共同规范及回答审查记录。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "D-03",
+          "U03"
+        ],
+        "x-permission": "当前用户，仅本人",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U03",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "本操作负责的事实已确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/InboxPage"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "可信身份及当前用户，仅本人；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/api/v1/d/notifications/unread-count": {
+      "get": {
+        "operationId": "D37",
+        "summary": "本人未读通知数量",
+        "description": "本人未读通知数量。详见共同规范及回答审查记录。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "D-03",
+          "U03"
+        ],
+        "x-permission": "当前用户，仅本人",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U03",
+          "U09"
+        ],
+        "parameters": [],
+        "responses": {
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "本操作负责的事实已确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/UnreadCount"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "可信身份及当前用户，仅本人；授权过滤后分页（若有）"
+        ],
+        "x-state-effects": [
+          "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
+        ]
+      }
+    },
+    "/api/v1/d/notifications/{notificationId}/read": {
+      "post": {
+        "operationId": "D38",
+        "summary": "将本人站内通知标为已读",
+        "description": "将本人站内通知标为已读。详见共同规范及回答审查记录。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "D-03",
+          "U03"
+        ],
+        "x-permission": "当前用户，仅本人",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U03",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          },
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "会话绑定的CSRF令牌；缺失或不匹配返回403。"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "本操作负责的事实已确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/InboxItem"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "通知归当前用户且CSRF合法"
+        ],
+        "x-state-effects": [
+          "首次记录readAt；重复读取既有readAt"
+        ]
+      }
+    },
+    "/api/v1/d/users/{userId}/email": {
+      "patch": {
+        "operationId": "D39",
+        "summary": "授权管理员维护通知邮箱",
+        "description": "授权管理员维护通知邮箱。详见共同规范及回答审查记录。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "x-requirements": [
+          "D-01",
+          "D-03",
+          "U03"
+        ],
+        "x-permission": "D身份管理员，仅授权用户范围",
+        "x-phase": "P0",
+        "x-review-blockers": [
+          "U01",
+          "U03",
+          "U09"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "会话绑定的CSRF令牌；缺失或不匹配返回403。"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "本操作负责的事实已确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/EmailRecord"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/EmailChange"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "D身份管理员，仅授权用户范围；当前合法业务阶段与版本；详见操作原说明"
+        ],
+        "x-state-effects": [
+          "授权管理员维护通知邮箱。详见共同规范及回答审查记录。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ServiceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "服务认证类别占位，服务身份必须与普通用户区分，并核实委托；具体方案待U01。"
+      },
+      "UserSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "campus_session",
+        "description": "D统一Session候选；HttpOnly、Secure、SameSite=Lax，会话期限待U01；Cookie不用于证明调用模块身份。"
+      }
+    }
+  },
+  "x-status": "DRAFT",
+  "x-owner-module": "D",
+  "x-deployment": "未选进程/网关/主机；路径为逻辑API边界",
+  "x-source-of-truth": "../../docs/requirements/requirements_confirm.md"
+}

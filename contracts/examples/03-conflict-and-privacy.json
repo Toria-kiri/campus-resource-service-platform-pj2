@@ -1,0 +1,66 @@
+{
+  "scenario": "异常/旧数据夹具：已有个人占用时D仍拒绝整室冲突，不强制挤占；正常新窗口不会制造该冲突，保护不可删除",
+  "steps": [
+    {
+      "operationId": "D07",
+      "serverClock": "2026-11-28T17:00:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/claims",
+        "headers": {
+          "Authorization": "<service-credential>",
+          "Idempotency-Key": "d-room-demo-01"
+        },
+        "body": {
+          "kind": "WHOLE_ROOM",
+          "source": {
+            "module": "M2",
+            "businessId": "app-demo-01",
+            "resourceKey": "app-demo-01-room-1"
+          },
+          "roomId": "101",
+          "startAt": "2026-11-30T09:00:00+08:00",
+          "endAt": "2026-11-30T11:00:00+08:00",
+          "delegation": {
+            "actorId": "reviewer-demo-02",
+            "authorizationRef": "synthetic-reviewer-delegation"
+          },
+          "confirmBefore": "2026-11-29T22:00:00+08:00"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "code": "RESOURCE_CONFLICT",
+          "message": "目标教室在该时段不可用",
+          "requestId": "d-room-demo-01"
+        },
+        "headers": {
+          "X-Request-Id": "d-room-demo-01"
+        }
+      }
+    },
+    {
+      "operationId": "D08",
+      "serverClock": "2026-11-29T22:05:00+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/service/v1/d/claims/claim-out-of-scope",
+        "headers": {
+          "Authorization": "<service-credential>"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "code": "NOT_FOUND",
+          "message": "未找到可访问的资源",
+          "requestId": "req-demo-hidden"
+        },
+        "headers": {
+          "X-Request-Id": "req-demo-hidden"
+        }
+      }
+    }
+  ]
+}
