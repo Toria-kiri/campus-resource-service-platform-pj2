@@ -240,13 +240,21 @@ ORDER = BASE + "/work-orders/{workOrderId}"
 ORDER_RESPONSE = {"response_model": WorkOrder, "response_model_exclude_unset": True}
 
 
-def order_action(request, d, store, order_id, key, operation, command):
+def order_action(
+    request, d, store, order_id, key, operation, command, restriction_id=None
+):
     context = d.context()
     reference = write_reference(request, context.userId)
     record = store.detail(order_id)
     order = visible_detail(context, record)
     room = order["roomId"]
-    fingerprint = payload_hash(command, action=operation, order_id=order_id)
+    fingerprint = payload_hash(
+        command,
+        action=f"{operation}/{restriction_id}"
+        if restriction_id is not None
+        else operation,
+        order_id=order_id,
+    )
     previous = store.previous(context.userId, key, fingerprint)
     if previous is None:
         if operation in {"M308", "M316"}:
@@ -261,7 +269,11 @@ def order_action(request, d, store, order_id, key, operation, command):
             ):
                 raise forbidden()
         else:
-            permission = "M3_ACCEPT" if operation == "M313" else "M3_DISPATCH"
+            permission = {
+                "M313": "M3_ACCEPT",
+                "M315": "M3_RESOURCE_CONTROL",
+                "M317": "M3_RESOURCE_CONTROL",
+            }.get(operation, "M3_DISPATCH")
             if permission not in context.permissions or room not in context.roomScopes:
                 raise forbidden()
         d.authorize(context.userId, reference, room, permission)
@@ -281,9 +293,18 @@ def order_action(request, d, store, order_id, key, operation, command):
                 raise forbidden()
             d.authorize(context.userId, reference, room, "M3_RESOURCE_CONTROL")
         previous = store.apply(
-            order_id, operation, command, context.userId, key, fingerprint, reference
+            order_id,
+            operation,
+            command,
+            context.userId,
+            key,
+            fingerprint,
+            reference,
+            restriction_id,
         )
-    if operation == "M313" and command.decision == "PASS":
+    if operation in {"M315", "M317"} or (
+        operation == "M313" and command.decision == "PASS"
+    ):
         status = cleanup.response(store, context.userId, key)
         if status:
             try:
@@ -410,6 +431,43 @@ def evaluate_work(
     key: Key,
 ):
     return order_action(request, d, store, workOrderId, key, "M316", command)
+
+
+@app.post(
+    ORDER + "/recovery",
+    operation_id="M315",
+    responses={202: {"description": "安全恢复同步中"}},
+    **ORDER_RESPONSE,
+)
+def recover_order(
+    workOrderId: Id,
+    command: ReasonCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M315", command)
+
+
+@app.post(
+    ORDER + "/planned-restrictions/{restrictionId}/withdraw",
+    operation_id="M317",
+    responses={202: {"description": "计划撤回同步中"}},
+    **ORDER_RESPONSE,
+)
+def withdraw_plan(
+    workOrderId: Id,
+    restrictionId: Id,
+    command: ReasonCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(
+        request, d, store, workOrderId, key, "M317", command, restrictionId
+    )
 
 
 @app.post(ORDER + "/resource-impact", operation_id="M314", **ORDER_RESPONSE)

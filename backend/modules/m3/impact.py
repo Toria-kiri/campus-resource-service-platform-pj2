@@ -199,7 +199,7 @@ def begin_impact(store, order_id, actor, key, command, reference):
         if new_hazard:
             order.setdefault("reworkSources", []).append(source["resourceKey"])
             prior_cleanup = db.execute(
-                "SELECT * FROM m3_acceptance_cleanup WHERE order_id=? AND round=? AND state IN ('QUEUED','IN_FLIGHT','RESULT_UNKNOWN')",
+                "SELECT * FROM m3_acceptance_cleanup WHERE order_id=? AND round=? AND operation_type IN ('M313','M315') AND state IN ('QUEUED','IN_FLIGHT','RESULT_UNKNOWN')",
                 (order_id, order["round"]),
             ).fetchone()
             if prior_cleanup:
@@ -308,7 +308,15 @@ def process(store, http, token, d_id):
         row = db.execute(
             "SELECT * FROM m3_resource_operations WHERE d_request=?", (d_id,)
         ).fetchone()
-        if row is None or row["state"] not in PENDING or row["lease_until"] > time():
+        if (
+            row is None
+            or row["state"] not in PENDING
+            or row["lease_until"] > time()
+            or db.execute(
+                """SELECT 1 FROM m3_acceptance_cleanup WHERE withdraw_source=? AND state IN ('QUEUED','IN_FLIGHT','RESULT_UNKNOWN')""",
+                (row["resource_key"],),
+            ).fetchone()
+        ):
             return
         db.execute(
             "UPDATE m3_resource_operations SET state='IN_FLIGHT',lease_until=?,lease_owner=? WHERE d_request=?",
@@ -433,7 +441,9 @@ def pending_ids(store):
             row[0]
             for row in db.execute(
                 """SELECT d_request FROM m3_resource_operations
-                WHERE state IN ('QUEUED','RESULT_UNKNOWN','IN_FLIGHT') AND lease_until<=?
+                WHERE state IN ('QUEUED','RESULT_UNKNOWN','IN_FLIGHT') AND lease_until<=? AND NOT EXISTS (
+                    SELECT 1 FROM m3_acceptance_cleanup c WHERE c.withdraw_source=m3_resource_operations.resource_key
+                    AND c.state IN ('QUEUED','IN_FLIGHT','RESULT_UNKNOWN'))
                 ORDER BY lease_until,updated_at LIMIT 50""",
                 (time(),),
             )

@@ -9,8 +9,10 @@ from uuid import uuid4
 
 import httpx
 
+from . import withdraw
+from .dispatch import conflict
 from .models import ApiError
-from .resource_client import ERROR_CODES, NOTICE, PENDING, RESTRICTION, same_instant
+from .resource_client import ERROR_CODES, NOTICE, PENDING, RESTRICTION, deliver_release
 
 CAMPUS = timezone(timedelta(hours=8))
 
@@ -19,16 +21,33 @@ def stamp():
     return datetime.now(CAMPUS).isoformat()
 
 
-def start_cleanup(db, order, actor, key, reference, command, now):
+def start_cleanup(db, order, actor, key, reference, operation, confirm_safety, now):
     # Technical PASS is sufficient to retract ordinary notices. Stops require a separate safety decision.
     needs_safety = order["impact"] in {"PLANNED_STOP", "EMERGENCY_STOP"}
-    if needs_safety and not command.confirmSafetyRecovery:
+    if operation == "M315":
+        if (
+            not needs_safety
+            or order["status"] != "PENDING_ACCEPTANCE"
+            or order.get("reworkSources")
+            or not any(
+                a["decision"] == "PASS" and a["round"] == order["round"]
+                for a in order.get("acceptances", [])
+            )
+        ):
+            raise conflict("安全恢复需要当前维修轮次的独立验收通过及有效停用依据")
+        if db.execute(
+            """SELECT 1 FROM m3_acceptance_cleanup WHERE order_id=?
+            AND state IN ('QUEUED','IN_FLIGHT','RESULT_UNKNOWN')""",
+            (order["workOrderId"],),
+        ).fetchone():
+            raise conflict("工单已有在途资源清理，请查询原操作")
+    if needs_safety and not confirm_safety:
         return
     keys = [entry["resourceKey"] for entry in order["resourceSync"]]
-    safety_ref = uuid4().hex if command.confirmSafetyRecovery else None
+    safety_ref = uuid4().hex if confirm_safety else None
     db.execute(
         """INSERT INTO m3_acceptance_cleanup(actor,request_key,order_id,round,source_keys,
-         accepted_at,updated_at,safety_ref,delegation,state) VALUES(?,?,?,?,?,?,?,?,?,'QUEUED')""",
+         accepted_at,updated_at,safety_ref,delegation,operation_type,state) VALUES(?,?,?,?,?,?,?,?,?,?,'QUEUED')""",
         (
             actor,
             key,
@@ -39,6 +58,7 @@ def start_cleanup(db, order, actor, key, reference, command, now):
             now.isoformat(),
             safety_ref,
             reference if safety_ref else None,
+            operation,
         ),
     )
 
@@ -47,7 +67,7 @@ def public_status(row):
     result = {
         "module": "M3",
         "requestId": row["request_key"],
-        "operationType": "M313",
+        "operationType": row["operation_type"],
         "targetId": row["order_id"],
         "status": row["state"],
         "updatedAt": row["updated_at"],
@@ -65,7 +85,7 @@ def update_links(order, group):
     for entry in order["resourceSync"]:
         link = entry.get("operation", {})
         if (
-            link.get("operationType") == "M313"
+            link.get("operationType") == group["operation_type"]
             and link.get("requestId") == group["request_key"]
             and link.get("status") != operation["status"]
         ):
@@ -113,16 +133,19 @@ def finish(db, row, order, state, code=None, message=None):
             (json.dumps(order), row["order_id"]),
         )
     if state == "SUCCEEDED":
-        order.update(
-            status="COMPLETED",
-            phase="TERMINAL",
-            deadlineAt=None,
-            version=order["version"] + 1,
-        )
+        if row["operation_type"] == "M317":
+            withdraw.restore_impact(db, order)
+        else:
+            order.update(
+                status="COMPLETED",
+                phase="TERMINAL",
+                deadlineAt=None,
+                version=order["version"] + 1,
+            )
         snapshot = json.dumps(order)
         db.execute(
-            "UPDATE m3_work_orders SET status='COMPLETED',document=? WHERE id=?",
-            (snapshot, row["order_id"]),
+            "UPDATE m3_work_orders SET status=?,document=? WHERE id=?",
+            (order["status"], snapshot, row["order_id"]),
         )
         db.execute(
             "UPDATE m3_request_receipts SET original_result=? WHERE actor=? AND request_key=?",
@@ -132,6 +155,14 @@ def finish(db, row, order, state, code=None, message=None):
 
 def prepare(db, row, order):
     """Resolve resource creates, then queue one immutable release per confirmed source."""
+    if row["operation_type"] == "M317":
+        job = db.execute(
+            "SELECT state FROM m3_release_jobs WHERE actor=? AND request_key=?",
+            (row["actor"], row["request_key"]),
+        ).fetchone()
+        if job["state"] == "SUCCEEDED":
+            finish(db, row, order, "SUCCEEDED")
+        return
     expected = set(json.loads(row["source_keys"]))
     entries = {e["resourceKey"]: e for e in order["resourceSync"]}
     if (
@@ -265,7 +296,7 @@ def prepare(db, row, order):
             )
             return
         db.execute(
-            "INSERT INTO m3_release_jobs VALUES(?,?,?,?,?,?,?,'QUEUED')",
+            "INSERT INTO m3_release_jobs(d_request,actor,request_key,source_key,path,payload,resource_id,state) VALUES(?,?,?,?,?,?,?,'QUEUED')",
             (
                 uuid4().hex,
                 row["actor"],
@@ -286,94 +317,6 @@ def prepare(db, row, order):
             "UPDATE m3_work_orders SET document=? WHERE id=?",
             (json.dumps(order), row["order_id"]),
         )
-
-
-def deliver(http, token, job, row):
-    source = {
-        "module": "M3",
-        "businessId": row["order_id"],
-        "resourceKey": job["source_key"],
-    }
-    if job["state"] != "QUEUED":
-        op = http.get(
-            "/service/v1/d/operations/" + job["d_request"],
-            headers={"Authorization": token},
-        )
-        if op.status_code == 200:
-            data = op.json()
-            if (
-                not isinstance(data, dict)
-                or data.get("requestId") != job["d_request"]
-                or data.get("module") != "D"
-            ):
-                return "RESULT_UNKNOWN", None
-            if data.get("status") in PENDING:
-                return "IN_FLIGHT", None
-            if data.get("source") != source:
-                return "RESULT_UNKNOWN", None
-            if (
-                data.get("status") == "SUCCEEDED"
-                and data.get("resultId") == job["resource_id"]
-            ):
-                return "SUCCEEDED", None
-            error = data.get("error")
-            if (
-                data.get("status") == "FAILED"
-                and isinstance(error, dict)
-                and isinstance(error.get("code"), str)
-                and error["code"] in ERROR_CODES
-            ):
-                return "FAILED", error["code"]
-            return "RESULT_UNKNOWN", None
-        if op.status_code != 404 or row["state"] == "FAILED":
-            return "RESULT_UNKNOWN", None
-    body = json.loads(job["payload"])
-    resp = http.post(
-        job["path"],
-        headers={"Authorization": token, "Idempotency-Key": job["d_request"]},
-        json=body,
-    )
-    value = resp.json()
-    if not isinstance(value, dict):
-        return "RESULT_UNKNOWN", None
-    if (
-        resp.status_code == 202
-        and value.get("requestId") == job["d_request"]
-        and value.get("module") == "D"
-    ):
-        return "IN_FLIGHT", None
-    if (
-        value.get("requestId") == job["d_request"]
-        and isinstance(value.get("code"), str)
-        and resp.status_code == ERROR_CODES.get(value["code"])
-        and (
-            job["state"] == "QUEUED"
-            or value["code"] not in {"UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND"}
-        )
-    ):
-        return "FAILED", value["code"]
-    if (
-        resp.status_code == 200
-        and value.get("source") == source
-        and value.get("roomId") == row["room"]
-    ):
-        if "expectedVersion" in body:
-            if (
-                value.get("active") is False
-                and value.get("noticeId") == job["resource_id"]
-                and type(value.get("version")) is int
-                and value["version"] > body["expectedVersion"]
-            ):
-                return "SUCCEEDED", None
-        elif (
-            value.get("status") == "RELEASED"
-            and value.get("restrictionId") == job["resource_id"]
-            and type(value.get("revision")) is int
-            and value["revision"] > body["expectedRevision"]
-            and same_instant(value.get("releasedAt"), body["releasedAt"])
-        ):
-            return "SUCCEEDED", None
-    return "RESULT_UNKNOWN", None
 
 
 def advance(store, http, token, actor, key):
@@ -418,7 +361,11 @@ def advance(store, http, token, actor, key):
     if job is None:
         return
     try:
-        state, code = deliver(http, token, job, row)
+        evidence = None
+        if row["operation_type"] == "M317":
+            state, code, evidence = withdraw.deliver(http, token, job, row)
+        else:
+            state, code = deliver_release(http, token, job, row)
     except (httpx.HTTPError, ValueError, TypeError):
         state, code = "RESULT_UNKNOWN", None
     with closing(store.connect()) as db:
@@ -439,13 +386,17 @@ def advance(store, http, token, actor, key):
         )
         # A late reply is evidence only about the exact source it names.
         if state == "SUCCEEDED":
+            if evidence:
+                withdraw.record_fence(db, job, evidence)
             if "expectedVersion" in json.loads(job["payload"]):
                 order["activeNoticeIds"].pop(job["source_key"], None)
             else:
                 entry["status"] = "RELEASED"
             order["version"] += 1
         if state == "FAILED" and entry["status"] == "RELEASE_PENDING":
-            entry["status"] = "ACTIVE"
+            entry["status"] = (
+                "CREATE_PENDING" if job["path"].endswith("/close") else "ACTIVE"
+            )
             order["version"] += 1
         if state in {"FAILED", "SUCCEEDED"}:
             payload = json.loads(job["payload"])
@@ -470,7 +421,7 @@ def advance(store, http, token, actor, key):
                     order,
                     "FAILED",
                     code,
-                    "D 拒绝了本次资源清理，工单保留待验收",
+                    "资源清理未完成，请核实当前来源及操作结果",
                 )
             elif state == "SUCCEEDED":
                 prepare(db, current, order)

@@ -166,6 +166,33 @@ def simulated_d():
             self.reply(404, {})
 
         def do_POST(self):
+            if self.path.endswith("/close"):
+                if self.headers.get("Authorization") != "Bearer test-service":
+                    return self.reply(401, {})
+                original = self.path.split("/")[-2]
+                key = self.headers["Idempotency-Key"]
+                data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                state.close_calls.append((original, key, data))
+                if not any(
+                    c[1] == original and c[2]["source"] == data["source"]
+                    for c in state.calls
+                ):
+                    return self.reply(409, {"requestId": key, "code": "STATE_CONFLICT"})
+                proof = {
+                    "creationRequestId": original,
+                    "source": data["source"],
+                    "creationFenced": True,
+                    "resourceCleared": True,
+                    "closedAt": state.clock,
+                }
+                if state.close_mode == "incomplete":
+                    return self.reply(200, {**proof, "creationFenced": False})
+                state.fenced.add(original)
+                if original in state.resources:
+                    state.resources[original]["status"] = "RELEASED"
+                if state.close_mode == "lost":
+                    return self.reply(502, {})
+                return self.reply(200, proof)
             if self.path.endswith(("/retract", "/release")):
                 if self.headers.get("Authorization") != "Bearer test-service":
                     return self.reply(401, {})
@@ -233,6 +260,8 @@ def simulated_d():
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 key = self.headers["Idempotency-Key"]
                 state.calls.append((self.path, key, body))
+                if key in state.fenced:
+                    return self.reply(409, {"code": "STATE_CONFLICT", "requestId": key})
                 if state.resource_mode == "conflict":
                     return self.reply(
                         409,
@@ -309,6 +338,7 @@ def service_env(simulated_d, tmp_path, monkeypatch):
     d, url = simulated_d
     d.scopes = {user: (["M3_REPORT"], ["101"]) for user in ("alice", "bob")}
     d.offline, d.allowed, d.supports_grants = False, True, True
+    d.close_mode, d.close_calls, d.fenced = "ok", [], set()
     d.release_mode = "ok"
     d.release_calls, d.release_inputs, d.release_results = [], {}, {}
     d.calls = []

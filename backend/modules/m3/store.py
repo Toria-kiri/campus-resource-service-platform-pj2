@@ -15,6 +15,7 @@ from .cleanup import start_cleanup
 from .dispatch import transition
 from .models import ApiError, Report, not_found
 from .repair import accept, evaluate, perform
+from .withdraw import start_withdraw
 
 MIGRATION_DIR = Path(__file__).resolve().parents[3] / "database/migrations"
 CAMPUS_TIME = timezone(timedelta(hours=8))
@@ -34,6 +35,7 @@ def migrate(path: Path):
             "m3_002_dispatch.sql",
             "m3_003_resource_impact.sql",
             "m3_004_acceptance.sql",
+            "m3_005_recovery_withdraw.sql",
         ):
             if db.execute(
                 "SELECT 1 FROM m3_migrations WHERE name=?", (name,)
@@ -219,7 +221,15 @@ class Store:
         return (row[0], json.loads(row[1])) if row else None
 
     def apply(
-        self, order_id, operation, command, actor, key, fingerprint, reference=None
+        self,
+        order_id,
+        operation,
+        command,
+        actor,
+        key,
+        fingerprint,
+        reference=None,
+        restriction_id=None,
     ):
         with closing(self.connect()) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -260,7 +270,7 @@ class Store:
                 accept(db, order, command, actor, now)
             elif operation == "M316":
                 evaluate(order, command, now)
-            else:
+            elif operation not in {"M315", "M317"}:
                 transition(order, operation, command, last_valid, now)
             order["version"] += 1
             document = json.dumps(order, ensure_ascii=False)
@@ -285,8 +295,30 @@ class Store:
                 "INSERT INTO m3_request_receipts VALUES (?,?,?,?,?)",
                 (actor, key, fingerprint, order_id, document),
             )
-            if operation == "M313" and command.decision == "PASS":
-                start_cleanup(db, order, actor, key, reference, command, now)
+            if operation == "M315" or (
+                operation == "M313" and command.decision == "PASS"
+            ):
+                start_cleanup(
+                    db,
+                    order,
+                    actor,
+                    key,
+                    reference,
+                    operation,
+                    operation == "M315" or command.confirmSafetyRecovery,
+                    now,
+                )
+            if operation == "M317":
+                start_withdraw(
+                    db,
+                    order,
+                    actor,
+                    key,
+                    reference,
+                    restriction_id,
+                    command.reason,
+                    now,
+                )
             db.commit()
             return order
 

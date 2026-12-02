@@ -163,3 +163,124 @@ def matches_resource(data, payload):
             and data["version"] >= 1
         )
     return bool(valid)
+
+
+def deliver_release(http, token, job, row):
+    source = {
+        "module": "M3",
+        "businessId": row["order_id"],
+        "resourceKey": job["source_key"],
+    }
+    if job["state"] != "QUEUED":
+        op = http.get(
+            "/service/v1/d/operations/" + job["d_request"],
+            headers={"Authorization": token},
+        )
+        if op.status_code == 200:
+            data = op.json()
+            if (
+                not isinstance(data, dict)
+                or data.get("requestId") != job["d_request"]
+                or data.get("module") != "D"
+            ):
+                return "RESULT_UNKNOWN", None
+            if data.get("status") in PENDING:
+                return "IN_FLIGHT", None
+            if data.get("source") != source:
+                return "RESULT_UNKNOWN", None
+            if (
+                data.get("status") == "SUCCEEDED"
+                and data.get("resultId") == job["resource_id"]
+            ):
+                return "SUCCEEDED", None
+            error = data.get("error")
+            if (
+                data.get("status") == "FAILED"
+                and isinstance(error, dict)
+                and isinstance(error.get("code"), str)
+                and error["code"] in ERROR_CODES
+            ):
+                return "FAILED", error["code"]
+            return "RESULT_UNKNOWN", None
+        if op.status_code != 404 or row["state"] == "FAILED":
+            return "RESULT_UNKNOWN", None
+    body = json.loads(job["payload"])
+    if row["operation_type"] == "M317":
+        deadline = datetime.fromisoformat(row["plan_start"])
+        if datetime.now(deadline.tzinfo) >= deadline:
+            return (
+                ("FAILED", "STATE_CONFLICT")
+                if job["state"] == "QUEUED"
+                else ("RESULT_UNKNOWN", None)
+            )
+        live = http.get(
+            job["path"].removesuffix("/release"), headers={"Authorization": token}
+        )
+        if live.status_code != 200:
+            return "RESULT_UNKNOWN", None
+        fact = live.json()
+        if (
+            not isinstance(fact, dict)
+            or fact.get("source") != source
+            or fact.get("restrictionId") != job["resource_id"]
+            or fact.get("roomId") != row["room"]
+        ):
+            return "RESULT_UNKNOWN", None
+        if (
+            fact.get("kind") != "PLANNED_STOP"
+            or fact.get("status") != "ESTABLISHED"
+            or fact.get("revision") != body["expectedRevision"]
+            or not same_instant(fact.get("effectiveAt"), row["plan_start"])
+            or datetime.now(deadline.tzinfo) >= deadline
+        ):
+            return (
+                ("FAILED", "STATE_CONFLICT")
+                if job["state"] == "QUEUED"
+                else ("RESULT_UNKNOWN", None)
+            )
+    resp = http.post(
+        job["path"],
+        headers={"Authorization": token, "Idempotency-Key": job["d_request"]},
+        json=body,
+    )
+    value = resp.json()
+    if not isinstance(value, dict):
+        return "RESULT_UNKNOWN", None
+    if (
+        resp.status_code == 202
+        and value.get("requestId") == job["d_request"]
+        and value.get("module") == "D"
+    ):
+        return "IN_FLIGHT", None
+    if (
+        value.get("requestId") == job["d_request"]
+        and isinstance(value.get("code"), str)
+        and resp.status_code == ERROR_CODES.get(value["code"])
+        and (
+            job["state"] == "QUEUED"
+            or value["code"] not in {"UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND"}
+        )
+    ):
+        return "FAILED", value["code"]
+    if (
+        resp.status_code == 200
+        and value.get("source") == source
+        and value.get("roomId") == row["room"]
+    ):
+        if "expectedVersion" in body:
+            if (
+                value.get("active") is False
+                and value.get("noticeId") == job["resource_id"]
+                and type(value.get("version")) is int
+                and value["version"] > body["expectedVersion"]
+            ):
+                return "SUCCEEDED", None
+        elif (
+            value.get("status") == "RELEASED"
+            and value.get("restrictionId") == job["resource_id"]
+            and type(value.get("revision")) is int
+            and value["revision"] > body["expectedRevision"]
+            and same_instant(value.get("releasedAt"), body["releasedAt"])
+        ):
+            return "SUCCEEDED", None
+    return "RESULT_UNKNOWN", None
