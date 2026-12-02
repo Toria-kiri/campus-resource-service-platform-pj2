@@ -11,6 +11,8 @@ import {
   writeOrder,
   type Order,
 } from './api'
+import WithdrawPlan from './WithdrawPlan.vue'
+import { withdrawalTarget, pendingWithdrawal } from './withdraw'
 import ImpactActions from './ImpactActions.vue'
 import ReviewActions from './ReviewActions.vue'
 import EvaluationForm from './EvaluationForm.vue'
@@ -57,6 +59,17 @@ const history = computed(() => {
   }))
   return [...progress, ...acceptances].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 })
+const manageResources = computed(
+  () => props.resourceMode && props.reviewContext?.permissions.includes('M3_RESOURCE_CONTROL'),
+)
+const selectedKey = ref('')
+const selectedSource = computed(() =>
+  order.value?.resourceSync.find((r) => r.resourceKey === selectedKey.value),
+)
+function selectSource(key: string) {
+  notice.value = ''
+  selectedKey.value = key
+}
 let controller: AbortController | undefined
 async function load() {
   notice.value = ''
@@ -221,8 +234,17 @@ onUnmounted(() => controller?.abort())
         @saved="saved"
         @pending="saving = $event"
       />
+      <WithdrawPlan
+        v-if="manageResources && selectedSource"
+        :key="selectedSource.resourceKey"
+        :source="selectedSource"
+        :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+        @close="selectSource('')"
+      />
       <ImpactActions
-        v-if="resourceMode && reviewContext?.permissions.includes('M3_RESOURCE_CONTROL')"
+        v-else-if="manageResources"
         :order="order"
         @saved="saved"
         @pending="saving = $event"
@@ -254,10 +276,24 @@ onUnmounted(() => controller?.abort())
         <p v-if="!order.resourceSync.length">
           {{ order.phase === 'TERMINAL' ? '无关联资源操作记录。' : '等待资源影响评估。' }}
         </p>
-        <p v-for="r in order.resourceSync" :key="r.resourceKey" class="event">
+        <div v-for="r in order.resourceSync" :key="r.resourceKey" class="event">
           <small>{{ r.seatId ? '座位 ' + r.seatId : order.roomId + ' 教室' }}</small>
           {{ ((isDispatch || reviewContext) && syncFailure(r)) || resourceState(r, order.impact) }}
-        </p>
+          <template v-if="manageResources">
+            <small class="id">来源编号 {{ r.resourceKey }}</small>
+            <button
+              v-if="
+                selectedKey !== r.resourceKey &&
+                (pendingWithdrawal(r) || withdrawalTarget(order, r))
+              "
+              class="text-btn"
+              :disabled="saving"
+              @click="selectSource(r.resourceKey)"
+            >
+              {{ pendingWithdrawal(r) ? '查看撤回进度' : '申请撤回计划' }}
+            </button>
+          </template>
+        </div>
       </section>
     </aside>
   </div>
