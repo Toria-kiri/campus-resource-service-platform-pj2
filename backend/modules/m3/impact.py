@@ -24,6 +24,7 @@ from pydantic import (
 from . import cleanup
 from .dispatch import conflict
 from .models import ApiError, SeatId, WorkOrder, not_found
+from .overdue import record_due_stage
 from .repair import set_phase
 from .resource_client import PENDING, deliver
 from .store import CAMPUS_TIME, payload_hash
@@ -195,6 +196,7 @@ def begin_impact(store, order_id, actor, key, command, reference):
         if passed and not new_hazard:
             raise conflict("本轮验收已通过，新安全隐患请确认紧急停用")
         check_new_source(db, order, command)
+        record_due_stage(db, order, now)
         source = {"module": "M3", "businessId": order_id, "resourceKey": uuid4().hex}
         if new_hazard:
             order.setdefault("reworkSources", []).append(source["resourceKey"])
@@ -246,17 +248,7 @@ def begin_impact(store, order_id, actor, key, command, reference):
             and assessed
             and json.loads(assessed[0])["valid"]
         ):
-            if datetime.fromisoformat(order["deadlineAt"]) <= now:
-                db.execute(
-                    "INSERT OR IGNORE INTO m3_overdue_stages VALUES (?,?,?,?,?)",
-                    (
-                        order_id,
-                        order["phase"],
-                        order["round"],
-                        order["deadlineAt"],
-                        now.isoformat(),
-                    ),
-                )
+            record_due_stage(db, order, now)
             order.setdefault("assessmentCompletedAt", now.isoformat())
             order.update(
                 phase="AWAITING_ASSIGNMENT",
@@ -383,11 +375,11 @@ def process(store, http, token, d_id):
                 row["resource_key"] in order.get("reworkSources", [])
                 and order["status"] == "PENDING_ACCEPTANCE"
             ):
+                now = datetime.now(CAMPUS_TIME)
+                record_due_stage(db, order, now)
                 order.pop("reworkSources")
                 order["round"] += 1
-                set_phase(
-                    order, "IN_PROGRESS", "REPAIR", datetime.now(CAMPUS_TIME), 24, 4
-                )
+                set_phase(order, "IN_PROGRESS", "REPAIR", now, 24, 4)
         elif state == "FAILED":
             kind = json.loads(row["request_body"]).get("kind")
             if kind == "PLANNED_STOP" and result["code"] in {
