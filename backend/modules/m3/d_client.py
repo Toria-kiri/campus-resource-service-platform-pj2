@@ -2,7 +2,9 @@
 
 import os
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from hmac import compare_digest
+from urllib.parse import quote
 from uuid import uuid4
 
 import httpx
@@ -16,6 +18,7 @@ from .models import (
     Page,
     Room,
     Seat,
+    Worker,
     forbidden,
     not_found,
     unavailable,
@@ -104,26 +107,106 @@ class Directory:
         ):
             raise ApiError(400, "INVALID_INPUT", "座位不属于所选教室")
 
-    def authorize_report(self, actor, reference, room_id):
+    @staticmethod
+    def service_token():
         token = os.environ.get("M3_D_SERVICE_TOKEN")
         if not token:
             raise unavailable()
+        return "Bearer " + token
+
+    def authorize(self, actor, reference, room_id, action):
         result = self.call(
             Authorization,
             "POST",
             "/service/v1/d/authorization-checks",
             headers={
-                "Authorization": "Bearer " + token,
+                "Authorization": self.service_token(),
                 "Idempotency-Key": uuid4().hex,
             },
             json={
-                "action": "M3_REPORT",
+                "action": action,
                 "roomId": room_id,
                 "delegation": {"actorId": actor, "authorizationRef": reference},
             },
         )
         if not result.allowed:
             raise forbidden()
+
+    def check_emergency_blocks(self, order, emergency_keys):
+        now = datetime.now(UTC)
+        blocked = False
+        for entry in order["resourceSync"]:
+            if entry["status"] != "ACTIVE" or not entry.get("restrictionId"):
+                continue
+            resource_id = entry["restrictionId"]
+            try:
+                response = self.http.get(
+                    "/service/v1/d/restrictions/" + quote(resource_id, safe=""),
+                    headers={"Authorization": self.service_token()},
+                )
+                if response.status_code != 200:
+                    raise unavailable()
+                fact = response.json()
+                source = {
+                    "module": "M3",
+                    "businessId": order["workOrderId"],
+                    "resourceKey": entry["resourceKey"],
+                }
+                if (
+                    not isinstance(fact, dict)
+                    or fact.get("restrictionId") != resource_id
+                    or fact.get("source") != source
+                    or fact.get("roomId") != order["roomId"]
+                    or fact.get("scope", "ROOM") != entry.get("scope", "ROOM")
+                    or fact.get("seatId") != entry.get("seatId")
+                ):
+                    raise unavailable()
+                if entry["resourceKey"] in emergency_keys:
+                    if fact.get("kind") != "EMERGENCY_STOP":
+                        raise unavailable()
+                    if (
+                        fact.get("status") != "ESTABLISHED"
+                        or fact.get("releasedAt", "missing") is not None
+                        or fact.get("endAt", "missing") is not None
+                        or datetime.fromisoformat(fact["effectiveAt"]) > now
+                    ):
+                        raise ApiError(
+                            409,
+                            "RESTRICTION_NOT_CONFIRMED",
+                            "D 尚未确认所需紧急停用生效",
+                        )
+                    blocked = True
+            except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+                raise unavailable() from exc
+        if not blocked:
+            raise ApiError(409, "RESTRICTION_NOT_CONFIRMED", "缺少有效的紧急停用来源")
+
+    def check_worker(self, room_id: str, worker_id: str):
+        page = 1
+        while True:
+            workers = self.call(
+                Page[Worker],
+                "GET",
+                "/service/v1/d/maintenance-workers",
+                headers={"Authorization": self.service_token()},
+                params={"roomId": room_id, "page": page, "size": 100},
+            )
+            if (
+                workers.page != page
+                or workers.size != 100
+                or (workers.hasMore and not workers.items)
+            ):
+                raise unavailable()
+            for worker in workers.items:
+                if worker.workerId == worker_id:
+                    if worker.eligible:
+                        return
+                    raise ApiError(
+                        400, "INVALID_INPUT", "该维修人当前不能处理此教室的工单"
+                    )
+            if not workers.hasMore:
+                raise ApiError(400, "INVALID_INPUT", "该维修人当前不能处理此教室的工单")
+            page += 1
 
 
 def directory(request: Request):

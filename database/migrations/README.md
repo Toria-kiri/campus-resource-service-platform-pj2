@@ -1,6 +1,6 @@
 # Schema 版本化迁移
 
-[m3_001_intake.sql](m3_001_intake.sql) 创建 M3 本地 SQLite 工单与幂等回执，执行入口见 [M3 运行说明](../../backend/modules/m3/README.md)。停用本版时保留文件和回执，后续修复增加新迁移。共享数据库的选型和隔离仍待团队确认。
+[m3_001_intake.sql](m3_001_intake.sql) 创建 M3 本地 SQLite 工单与幂等回执，执行入口见 [M3 运行说明](../../backend/modules/m3/README.md)。[m3_002_dispatch.sql](m3_002_dispatch.sql) 将旧回执表重命名为通用的操作回执表，并增加调度决策历史和阶段超时记录。[m3_003_resource_impact.sql](m3_003_resource_impact.sql) 保存资源操作意图、请求号、来源和交付结果，供后台从中断处恢复。[m3_004_acceptance.sql](m3_004_acceptance.sql) 保存验收后的安全确认及每个来源的清理请求，重启后继续按原请求号核实。[m3_005_recovery_withdraw.sql](m3_005_recovery_withdraw.sql) 为旧清理记录保留 M313 默认类型，新增 M315/M317 类型、目标计划、开工截止与 D14 关闭凭证。回退或替换数据库前需核对未终结的 D 请求及已建立的资源，保留原键和原始来源。迁移仅用于 M3 独立文件，升级时先停止旧版进程。停用本版时保留文件和回执，后续修复增加新迁移。共享数据库的选型和隔离仍待团队确认。
 
 迁移标所属模块、依赖和需求，集中目录不授权跨模块改表。所有结构变更版本化，禁手工改库。已应用/共享脚本不重写，用新迁移演进。
 

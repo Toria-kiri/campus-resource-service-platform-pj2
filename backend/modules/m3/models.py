@@ -9,6 +9,7 @@ from pydantic import (
     StrictBool,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 RoomId = Literal["101", "102", "103", "201", "202", "203", "301", "302", "303"]
@@ -146,3 +147,93 @@ class WorkOrder(BaseModel):
     acceptances: list[dict] | None = None
     evaluation: dict | None = None
     createdAt: str
+
+
+Urgency = Literal["NORMAL", "URGENT"]
+Impact = Literal["UNASSESSED", "NOTICE_ONLY", "PLANNED_STOP", "EMERGENCY_STOP"]
+TaskView = Literal["DISPATCH", "WORK", "ACCEPTANCE"]
+
+
+class ReasonCommand(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    expectedVersion: Annotated[int, Field(ge=1)]
+    reason: Annotated[str, Field(min_length=1, pattern=r"\S")]
+
+
+class Assessment(ReasonCommand):
+    valid: bool
+    urgency: Urgency
+
+
+class Assignment(ReasonCommand):
+    workerId: Id
+    handoverNote: Annotated[str, Field(min_length=1, pattern=r"\S")] | None = None
+
+    @field_validator("handoverNote", mode="before")
+    @classmethod
+    def reject_null_note(cls, value):
+        if value is None:
+            raise ValueError("未填写交接说明时应省略 handoverNote")
+        return value
+
+
+class Worker(BaseModel):
+    workerId: Id
+    displayName: str
+    eligible: StrictBool
+
+
+class VersionCommand(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    expectedVersion: Annotated[int, Field(ge=1)]
+
+
+class ProgressCommand(VersionCommand):
+    content: str
+
+    @field_validator("content")
+    @classmethod
+    def valid_content(cls, value):
+        if not 1 <= len(value.strip()) <= 1000:
+            raise ValueError("进度需要 1～1000 个字符")
+        return value
+
+
+class FinishCommand(VersionCommand):
+    result: str
+
+    @field_validator("result")
+    @classmethod
+    def valid_result(cls, value):
+        if not 5 <= len(value.strip()) <= 1000:
+            raise ValueError("维修结果需要 5～1000 个字符")
+        return value
+
+
+class Acceptance(VersionCommand):
+    round: Annotated[int, Field(ge=1)]
+    decision: Literal["PASS", "RETURN"]
+    reason: str = ""
+    confirmSafetyRecovery: bool = False
+
+    @model_validator(mode="after")
+    def valid_decision(self):
+        length = len(self.reason.strip())
+        if length > 500 or (
+            self.decision == "RETURN" and (length < 5 or self.confirmSafetyRecovery)
+        ):
+            raise ValueError("退回需要 5～500 字符原因，且不能同时确认安全恢复")
+        return self
+
+
+class EvaluationCreate(VersionCommand):
+    score: Annotated[int, Field(ge=1, le=5)]
+    comment: str = ""
+
+    @field_validator("comment")
+    @classmethod
+    def valid_comment(cls, value):
+        if len(value.strip()) > 500:
+            raise ValueError("评价最多 500 个字符")
+        return value
