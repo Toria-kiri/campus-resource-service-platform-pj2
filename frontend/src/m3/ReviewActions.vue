@@ -1,58 +1,24 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
-import { base, orderPath, request, writeOrder, type Order } from './api'
+import { computed, ref } from 'vue'
+import { orderPath, writeOrder, type Order } from './api'
+import { useOperationProgress, type Operation } from './operationProgress'
 import type { Context } from './dispatch'
 import { acceptanceBody, hasStop, passed, releasePending } from './review'
 
 const props = defineProps<{ order: Order; context: Context }>()
 const emit = defineEmits<{ saved: [order: Order, message: string]; pending: [value: boolean] }>()
-interface Operation {
-  requestId: string
-  status: string
-  error?: { message: string }
-}
 const decision = ref<'PASS' | 'RETURN'>('PASS'),
   reason = ref(''),
   confirmSafety = ref(false)
-const busy = ref(false),
-  error = ref(''),
-  operation = ref<Operation>()
+const busy = ref(false)
 const technical = computed(() => props.context.permissions.includes('M3_ACCEPT'))
 const safety = computed(() => props.context.permissions.includes('M3_RESOURCE_CONTROL'))
 const approved = computed(() => passed(props.order))
 const stopped = computed(() => hasStop(props.order))
-const controller = new AbortController()
-let timer: ReturnType<typeof setTimeout>
-onUnmounted(() => {
-  controller.abort()
-  clearTimeout(timer)
-})
-async function check() {
-  const current = operation.value
-  if (!current || controller.signal.aborted) return
-  error.value = ''
-  try {
-    const status = await request<Operation>(
-      base + '/operations/' + encodeURIComponent(current.requestId),
-      { signal: controller.signal },
-    )
-    const updated = await request<Order>(orderPath(props.order.workOrderId), {
-      signal: controller.signal,
-    })
-    if (controller.signal.aborted) return
-    if (status.status === 'FAILED' || status.status === 'SUCCEEDED') {
-      operation.value = undefined
-      emit('saved', updated, status.status === 'FAILED' ? '资源同步失败。' : '资源同步已结束。')
-      if (status.status === 'FAILED')
-        error.value = status.error?.message || '资源解除失败，请核实资源状态。'
-    } else {
-      emit('saved', updated, '资源同步中。')
-      timer = setTimeout(check, 2000)
-    }
-  } catch (e) {
-    if (!controller.signal.aborted) error.value = (e as Error).message
-  }
-}
+const { operation, error, check, signal } = useOperationProgress(
+  props.order.workOrderId,
+  (order, message) => emit('saved', order, message),
+)
 async function submit(recovery = false) {
   if (busy.value || operation.value) return
   busy.value = true
@@ -72,7 +38,7 @@ async function submit(recovery = false) {
       orderPath(props.order.workOrderId) + (recovery ? '/recovery' : '/acceptance'),
       body,
     )
-    if (controller.signal.aborted) return
+    if (signal.aborted) return
     reason.value = ''
     confirmSafety.value = false
     if ('workOrderId' in result)
@@ -90,7 +56,7 @@ async function submit(recovery = false) {
       await check()
     }
   } catch (e) {
-    if (!controller.signal.aborted) error.value = (e as Error).message
+    if (!signal.aborted) error.value = (e as Error).message
   } finally {
     busy.value = false
     emit('pending', false)

@@ -15,7 +15,12 @@ const isBooking = computed(() => route.value === '#/availability')
 const isList = computed(() => route.value === '#/my')
 const desk = computed(() => {
   const section = route.value.split('/')[1]
-  return section === 'dispatch' || section === 'work' || section === 'acceptance' ? section : ''
+  return section === 'dispatch' ||
+    section === 'work' ||
+    section === 'acceptance' ||
+    section === 'resource'
+    ? section
+    : ''
 })
 const query = computed(() => hash.value.split('?')[1] || '')
 const context = ref<Context>()
@@ -27,17 +32,23 @@ const canWork = computed(
 const canAccept = computed(() => context.value?.permissions.includes('M3_ACCEPT'))
 const canRecover = computed(() => context.value?.permissions.includes('M3_RESOURCE_CONTROL'))
 const canReport = computed(() => context.value?.permissions.includes('M3_REPORT'))
-const recoveryId = ref('')
-const hasAccess = computed(() =>
-  desk.value === 'acceptance'
-    ? canAccept.value || canRecover.value
-    : desk.value === 'dispatch'
-      ? canDispatch.value
-      : canWork.value,
-)
-function openRecovery() {
-  if (recoveryId.value.trim())
-    location.hash = '#/acceptance/' + encodeURIComponent(recoveryId.value.trim())
+const lookupId = ref('')
+const deskPermissions = computed(() => ({
+  resource: canRecover.value,
+  acceptance: canAccept.value || canRecover.value,
+  dispatch: canDispatch.value,
+  work: canWork.value,
+}))
+const hasAccess = computed(() => desk.value && deskPermissions.value[desk.value])
+const permissionLabels = {
+  resource: '资源管控',
+  acceptance: '验收或资源恢复',
+  dispatch: '调度',
+  work: '维修',
+}
+function openOrder() {
+  if (lookupId.value.trim())
+    location.hash = '#/' + desk.value + '/' + encodeURIComponent(lookupId.value.trim())
 }
 const controller = new AbortController()
 async function loadContext() {
@@ -105,6 +116,13 @@ onUnmounted(() => {
         >
           验收与恢复
         </a>
+        <a
+          v-if="canRecover"
+          href="#/resource"
+          :aria-current="desk === 'resource' ? 'page' : undefined"
+        >
+          资源影响
+        </a>
       </nav>
     </div>
   </header>
@@ -120,9 +138,7 @@ onUnmounted(() => {
     <template v-if="desk">
       <p v-if="!context && !contextError" class="state" role="status">正在读取工作台权限…</p>
       <p v-else-if="context && !hasAccess" class="error" role="alert">
-        当前账号没有{{
-          desk === 'dispatch' ? '调度' : desk === 'acceptance' ? '验收或资源恢复' : '维修'
-        }}权限。
+        当前账号没有{{ permissionLabels[desk] }}权限。
       </p>
       <template v-if="context && hasAccess">
         <OrderDetail
@@ -130,18 +146,19 @@ onUnmounted(() => {
           :key="desk + detail"
           :id="detail"
           :dispatch-rooms="desk === 'dispatch' ? context.roomScopes : undefined"
-          :review-context="desk === 'acceptance' ? context : undefined"
+          :resource-mode="desk === 'resource'"
+          :review-context="desk === 'acceptance' || desk === 'resource' ? context : undefined"
           :worker-id="desk === 'work' ? context.userId : undefined"
           :back-href="'#/' + desk + (query ? '?' + query : '')"
         />
         <OrdersList v-else-if="desk === 'work'" work :query="query" />
         <OrdersList v-else-if="desk === 'acceptance' && canAccept" acceptance :query="query" />
-        <section v-else-if="desk === 'acceptance'" class="panel form">
-          <h1>安全恢复</h1>
-          <form @submit.prevent="openRecovery">
+        <section v-else-if="desk === 'acceptance' || desk === 'resource'" class="panel form">
+          <h1>{{ desk === 'resource' ? '资源影响确认' : '安全恢复' }}</h1>
+          <form @submit.prevent="openOrder">
             <label>
               工单编号
-              <input v-model="recoveryId" required />
+              <input v-model="lookupId" required />
             </label>
             <button class="primary">查看工单</button>
           </form>

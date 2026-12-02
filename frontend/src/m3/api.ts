@@ -1,3 +1,4 @@
+import type { impactCommand } from './impact'
 import type { RepairCommand } from './work'
 export const categories = {
   LIGHTING: '照明',
@@ -130,6 +131,7 @@ export async function writeOrder<T = Order>(
   path: string,
   payload:
     | Report
+    | ReturnType<typeof impactCommand>
     | {
         expectedVersion: number
         round: number

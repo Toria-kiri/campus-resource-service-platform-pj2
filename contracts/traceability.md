@@ -225,3 +225,7 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 ### M3-F06 预约资源维修提示
 
 [只读查询页](../frontend/src/booking/BookingAvailability.vue)按座位或整室调用 M103/M202。[时段展示](../frontend/src/booking/ResourcePeriods.vue)使用共同的 D06 Availability，保留实际区间、各来源和单席范围。[回归测试](../frontend/tests/availability.test.ts)包含示例 08 剩余来源仍停用、红黄蓝重叠、普通提示、单席范围及查询失败。浏览器已用接口替身验证两条查询路径。M1/M2 正式预约页接入、D 公开快照及多来源解除后的真实联动仍待验证。
+
+### M314 资源影响确认及 M3-T47 的 M3 流程
+
+[资源影响表单](../frontend/src/m3/ImpactActions.vue)与[客户端测试](../frontend/tests/impact.test.ts)覆盖 M3-R06/R16～R18 的资源授权、公开原因、时间和范围。浏览器在同一张工单上完成报修至评价，独立测试计划停用、单席紧急停用和 M318 异步核实。验证使用真实 M3、隔离 SQLite 与 D/会话替身。M3-T47 中通过真实 D 确认 M1/M2 预约影响的部分仍待联调。
