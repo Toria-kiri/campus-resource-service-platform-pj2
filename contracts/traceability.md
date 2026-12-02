@@ -72,7 +72,7 @@ R/F保持原编号。后台规则（如月度违约清理、到期、维修超�
 | M3-R03 | 验收隔离与隐私 | M303, M304, M313 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F01 | 故障上报 | D03, M301, M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F02 | 我的报修 | M303, M304 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-F03 | 调度工作台 | M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-F03 | 调度工作台 | D01, M304–M307, M309 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F04 | 维修工作台 | M304, M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F05 | 验收与评价 | M304, M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F06 | 预约页面维修提示 | D06, D15, D16, M103, M202 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
@@ -209,3 +209,7 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 ### M3-F01/F02 报修人页面
 
 [前端运行说明](../frontend/README.md)与[客户端测试](../frontend/tests/reporter.test.ts)覆盖 M301～M304、M308，以及 D05 座位查询。浏览器已验证报修提交响应丢失后的原键重试、本人记录筛选、取消和刷新持久化。该次验证使用真实 M3、临时 SQLite 及 D/会话替身。M3-T47 的完整跨角色、跨组浏览器验收待完成。
+
+### M3-F03 调度工作台
+
+[调度工作台](../frontend/src/m3/DispatchBoard.vue)与[操作表单](../frontend/src/m3/DispatchActions.vue)接入 D01、M304～M307、M309。[调度前端测试](../frontend/tests/dispatch.test.ts)检查授权视图查询、阶段分页和同步失败。浏览器验证有效与无效评估、派单与改派、维修中交接、驳回、当前超时及同步失败队列和无调度权限的账号。D29 候选资格与 D01 登录权限此次使用测试替身。真实 D 及 M3-T47 仍待联调。
