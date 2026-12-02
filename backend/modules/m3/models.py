@@ -1,0 +1,148 @@
+"""Types shared by M3 routes and the D client."""
+
+from typing import Annotated, Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    field_validator,
+)
+
+RoomId = Literal["101", "102", "103", "201", "202", "203", "301", "302", "303"]
+SeatId = Annotated[
+    str, Field(pattern=r"^(101|102|103|201|202|203|301|302|303)(0[1-9]|[1-4][0-9]|50)$")
+]
+Category = Literal["ELECTRICAL", "LIGHTING", "FURNITURE", "ENVIRONMENT", "OTHER"]
+Status = Literal[
+    "SUBMITTED",
+    "ASSIGNED",
+    "IN_PROGRESS",
+    "PENDING_ACCEPTANCE",
+    "COMPLETED",
+    "CANCELLED",
+    "REJECTED",
+]
+Id = Annotated[str, StringConstraints(min_length=1)]
+
+
+class Report(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    roomId: RoomId
+    category: Category
+    title: str
+    description: str
+    suspectedSafetyIssue: StrictBool
+    seatId: SeatId | None = None
+
+    @field_validator("seatId", mode="before")
+    @classmethod
+    def reject_explicit_null(cls, value):
+        if value is None:
+            raise ValueError("未指定座位时应省略 seatId")
+        return value
+
+    @field_validator("title", "description")
+    @classmethod
+    def check_trimmed_length(cls, value, info):
+        low, high = (5, 80) if info.field_name == "title" else (10, 1000)
+        if not low <= len(value.strip()) <= high:
+            raise ValueError("字符数不符合要求")
+        # Original strings are significant for idempotency. Trim only for display.
+        return value
+
+
+class Context(BaseModel):
+    model_config = ConfigDict(strict=True)
+    userId: Id
+    permissions: list[str]
+    roomScopes: list[str]
+
+
+class OpeningWindow(BaseModel):
+    start: Annotated[str, Field(pattern=r"^\d{2}:\d{2}$")]
+    end: Annotated[str, Field(pattern=r"^\d{2}:\d{2}$")]
+
+
+class Room(BaseModel):
+    roomId: RoomId
+    code: str
+    name: str
+    building: str
+    capacity: Literal[50]
+    effectiveCapacity: Literal[50]
+    purposes: list[Literal["PERSONAL", "WHOLE_ROOM", "REPAIR"]]
+    openingWindows: list[OpeningWindow]
+    disabled: Literal[False]
+    archived: Literal[False]
+    version: Annotated[int, Field(ge=1)]
+
+
+class Page[T](BaseModel):
+    items: list[T]
+    page: Annotated[int, Field(ge=1)]
+    size: Annotated[int, Field(ge=1, le=100)]
+    hasMore: StrictBool
+
+
+class Seat(BaseModel):
+    seatId: SeatId
+    roomId: RoomId
+
+
+class Authorization(BaseModel):
+    allowed: StrictBool
+    reasonCode: str
+    authorizationVersion: Id
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def unavailable():
+    return ApiError(503, "DEPENDENCY_UNAVAILABLE", "依赖暂不可用，请稍后重试")
+
+
+def forbidden():
+    return ApiError(403, "FORBIDDEN", "当前操作未获授权")
+
+
+def not_found():
+    return ApiError(404, "NOT_FOUND", "记录不存在或不可见")
+
+
+class WorkOrder(BaseModel):
+    workOrderId: Id
+    roomId: RoomId
+    seatId: SeatId | None = None
+    category: Category
+    title: str
+    description: str | None = None
+    suspectedSafetyIssue: bool | None = None
+    status: Status
+    version: int
+    urgency: Literal["NORMAL", "URGENT"]
+    impact: Literal["UNASSESSED", "NOTICE_ONLY", "PLANNED_STOP", "EMERGENCY_STOP"]
+    phase: Literal[
+        "AWAITING_ASSESSMENT",
+        "AWAITING_ASSIGNMENT",
+        "AWAITING_START",
+        "REPAIR",
+        "ACCEPTANCE",
+        "TERMINAL",
+    ]
+    round: int
+    deadlineAt: str | None
+    workerId: Id | None = None
+    resourceSync: list[dict]
+    progress: list[dict] | None = None
+    acceptances: list[dict] | None = None
+    evaluation: dict | None = None
+    createdAt: str
