@@ -1,3 +1,4 @@
+import type { RepairCommand } from './work'
 export const categories = {
   LIGHTING: '照明',
   ELECTRICAL: '电气',
@@ -129,6 +130,7 @@ export async function writeOrder(
   path: string,
   payload:
     | Report
+    | RepairCommand
     | { expectedVersion: number; reason: string }
     | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
     | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string },

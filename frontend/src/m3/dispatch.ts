@@ -15,6 +15,7 @@ export const queues = {
 } as const
 export type Queue = keyof typeof queues
 export interface Context {
+  userId: string
   permissions: string[]
   roomScopes: string[]
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import ReportForm from './m3/ReportForm.vue'
-import MyOrders from './m3/MyOrders.vue'
+import OrdersList from './m3/OrdersList.vue'
 import DispatchBoard from './m3/DispatchBoard.vue'
 import { request } from './m3/api'
 import type { Context } from './m3/dispatch'
@@ -11,13 +11,18 @@ const hash = ref(location.hash)
 const submittedId = ref('')
 const route = computed(() => hash.value.split('?')[0])
 const isList = computed(() => route.value === '#/my')
-const dispatch = computed(
-  () => route.value === '#/dispatch' || route.value.startsWith('#/dispatch/'),
-)
+const desk = computed(() => {
+  const section = route.value.split('/')[1]
+  return section === 'dispatch' || section === 'work' ? section : ''
+})
 const query = computed(() => hash.value.split('?')[1] || '')
 const context = ref<Context>()
 const contextError = ref('')
 const canDispatch = computed(() => context.value?.permissions.includes('M3_DISPATCH'))
+const canWork = computed(
+  () => context.value?.permissions.includes('M3_WORK') && Boolean(context.value.userId),
+)
+const hasAccess = computed(() => (desk.value === 'dispatch' ? canDispatch.value : canWork.value))
 const controller = new AbortController()
 async function loadContext() {
   contextError.value = ''
@@ -28,7 +33,7 @@ async function loadContext() {
   }
 }
 const detail = computed(() => {
-  const prefix = dispatch.value ? '#/dispatch/' : '#/my/'
+  const prefix = '#/' + (desk.value || 'my') + '/'
   if (!route.value.startsWith(prefix)) return ''
   try {
     return decodeURIComponent(route.value.slice(prefix.length))
@@ -38,7 +43,7 @@ const detail = computed(() => {
 })
 function navigate() {
   hash.value = location.hash
-  if (dispatch.value || detail.value !== submittedId.value) submittedId.value = ''
+  if (desk.value || detail.value !== submittedId.value) submittedId.value = ''
   window.scrollTo(0, 0)
 }
 onMounted(() => {
@@ -59,14 +64,19 @@ onUnmounted(() => {
         校园服务
       </a>
       <nav aria-label="报修导航">
-        <a href="#/report" :aria-current="!dispatch && !isList && !detail ? 'page' : undefined">
+        <a href="#/report" :aria-current="!desk && !isList && !detail ? 'page' : undefined">
           故障报修
         </a>
-        <a href="#/my" :aria-current="!dispatch && (isList || detail) ? 'page' : undefined">
-          我的报修
-        </a>
-        <a v-if="canDispatch" href="#/dispatch" :aria-current="dispatch ? 'page' : undefined">
+        <a href="#/my" :aria-current="!desk && (isList || detail) ? 'page' : undefined">我的报修</a>
+        <a
+          v-if="canDispatch"
+          href="#/dispatch"
+          :aria-current="desk === 'dispatch' ? 'page' : undefined"
+        >
           调度工作台
+        </a>
+        <a v-if="canWork" href="#/work" :aria-current="desk === 'work' ? 'page' : undefined">
+          维修工作台
         </a>
       </nav>
     </div>
@@ -80,22 +90,26 @@ onUnmounted(() => {
       读取工作台权限失败。{{ contextError }}
       <button class="text-btn" @click="loadContext">重试</button>
     </div>
-    <template v-if="dispatch">
-      <p v-if="!context && !contextError" class="state" role="status">正在查询调度权限…</p>
-      <p v-else-if="context && !canDispatch" class="error" role="alert">当前账号没有调度权限。</p>
-      <template v-if="context && canDispatch">
+    <template v-if="desk">
+      <p v-if="!context && !contextError" class="state" role="status">正在读取工作台权限…</p>
+      <p v-else-if="context && !hasAccess" class="error" role="alert">
+        当前账号没有{{ desk === 'dispatch' ? '调度' : '维修' }}权限。
+      </p>
+      <template v-if="context && hasAccess">
         <OrderDetail
           v-if="detail"
-          :key="'dispatch/' + detail"
+          :key="desk + detail"
           :id="detail"
-          :dispatch-rooms="context.roomScopes"
-          :back-href="'#/dispatch' + (query ? '?' + query : '')"
+          :dispatch-rooms="desk === 'dispatch' ? context.roomScopes : undefined"
+          :worker-id="desk === 'work' ? context.userId : undefined"
+          :back-href="'#/' + desk + (query ? '?' + query : '')"
         />
+        <OrdersList v-else-if="desk === 'work'" work :query="query" />
         <DispatchBoard v-else :query="query" :rooms="context.roomScopes" />
       </template>
     </template>
     <OrderDetail v-else-if="detail" :key="detail" :id="detail" />
-    <MyOrders v-else-if="isList" />
+    <OrdersList v-else-if="isList" :query="query" />
     <ReportForm v-else @submitted="submittedId = $event" />
   </main>
 </template>

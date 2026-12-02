@@ -11,10 +11,17 @@ import {
   writeOrder,
   type Order,
 } from './api'
+import WorkActions from './WorkActions.vue'
 import DispatchActions from './DispatchActions.vue'
 import { impacts, syncFailure } from './dispatch'
-const props = defineProps<{ id: string; dispatchRooms?: string[]; backHref?: string }>()
+const props = defineProps<{
+  id: string
+  dispatchRooms?: string[]
+  workerId?: string
+  backHref?: string
+}>()
 const isDispatch = computed(() => props.dispatchRooms !== undefined)
+const isWork = computed(() => props.workerId !== undefined)
 const notice = ref('')
 function saved(updated: Order, message: string) {
   order.value = updated
@@ -56,6 +63,8 @@ async function load() {
     const loaded = await request<Order>(orderPath(props.id), { signal: current.signal })
     if (props.dispatchRooms && !props.dispatchRooms.includes(loaded.roomId))
       throw new Error('该工单不在当前调度范围。')
+    if (isWork.value && loaded.workerId !== props.workerId)
+      throw new Error('该任务未分配给当前维修人。')
     order.value = loaded
   } catch (e) {
     if (!current.signal.aborted) error.value = (e as Error).message
@@ -85,7 +94,9 @@ onUnmounted(() => controller?.abort())
 </script>
 <template>
   <div class="page-title">
-    <a :href="backHref || '#/my'" class="back">← {{ isDispatch ? '调度工作台' : '我的报修' }}</a>
+    <a :href="backHref || '#/my'" class="back">
+      ← {{ isDispatch ? '调度工作台' : isWork ? '维修工作台' : '我的报修' }}
+    </a>
     <h1>工单详情</h1>
   </div>
   <p v-if="notice" class="success" role="status">{{ notice }}</p>
@@ -114,7 +125,7 @@ onUnmounted(() => controller?.abort())
         <dd>{{ categories[order.category] }}</dd>
         <dt>当前阶段</dt>
         <dd>{{ phases[order.phase] }}</dd>
-        <template v-if="isDispatch">
+        <template v-if="isDispatch || isWork">
           <dt>资源影响</dt>
           <dd>{{ impacts[order.impact as keyof typeof impacts] }}</dd>
           <dt>紧急度</dt>
@@ -141,11 +152,11 @@ onUnmounted(() => controller?.abort())
           {{ event.content }}
         </p>
       </template>
-      <template v-if="order.evaluation">
+      <template v-if="!isWork && order.evaluation">
         <h3>{{ isDispatch ? '报修人评价' : '我的评价' }}</h3>
         <p>{{ order.evaluation.score }} 分 {{ order.evaluation.comment }}</p>
       </template>
-      <template v-if="!isDispatch && order.status === 'SUBMITTED'">
+      <template v-if="!isWork && !isDispatch && order.status === 'SUBMITTED'">
         <hr />
         <button v-if="!confirming" class="text-btn" @click="confirming = true">取消报修</button>
         <form v-else @submit.prevent="cancel">
@@ -170,6 +181,13 @@ onUnmounted(() => controller?.abort())
         v-if="isDispatch"
         :key="order.version"
         :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+      />
+      <WorkActions
+        v-if="workerId"
+        :order="order"
+        :user-id="workerId"
         @saved="saved"
         @pending="saving = $event"
       />
