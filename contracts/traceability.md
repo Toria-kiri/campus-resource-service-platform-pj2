@@ -73,7 +73,7 @@ R/F保持原编号。后台规则（如月度违约清理、到期、维修超�
 | M3-F01 | 故障上报 | D03, M301, M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F02 | 我的报修 | M303, M304 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F03 | 调度工作台 | D01, M304–M307, M309 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-F04 | 维修工作台 | M304, M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-F04 | 维修工作台 | D01, M304, M305, M310–M312 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F05 | 验收与评价 | M304, M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F06 | 预约页面维修提示 | D06, D15, D16, M103, M202 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R04 | 报修内容校验 | D04, D05, M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
@@ -213,3 +213,7 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 ### M3-F03 调度工作台
 
 [调度工作台](../frontend/src/m3/DispatchBoard.vue)与[操作表单](../frontend/src/m3/DispatchActions.vue)接入 D01、M304～M307、M309。[调度前端测试](../frontend/tests/dispatch.test.ts)检查授权视图查询、阶段分页和同步失败。浏览器验证有效与无效评估、派单与改派、维修中交接、驳回、当前超时及同步失败队列和无调度权限的账号。D29 候选资格与 D01 登录权限此次使用测试替身。真实 D 及 M3-T47 仍待联调。
+
+### M3-F04 维修工作台
+
+[维修人列表](../frontend/src/m3/OrdersList.vue)使用 M305 的 WORK 视图。[维修操作表单](../frontend/src/m3/WorkActions.vue)与[回归测试](../frontend/tests/work.test.ts)对应 M3-R08/R09。浏览器验证开工、追加进度、完工转待验收、两个维修账号的任务隔离，以及报修人列表与详情。验证使用真实 M3 和 D/会话替身；真实 D 会话与 M3-T47 的跨角色验收待联调。

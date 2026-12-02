@@ -1,16 +1,26 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, watch, onUnmounted, reactive, ref } from 'vue'
 import {
   base,
   categories,
-  detailHref,
+  phases,
   formatTime,
   request,
   statuses,
   type Order,
   type Page,
 } from './api'
-const filters = reactive({ status: '', roomId: '', dateFrom: '', dateTo: '' })
+const props = defineProps<{ work?: boolean; query: string }>()
+const route = computed(() => (props.work ? '#/work' : '#/my'))
+const filters = reactive({ status: '', roomId: '', dateFrom: '', dateTo: '', urgency: '' })
+function detailLink(id: string) {
+  return (
+    route.value +
+    '/' +
+    encodeURIComponent(id) +
+    (props.work && props.query ? '?' + props.query : '')
+  )
+}
 const orders = ref<Order[]>([]),
   page = ref(1),
   more = ref(false),
@@ -20,36 +30,44 @@ let active: AbortController | undefined
 function search() {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(filters)) if (value.trim()) query.set(key, value.trim())
-  const hash = '#/my' + (query.size ? '?' + query : '')
+  const hash = route.value + (query.size ? '?' + query : '')
   if (location.hash === hash) load()
   else location.hash = hash
 }
 function turnPage(next: number) {
   const query = new URLSearchParams(location.hash.split('?')[1])
   query.set('page', String(next))
-  location.hash = '#/my?' + query
+  location.hash = route.value + '?' + query
 }
 function reset() {
-  Object.assign(filters, { status: '', roomId: '', dateFrom: '', dateTo: '' })
+  Object.assign(filters, { status: '', roomId: '', dateFrom: '', dateTo: '', urgency: '' })
   search()
 }
 async function load() {
-  if (location.hash.split('?')[0] !== '#/my') return
   active?.abort()
   const controller = new AbortController()
   active = controller
-  const query = new URLSearchParams(location.hash.split('?')[1])
+  const current = new URLSearchParams(props.query)
+  const fields = props.work
+    ? ['roomId', 'status', 'urgency']
+    : ['roomId', 'status', 'dateFrom', 'dateTo']
+  const query = new URLSearchParams()
+  for (const key of fields) if (current.get(key)) query.set(key, current.get(key)!)
+  if (props.work) query.set('view', 'WORK')
   for (const key of Object.keys(filters) as (keyof typeof filters)[])
     filters[key] = query.get(key) || ''
-  page.value = Math.max(1, Number(query.get('page')) || 1)
+  page.value = Math.max(1, Number(current.get('page')) || 1)
   query.set('page', String(page.value))
   query.set('size', '10')
   error.value = ''
   busy.value = true
   try {
-    const result = await request<Page<Order>>(base + '/work-orders/my?' + query, {
-      signal: controller.signal,
-    })
+    const result = await request<Page<Order>>(
+      base + (props.work ? '/tasks?' : '/work-orders/my?') + query,
+      {
+        signal: controller.signal,
+      },
+    )
     if (!controller.signal.aborted) {
       orders.value = result.items
       more.value = result.hasMore
@@ -60,20 +78,14 @@ async function load() {
     if (!controller.signal.aborted) busy.value = false
   }
 }
-onMounted(() => {
-  load()
-  window.addEventListener('hashchange', load)
-})
-onUnmounted(() => {
-  active?.abort()
-  window.removeEventListener('hashchange', load)
-})
+watch(() => [props.work, props.query], load, { immediate: true })
+onUnmounted(() => active?.abort())
 </script>
 <template>
   <div class="page-title">
-    <p class="kicker">物业服务 / 我的报修</p>
-    <h1>我的报修</h1>
-    <p>查询本人提交的工单，跟进维修进度。</p>
+    <p v-if="!work" class="kicker">物业服务 / 我的报修</p>
+    <h1>{{ work ? '维修工作台' : '我的报修' }}</h1>
+    <p v-if="!work">查询本人提交的工单，跟进维修进度。</p>
   </div>
   <section class="panel records">
     <form class="filters" @submit.prevent="search()">
@@ -93,11 +105,19 @@ onUnmounted(() => {
           title="请输入三位教室编号"
         />
       </label>
-      <label>
+      <label v-if="work">
+        紧急度
+        <select v-model="filters.urgency">
+          <option value="">全部紧急度</option>
+          <option value="NORMAL">普通</option>
+          <option value="URGENT">紧急</option>
+        </select>
+      </label>
+      <label v-else>
         起始日期
         <input type="date" v-model="filters.dateFrom" :max="filters.dateTo || undefined" />
       </label>
-      <label>
+      <label v-if="!work">
         结束日期
         <input type="date" v-model="filters.dateTo" :min="filters.dateFrom || undefined" />
       </label>
@@ -111,16 +131,27 @@ onUnmounted(() => {
       {{ error }}
       <button class="text-btn" @click="load">重新查询</button>
     </p>
-    <p v-else-if="!orders.length" class="state">没有符合条件的报修记录。</p>
+    <p v-else-if="!orders.length" class="state">
+      {{ work ? '当前没有符合条件的维修任务。' : '没有符合条件的报修记录。' }}
+    </p>
     <ul v-else class="order-list">
       <li v-for="order in orders" :key="order.workOrderId">
-        <a :href="detailHref(order.workOrderId)">
+        <a :href="detailLink(order.workOrderId)">
           <div>
-            <small>{{ order.roomId }} 教室 · {{ categories[order.category] }}</small>
+            <small>
+              {{ order.roomId }} 教室 · {{ categories[order.category] }}
+              <template v-if="work">· {{ order.urgency === 'URGENT' ? '紧急' : '普通' }}</template>
+            </small>
             <strong>{{ order.title }}</strong>
-            <time>{{ formatTime(order.createdAt) }}</time>
+            <template v-if="work">
+              <small class="id">工单编号 {{ order.workOrderId }}</small>
+              <time v-if="order.deadlineAt">阶段截止 {{ formatTime(order.deadlineAt) }}</time>
+            </template>
+            <time v-else>{{ formatTime(order.createdAt) }}</time>
           </div>
-          <span class="tag">{{ statuses[order.status] }}</span>
+          <span class="tag">
+            {{ work && order.phase !== 'TERMINAL' ? phases[order.phase] : statuses[order.status] }}
+          </span>
         </a>
       </li>
     </ul>
