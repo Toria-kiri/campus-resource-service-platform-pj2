@@ -11,6 +11,7 @@ import {
   writeOrder,
   type Order,
 } from './api'
+import ImpactActions from './ImpactActions.vue'
 import ReviewActions from './ReviewActions.vue'
 import EvaluationForm from './EvaluationForm.vue'
 import type { Context } from './dispatch'
@@ -21,6 +22,7 @@ import { impacts, syncFailure } from './dispatch'
 const props = defineProps<{
   id: string
   dispatchRooms?: string[]
+  resourceMode?: boolean
   reviewContext?: Context
   canReport?: boolean
   workerId?: string
@@ -70,7 +72,9 @@ async function load() {
     if (props.dispatchRooms && !props.dispatchRooms.includes(loaded.roomId))
       throw new Error('该工单不在当前调度范围。')
     if (props.reviewContext && !props.reviewContext.roomScopes.includes(loaded.roomId))
-      throw new Error('该工单不在当前验收或恢复范围。')
+      throw new Error(
+        props.resourceMode ? '该工单不在当前资源管控范围。' : '该工单不在当前验收或恢复范围。',
+      )
     if (isWork.value && loaded.workerId !== props.workerId)
       throw new Error('该任务未分配给当前维修人。')
     if (
@@ -112,13 +116,15 @@ onUnmounted(() => controller?.abort())
     <a :href="backHref || '#/my'" class="back">
       ←
       {{
-        reviewContext
-          ? '验收与恢复'
-          : isDispatch
-            ? '调度工作台'
-            : isWork
-              ? '维修工作台'
-              : '我的报修'
+        resourceMode
+          ? '资源影响'
+          : reviewContext
+            ? '验收与恢复'
+            : isDispatch
+              ? '调度工作台'
+              : isWork
+                ? '维修工作台'
+                : '我的报修'
       }}
     </a>
     <h1>工单详情</h1>
@@ -215,8 +221,14 @@ onUnmounted(() => controller?.abort())
         @saved="saved"
         @pending="saving = $event"
       />
+      <ImpactActions
+        v-if="resourceMode && reviewContext?.permissions.includes('M3_RESOURCE_CONTROL')"
+        :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+      />
       <ReviewActions
-        v-if="reviewContext"
+        v-else-if="reviewContext"
         :order="order"
         :context="reviewContext"
         @saved="saved"
