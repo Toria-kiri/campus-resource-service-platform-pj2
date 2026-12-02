@@ -477,3 +477,67 @@ dd {
     padding: 5px 10px;
   }
 }
+.queue-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid #dce4d9;
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+}
+.queue-tabs button {
+  background: #fff;
+  color: #365842;
+  border: 1px solid #b4c2b8;
+  border-radius: 5px;
+  padding: 6px 13px;
+}
+.queue-tabs button[aria-pressed='true'] {
+  background: #27533e;
+  color: white;
+  border-color: #27533e;
+}
+.queue-heading {
+  margin-top: 26px;
+}
+.queue-heading h2 {
+  margin: 0;
+}
+.flag {
+  display: inline-block;
+  color: #813c25;
+  background: #fff1e8;
+  padding: 2px 7px;
+  margin: 3px 5px 3px 0;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.detail-aside {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.dispatch-actions fieldset > label,
+.dispatch-actions .pair {
+  margin-bottom: 13px;
+}
+@media (max-width: 400px) {
+  .bar {
+    min-height: 78px;
+    height: auto;
+    align-items: flex-start;
+    flex-direction: column;
+    padding-top: 7px;
+  }
+  .bar nav {
+    gap: 18px;
+  }
+  .bar nav a {
+    padding-bottom: 4px;
+  }
+  .seal {
+    height: 28px;
+    width: 28px;
+    font-size: 17px;
+  }
+}

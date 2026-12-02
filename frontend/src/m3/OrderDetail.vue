@@ -11,7 +11,15 @@ import {
   writeOrder,
   type Order,
 } from './api'
-const props = defineProps<{ id: string }>()
+import DispatchActions from './DispatchActions.vue'
+import { impacts, syncFailure } from './dispatch'
+const props = defineProps<{ id: string; dispatchRooms?: string[]; backHref?: string }>()
+const isDispatch = computed(() => props.dispatchRooms !== undefined)
+const notice = ref('')
+function saved(updated: Order, message: string) {
+  order.value = updated
+  notice.value = message
+}
 const order = ref<Order>(),
   loading = ref(true),
   error = ref(''),
@@ -36,6 +44,7 @@ const history = computed(() => {
 })
 let controller: AbortController | undefined
 async function load() {
+  notice.value = ''
   controller?.abort()
   const current = new AbortController()
   controller = current
@@ -44,7 +53,10 @@ async function load() {
   writeError.value = ''
   confirming.value = false
   try {
-    order.value = await request<Order>(orderPath(props.id), { signal: current.signal })
+    const loaded = await request<Order>(orderPath(props.id), { signal: current.signal })
+    if (props.dispatchRooms && !props.dispatchRooms.includes(loaded.roomId))
+      throw new Error('该工单不在当前调度范围。')
+    order.value = loaded
   } catch (e) {
     if (!current.signal.aborted) error.value = (e as Error).message
   } finally {
@@ -73,9 +85,10 @@ onUnmounted(() => controller?.abort())
 </script>
 <template>
   <div class="page-title">
-    <a href="#/my" class="back">← 我的报修</a>
+    <a :href="backHref || '#/my'" class="back">← {{ isDispatch ? '调度工作台' : '我的报修' }}</a>
     <h1>工单详情</h1>
   </div>
+  <p v-if="notice" class="success" role="status">{{ notice }}</p>
   <div v-if="loading" class="panel state" role="status">正在读取工单…</div>
   <div v-else-if="error" class="panel error" role="alert">
     {{ error }}
@@ -101,6 +114,14 @@ onUnmounted(() => controller?.abort())
         <dd>{{ categories[order.category] }}</dd>
         <dt>当前阶段</dt>
         <dd>{{ phases[order.phase] }}</dd>
+        <template v-if="isDispatch">
+          <dt>资源影响</dt>
+          <dd>{{ impacts[order.impact as keyof typeof impacts] }}</dd>
+          <dt>紧急度</dt>
+          <dd>{{ order.urgency === 'URGENT' ? '紧急' : '普通' }}</dd>
+          <dt>当前维修人</dt>
+          <dd>{{ order.workerId || '待分配' }}</dd>
+        </template>
         <template v-if="order.deadlineAt">
           <dt>阶段截止</dt>
           <dd>{{ formatTime(order.deadlineAt) }}</dd>
@@ -121,10 +142,10 @@ onUnmounted(() => controller?.abort())
         </p>
       </template>
       <template v-if="order.evaluation">
-        <h3>我的评价</h3>
+        <h3>{{ isDispatch ? '报修人评价' : '我的评价' }}</h3>
         <p>{{ order.evaluation.score }} 分 {{ order.evaluation.comment }}</p>
       </template>
-      <template v-if="order.status === 'SUBMITTED'">
+      <template v-if="!isDispatch && order.status === 'SUBMITTED'">
         <hr />
         <button v-if="!confirming" class="text-btn" @click="confirming = true">取消报修</button>
         <form v-else @submit.prevent="cancel">
@@ -144,15 +165,24 @@ onUnmounted(() => controller?.abort())
         </form>
       </template>
     </article>
-    <aside class="guide">
-      <h2>资源影响</h2>
-      <p v-if="!order.resourceSync.length">
-        {{ order.phase === 'TERMINAL' ? '无关联资源操作记录。' : '等待资源影响评估。' }}
-      </p>
-      <p v-for="r in order.resourceSync" :key="r.resourceKey" class="event">
-        <small>{{ r.seatId ? '座位 ' + r.seatId : order.roomId + ' 教室' }}</small>
-        {{ resourceState(r, order.impact) }}
-      </p>
+    <aside class="detail-aside">
+      <DispatchActions
+        v-if="isDispatch"
+        :key="order.version"
+        :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+      />
+      <section class="guide">
+        <h2>资源影响</h2>
+        <p v-if="!order.resourceSync.length">
+          {{ order.phase === 'TERMINAL' ? '无关联资源操作记录。' : '等待资源影响评估。' }}
+        </p>
+        <p v-for="r in order.resourceSync" :key="r.resourceKey" class="event">
+          <small>{{ r.seatId ? '座位 ' + r.seatId : order.roomId + ' 教室' }}</small>
+          {{ (isDispatch && syncFailure(r)) || resourceState(r, order.impact) }}
+        </p>
+      </section>
     </aside>
   </div>
 </template>

@@ -40,12 +40,12 @@ export interface Report {
   description: string
   suspectedSafetyIssue: boolean
 }
-interface Resource {
+export interface Resource {
   resourceKey: string
   status: string
   scope?: string
   seatId?: string
-  operation?: { status: string; operationType: string }
+  operation?: { status: string; operationType: string; error?: { code: string; message: string } }
 }
 export interface Order {
   workOrderId: string
@@ -58,6 +58,8 @@ export interface Order {
   status: keyof typeof statuses
   phase: keyof typeof phases
   version: number
+  urgency: 'NORMAL' | 'URGENT'
+  workerId?: string
   round: number
   createdAt: string
   deadlineAt: string | null
@@ -105,10 +107,17 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   })
 }
 
-export async function allItems<T>(path: string, signal: AbortSignal): Promise<T[]> {
+export async function allItems<T>(
+  path: string,
+  signal: AbortSignal,
+  filters?: URLSearchParams,
+): Promise<T[]> {
   const items: T[] = []
   for (let page = 1; ; page++) {
-    const data = await request<Page<T>>(path + '?size=100&page=' + page, { signal })
+    const query = new URLSearchParams(filters)
+    query.set('size', '100')
+    query.set('page', String(page))
+    const data = await request<Page<T>>(path + '?' + query, { signal })
     items.push(...data.items)
     if (!data.hasMore) return items
     if (data.page !== page || !data.items.length) throw new Error('分页结果异常，请重试。')
@@ -118,7 +127,11 @@ export async function allItems<T>(path: string, signal: AbortSignal): Promise<T[
 // Keep only the request fingerprint and key across reloads. Never store form text or credentials.
 export async function writeOrder(
   path: string,
-  payload: Report | { expectedVersion: number; reason: string },
+  payload:
+    | Report
+    | { expectedVersion: number; reason: string }
+    | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
+    | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string },
 ) {
   const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content
   if (!csrf) throw new Error('当前页面缺少会话令牌，请从已登录的校园服务入口重新打开。')
