@@ -65,6 +65,13 @@ def assign(order, command: Assignment, last_valid, now: datetime):
         )
     elif order["status"] == "IN_PROGRESS" and not command.handoverNote:
         raise ApiError(400, "INVALID_INPUT", "维修中改派须填写交接说明")
+    if order["status"] == "IN_PROGRESS":
+        participants = order.setdefault("handoverParticipants", {}).setdefault(
+            str(order["round"]), []
+        )
+        for worker in (order.get("workerId"), command.workerId):
+            if worker and worker not in participants:
+                participants.append(worker)
     order["workerId"] = command.workerId
 
 
@@ -77,4 +84,3 @@ def transition(
         assign(order, command, last_valid, now)
     else:
         terminate(order, operation, last_valid)
-    order["version"] += 1

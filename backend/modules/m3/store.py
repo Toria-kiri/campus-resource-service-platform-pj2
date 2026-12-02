@@ -11,8 +11,10 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
+from .cleanup import start_cleanup
 from .dispatch import transition
 from .models import ApiError, Report, not_found
+from .repair import accept, evaluate, perform
 
 MIGRATION_DIR = Path(__file__).resolve().parents[3] / "database/migrations"
 CAMPUS_TIME = timezone(timedelta(hours=8))
@@ -31,6 +33,7 @@ def migrate(path: Path):
             "m3_001_intake.sql",
             "m3_002_dispatch.sql",
             "m3_003_resource_impact.sql",
+            "m3_004_acceptance.sql",
         ):
             if db.execute(
                 "SELECT 1 FROM m3_migrations WHERE name=?", (name,)
@@ -197,6 +200,17 @@ class Store:
             "hasMore": len(rows) > size,
         }
 
+    def emergency_keys(self, order_id):
+        with closing(self.connect()) as db:
+            return {
+                key
+                for (key,) in db.execute(
+                    """SELECT resource_key FROM m3_resource_operations
+                WHERE order_id=? AND json_extract(request_body,'$.kind')='EMERGENCY_STOP'""",
+                    (order_id,),
+                )
+            }
+
     def detail(self, order_id):
         with closing(self.connect()) as db:
             row = db.execute(
@@ -204,7 +218,9 @@ class Store:
             ).fetchone()
         return (row[0], json.loads(row[1])) if row else None
 
-    def apply(self, order_id, operation, command, actor, key, fingerprint):
+    def apply(
+        self, order_id, operation, command, actor, key, fingerprint, reference=None
+    ):
         with closing(self.connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             previous = self.replay(db, actor, key, fingerprint)
@@ -237,7 +253,16 @@ class Store:
                         now.isoformat(),
                     ),
                 )
-            transition(order, operation, command, last_valid, now)
+            event_round = order["round"]
+            if operation in {"M310", "M311", "M312"}:
+                perform(order, operation, command, actor, now)
+            elif operation == "M313":
+                accept(db, order, command, actor, now)
+            elif operation == "M316":
+                evaluate(order, command, now)
+            else:
+                transition(order, operation, command, last_valid, now)
+            order["version"] += 1
             document = json.dumps(order, ensure_ascii=False)
             db.execute(
                 "UPDATE m3_work_orders SET status=?, document=? WHERE id=?",
@@ -251,7 +276,7 @@ class Store:
                     operation,
                     actor,
                     now.isoformat(),
-                    order["round"],
+                    event_round,
                     command.model_dump_json(exclude_unset=True),
                     old_worker,
                 ),
@@ -260,6 +285,8 @@ class Store:
                 "INSERT INTO m3_request_receipts VALUES (?,?,?,?,?)",
                 (actor, key, fingerprint, order_id, document),
             )
+            if operation == "M313" and command.decision == "PASS":
+                start_cleanup(db, order, actor, key, reference, command, now)
             db.commit()
             return order
 

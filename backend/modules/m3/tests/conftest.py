@@ -53,6 +53,23 @@ def simulated_d():
                 if self.headers.get("Authorization") != "Bearer test-service":
                     return self.reply(401, {})
                 operation_id = path.rsplit("/", 1)[-1]
+                if operation_id in state.release_results and not state.hide_operations:
+                    data = state.release_results[operation_id]
+                    return self.reply(
+                        200,
+                        {
+                            "module": "D",
+                            "requestId": operation_id,
+                            "operationType": "RELEASE"
+                            if "restrictionId" in data
+                            else "RETRACT",
+                            "status": "SUCCEEDED",
+                            "source": data["source"],
+                            "resultId": data.get("noticeId") or data["restrictionId"],
+                            "updatedAt": state.clock,
+                            "statusUrl": path,
+                        },
+                    )
                 if state.hide_operations or operation_id not in state.resources:
                     return self.reply(404, {})
                 data = state.resources[operation_id]
@@ -149,6 +166,64 @@ def simulated_d():
             self.reply(404, {})
 
         def do_POST(self):
+            if self.path.endswith(("/retract", "/release")):
+                if self.headers.get("Authorization") != "Bearer test-service":
+                    return self.reply(401, {})
+                key = self.headers["Idempotency-Key"]
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                state.release_calls.append((self.path, key, body))
+                original = state.release_inputs.setdefault(key, (self.path, body))
+                if original != (self.path, body):
+                    return self.reply(
+                        409, {"code": "IDEMPOTENCY_CONFLICT", "requestId": key}
+                    )
+                resource_id = self.path.split("/")[-2]
+                if key in state.release_results:
+                    if state.release_mode == "lost":
+                        return self.reply(502, {})
+                    return self.reply(200, state.release_results[key])
+                resource = next(
+                    (
+                        r
+                        for r in state.resources.values()
+                        if (r.get("noticeId") or r.get("restrictionId")) == resource_id
+                    ),
+                    None,
+                )
+                if resource is None:
+                    return self.reply(404, {"code": "NOT_FOUND", "requestId": key})
+                if state.release_mode == "pending":
+                    return self.reply(
+                        202, {"module": "D", "requestId": key, "status": "IN_FLIGHT"}
+                    )
+                if self.path.endswith("/retract"):
+                    valid = body == {"expectedVersion": resource["version"]}
+                    changes = {"version": resource["version"] + 1, "active": False}
+                else:
+                    valid = (
+                        resource["source"] == body.get("source")
+                        and body.get("recoveryRef")
+                        and resource["revision"] == body.get("expectedRevision")
+                        and body.get("delegation", {}).get("authorizationRef")
+                        == "grant-"
+                        + body["delegation"]["actorId"]
+                        + "-"
+                        + resource["roomId"]
+                    )
+                    changes = {
+                        "revision": resource["revision"] + 1,
+                        "status": "RELEASED",
+                        "releasedAt": body["releasedAt"],
+                    }
+                if not valid or state.release_mode == "conflict":
+                    return self.reply(
+                        409, {"code": "VERSION_CONFLICT", "requestId": key}
+                    )
+                resource.update(changes)
+                state.release_results[key] = dict(resource)
+                if state.release_mode == "lost":
+                    return self.reply(502, {})
+                return self.reply(200, resource)
             if self.path in (
                 "/service/v1/d/maintenance-notices",
                 "/service/v1/d/restrictions",
@@ -234,6 +309,8 @@ def service_env(simulated_d, tmp_path, monkeypatch):
     d, url = simulated_d
     d.scopes = {user: (["M3_REPORT"], ["101"]) for user in ("alice", "bob")}
     d.offline, d.allowed, d.supports_grants = False, True, True
+    d.release_mode = "ok"
+    d.release_calls, d.release_inputs, d.release_results = [], {}, {}
     d.calls = []
     d.resources = {}
     d.clock = "2026-12-02T08:00:00+08:00"

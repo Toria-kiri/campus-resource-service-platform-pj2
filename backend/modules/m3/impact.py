@@ -21,8 +21,10 @@ from pydantic import (
     model_validator,
 )
 
+from . import cleanup
 from .dispatch import conflict
 from .models import ApiError, SeatId, WorkOrder, not_found
+from .repair import set_phase
 from .resource_client import PENDING, deliver
 from .store import CAMPUS_TIME, payload_hash
 
@@ -116,7 +118,11 @@ def check_new_source(db, order, command):
             and entry.get("scope", "ROOM") == command.scope
             and entry.get("seatId") == command.seatId
         ):
-            raise conflict("该范围已有同类资源操作")
+            if not (
+                entry["status"] == "RELEASE_PENDING"
+                and command.impact == "EMERGENCY_STOP"
+            ):
+                raise conflict("该范围已有同类资源操作")
     rank = {
         "UNASSESSED": 0,
         "NOTICE_ONLY": 1,
@@ -145,8 +151,9 @@ def shorten_emergency_deadline(db, order):
         started = first[0] if first else None
         minutes = 30
     else:
-        # Repair and acceptance timestamps are owned by their transition handlers.
-        return
+        started = order.get("phaseStartedAt")
+        minutes = 240 if phase == "REPAIR" else 120
+
     if started and order.get("deadlineAt"):
         bound = datetime.fromisoformat(started) + timedelta(minutes=minutes)
         order["deadlineAt"] = min(
@@ -180,8 +187,30 @@ def begin_impact(store, order_id, actor, key, command, reference):
             raise ApiError(400, "INVALID_TIME", "发现时间不能晚于确认时间")
         if command.seatId and not command.seatId.startswith(order["roomId"]):
             raise ApiError(400, "INVALID_INPUT", "座位与工单教室不符")
+        passed = any(
+            a["round"] == order["round"] and a["decision"] == "PASS"
+            for a in order.get("acceptances", [])
+        )
+        new_hazard = passed and command.impact == "EMERGENCY_STOP"
+        if passed and not new_hazard:
+            raise conflict("本轮验收已通过，新安全隐患请确认紧急停用")
         check_new_source(db, order, command)
         source = {"module": "M3", "businessId": order_id, "resourceKey": uuid4().hex}
+        if new_hazard:
+            order.setdefault("reworkSources", []).append(source["resourceKey"])
+            prior_cleanup = db.execute(
+                "SELECT * FROM m3_acceptance_cleanup WHERE order_id=? AND round=? AND state IN ('QUEUED','IN_FLIGHT','RESULT_UNKNOWN')",
+                (order_id, order["round"]),
+            ).fetchone()
+            if prior_cleanup:
+                cleanup.finish(
+                    db,
+                    prior_cleanup,
+                    order,
+                    "FAILED",
+                    "STATE_CONFLICT",
+                    "发现新的安全隐患，原验收不能关闭工单",
+                )
         payload = {
             "source": source,
             "roomId": order["roomId"],
@@ -342,6 +371,15 @@ def process(store, http, token, d_id):
             for field in ("restrictionId", "coordinationId"):
                 if field in result:
                     sync[field] = result[field]
+            if (
+                row["resource_key"] in order.get("reworkSources", [])
+                and order["status"] == "PENDING_ACCEPTANCE"
+            ):
+                order.pop("reworkSources")
+                order["round"] += 1
+                set_phase(
+                    order, "IN_PROGRESS", "REPAIR", datetime.now(CAMPUS_TIME), 24, 4
+                )
         elif state == "FAILED":
             kind = json.loads(row["request_body"]).get("kind")
             if kind == "PLANNED_STOP" and result["code"] in {
@@ -354,8 +392,8 @@ def process(store, http, token, d_id):
         if changed_state:
             order["version"] += 1
         db.execute(
-            "UPDATE m3_work_orders SET document=? WHERE id=?",
-            (json.dumps(order), row["order_id"]),
+            "UPDATE m3_work_orders SET status=?, document=? WHERE id=?",
+            (order["status"], json.dumps(order), row["order_id"]),
         )
         if state == "SUCCEEDED":
             db.execute(
@@ -439,6 +477,12 @@ def lookup(store, context, key, visible_detail):
                     (row["d_request"],),
                 ).fetchone()
             )
+        close = db.execute(
+            "SELECT * FROM m3_acceptance_cleanup WHERE actor=? AND request_key=?",
+            (row["actor"], key),
+        ).fetchone()
+        if close:
+            return cleanup.public_status(close)
         order = json.loads(row["original_result"])
         event = db.execute(
             "SELECT operation,occurred_at FROM m3_dispatch_events WHERE order_id=? AND version=?",

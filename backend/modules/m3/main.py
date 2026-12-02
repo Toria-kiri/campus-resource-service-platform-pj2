@@ -12,14 +12,19 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BeforeValidator
 
+from . import cleanup
 from .d_client import Directory, directory, write_reference
 from .impact import ResourceImpact, begin_impact, lookup, process, result_for
 from .models import (
+    Acceptance,
     ApiError,
     Assessment,
     Assignment,
+    EvaluationCreate,
+    FinishCommand,
     Id,
     Impact,
+    ProgressCommand,
     ReasonCommand,
     Report,
     Room,
@@ -27,6 +32,7 @@ from .models import (
     Status,
     TaskView,
     Urgency,
+    VersionCommand,
     WorkOrder,
     forbidden,
     not_found,
@@ -34,6 +40,7 @@ from .models import (
 )
 from .models import Page as ResultPage
 from .recovery import lifespan
+from .repair import check_work_can_proceed
 from .store import Store, database_path, payload_hash
 
 app = FastAPI(title="M3 Maintenance", lifespan=lifespan)
@@ -233,7 +240,7 @@ ORDER = BASE + "/work-orders/{workOrderId}"
 ORDER_RESPONSE = {"response_model": WorkOrder, "response_model_exclude_unset": True}
 
 
-def dispatch_action(request, d, store, order_id, key, operation, command):
+def order_action(request, d, store, order_id, key, operation, command):
     context = d.context()
     reference = write_reference(request, context.userId)
     record = store.detail(order_id)
@@ -241,18 +248,55 @@ def dispatch_action(request, d, store, order_id, key, operation, command):
     room = order["roomId"]
     fingerprint = payload_hash(command, action=operation, order_id=order_id)
     previous = store.previous(context.userId, key, fingerprint)
-    if previous is not None:
-        return visible_detail(context, record, previous)
-    permission = "M3_REPORT" if operation == "M308" else "M3_DISPATCH"
-    if operation == "M308":
-        if record[0] != context.userId:
-            raise forbidden()
-    elif permission not in context.permissions or room not in context.roomScopes:
-        raise forbidden()
-    d.authorize(context.userId, reference, room, permission)
-    if isinstance(command, Assignment):
-        d.check_worker(room, command.workerId)
-    return store.apply(order_id, operation, command, context.userId, key, fingerprint)
+    if previous is None:
+        if operation in {"M308", "M316"}:
+            permission = "M3_REPORT"
+            if record[0] != context.userId:
+                raise forbidden()
+        elif operation in {"M310", "M311", "M312"}:
+            permission = "M3_WORK"
+            if (
+                order.get("workerId") != context.userId
+                or permission not in context.permissions
+            ):
+                raise forbidden()
+        else:
+            permission = "M3_ACCEPT" if operation == "M313" else "M3_DISPATCH"
+            if permission not in context.permissions or room not in context.roomScopes:
+                raise forbidden()
+        d.authorize(context.userId, reference, room, permission)
+        if isinstance(command, Assignment):
+            d.check_worker(room, command.workerId)
+        if operation in {"M310", "M311", "M312"}:
+            emergency_keys = (
+                store.emergency_keys(order_id)
+                if order["impact"] == "EMERGENCY_STOP"
+                else set()
+            )
+            check_work_can_proceed(order, emergency_keys)
+            if emergency_keys:
+                d.check_emergency_blocks(order, emergency_keys)
+        if operation == "M313" and command.confirmSafetyRecovery:
+            if "M3_RESOURCE_CONTROL" not in context.permissions:
+                raise forbidden()
+            d.authorize(context.userId, reference, room, "M3_RESOURCE_CONTROL")
+        previous = store.apply(
+            order_id, operation, command, context.userId, key, fingerprint, reference
+        )
+    if operation == "M313" and command.decision == "PASS":
+        status = cleanup.response(store, context.userId, key)
+        if status:
+            try:
+                cleanup.advance(store, d.http, d.service_token(), context.userId, key)
+                status = cleanup.response(store, context.userId, key)
+            except sqlite3.OperationalError:
+                status = {**status, "status": "RESULT_UNKNOWN"}
+            if status:
+                return JSONResponse(
+                    status, status_code=202, headers={"Location": status["statusUrl"]}
+                )
+            previous = store.previous(context.userId, key, fingerprint)
+    return visible_detail(context, record, previous)
 
 
 @app.post(ORDER + "/assessment", operation_id="M306", **ORDER_RESPONSE)
@@ -264,7 +308,7 @@ def assessment(
     store: Orders,
     key: Key,
 ):
-    return dispatch_action(request, d, store, workOrderId, key, "M306", command)
+    return order_action(request, d, store, workOrderId, key, "M306", command)
 
 
 @app.post(ORDER + "/reject", operation_id="M307", **ORDER_RESPONSE)
@@ -276,7 +320,7 @@ def reject(
     store: Orders,
     key: Key,
 ):
-    return dispatch_action(request, d, store, workOrderId, key, "M307", command)
+    return order_action(request, d, store, workOrderId, key, "M307", command)
 
 
 @app.post(ORDER + "/cancel", operation_id="M308", **ORDER_RESPONSE)
@@ -288,7 +332,7 @@ def cancel(
     store: Orders,
     key: Key,
 ):
-    return dispatch_action(request, d, store, workOrderId, key, "M308", command)
+    return order_action(request, d, store, workOrderId, key, "M308", command)
 
 
 @app.post(ORDER + "/assignments", operation_id="M309", **ORDER_RESPONSE)
@@ -300,7 +344,72 @@ def assign(
     store: Orders,
     key: Key,
 ):
-    return dispatch_action(request, d, store, workOrderId, key, "M309", command)
+    return order_action(request, d, store, workOrderId, key, "M309", command)
+
+
+@app.post(ORDER + "/start", operation_id="M310", **ORDER_RESPONSE)
+def start_work(
+    workOrderId: Id,
+    command: VersionCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M310", command)
+
+
+@app.post(ORDER + "/progress", operation_id="M311", **ORDER_RESPONSE)
+def work_progress(
+    workOrderId: Id,
+    command: ProgressCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M311", command)
+
+
+@app.post(ORDER + "/finish", operation_id="M312", **ORDER_RESPONSE)
+def finish_work(
+    workOrderId: Id,
+    command: FinishCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M312", command)
+
+
+@app.post(
+    ORDER + "/acceptance",
+    operation_id="M313",
+    responses={202: {"description": "正在同步本工单的资源清理结果"}},
+    **ORDER_RESPONSE,
+)
+def accept_work(
+    workOrderId: Id,
+    command: Acceptance,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M313", command)
+
+
+@app.post(ORDER + "/evaluation", operation_id="M316", **ORDER_RESPONSE)
+def evaluate_work(
+    workOrderId: Id,
+    command: EvaluationCreate,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M316", command)
 
 
 @app.post(ORDER + "/resource-impact", operation_id="M314", **ORDER_RESPONSE)

@@ -24,6 +24,7 @@ ERROR_CODES = {
     "RESOURCE_CONFLICT": 409,
     "PLAN_CONFLICT": 409,
     "STATE_CONFLICT": 409,
+    "VERSION_CONFLICT": 409,
     "VALIDATION_ERROR": 422,
 }
 
@@ -73,24 +74,21 @@ def deliver(http, token, row):
                 and isinstance(op.get("resultId"), str)
                 and op["resultId"]
             ):
-                if "kind" not in payload:
-                    return (
-                        "SUCCEEDED",
-                        200,
-                        {"noticeId": op["resultId"], "source": payload["source"]},
+                # A D13 receipt lacks the notice version required by D16.
+                # Replay the original D15 call below to obtain the complete notice.
+                if "kind" in payload:
+                    fact = http.get(
+                        RESTRICTION + "/" + quote(op["resultId"], safe=""),
+                        headers={"Authorization": token},
                     )
-                fact = http.get(
-                    RESTRICTION + "/" + quote(op["resultId"], safe=""),
-                    headers={"Authorization": token},
-                )
-                if fact.status_code == 200:
-                    data = fact.json()
-                    if (
-                        isinstance(data, dict)
-                        and data.get("restrictionId") == op["resultId"]
-                        and matches_resource(data, payload)
-                    ):
-                        return "SUCCEEDED", 200, data
+                    if fact.status_code == 200:
+                        data = fact.json()
+                        if (
+                            isinstance(data, dict)
+                            and data.get("restrictionId") == op["resultId"]
+                            and matches_resource(data, payload)
+                        ):
+                            return "SUCCEEDED", 200, data
         # A 404 can race an earlier create. Only ever resend its original key and body.
         elif progress.status_code != 404:
             return "RESULT_UNKNOWN", 202, None
