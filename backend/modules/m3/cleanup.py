@@ -12,6 +12,7 @@ import httpx
 from . import withdraw
 from .dispatch import conflict
 from .models import ApiError
+from .overdue import record_due_stage
 from .resource_client import ERROR_CODES, NOTICE, PENDING, RESTRICTION, deliver_release
 
 CAMPUS = timezone(timedelta(hours=8))
@@ -133,6 +134,7 @@ def finish(db, row, order, state, code=None, message=None):
             (json.dumps(order), row["order_id"]),
         )
     if state == "SUCCEEDED":
+        record_due_stage(db, order, datetime.fromisoformat(updated_at))
         if row["operation_type"] == "M317":
             withdraw.restore_impact(db, order)
         else:

@@ -265,9 +265,9 @@ def test_repair_handover_overdue_and_filters(dispatch):
     ).json()
     assert handed["deadlineAt"] == past and handed["status"] == "IN_PROGRESS"
     with closing(Store(path).connect()) as db:
-        assert db.execute("SELECT phase FROM m3_overdue_stages").fetchall() == [
-            ("REPAIR",)
-        ]
+        assert db.execute(
+            "SELECT phase,worker_id FROM m3_overdue_stages"
+        ).fetchall() == [("REPAIR", "worker")]
 
 
 def test_migrate_existing_intake_and_receipt(tmp_path):

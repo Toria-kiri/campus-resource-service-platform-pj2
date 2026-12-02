@@ -4,16 +4,32 @@ import asyncio
 import logging
 import os
 import sqlite3
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from threading import Event, Thread
 
 import httpx
 
 from . import cleanup
 from .impact import pending_ids, process
+from .overdue import scan_due_stages
 from .store import Store, database_path
 
 logger = logging.getLogger(__name__)
+
+
+OVERDUE_SCAN_SECONDS = 60
+
+
+def monitor_deadlines(stop):
+    while not stop.is_set():
+        path = database_path()
+        if path.is_file():
+            try:
+                with closing(Store(path).connect()) as db:
+                    scan_due_stages(db)
+            except sqlite3.Error:
+                logger.warning("M3 超时扫描等待本地数据库可用", exc_info=True)
+        stop.wait(OVERDUE_SCAN_SECONDS)
 
 
 def recover(stop):
@@ -47,11 +63,17 @@ async def lifespan(app):
     thread = Thread(
         target=recover, args=(stop,), name="m3-resource-recovery", daemon=True
     )
+    deadlines = Thread(
+        target=monitor_deadlines, args=(stop,), name="m3-overdue-scan", daemon=True
+    )
     thread.start()
+    deadlines.start()
     try:
         yield
     finally:
         stop.set()
         # A bounded D call may still be returning when shutdown begins.
 
-        await asyncio.to_thread(thread.join)
+        await asyncio.gather(
+            asyncio.to_thread(thread.join), asyncio.to_thread(deadlines.join)
+        )
