@@ -1,12 +1,15 @@
 """M310–M313 and M316 through the public API and the D HTTP contract."""
 
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import datetime, timedelta
 from time import monotonic, sleep
 
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.modules.m3 import main
 from backend.modules.m3.store import CAMPUS_TIME
 from backend.modules.m3.tests.test_impact import REPORT, action, read, write
 
@@ -233,6 +236,122 @@ def test_plan_and_emergency_guards(env):
     tech = ok(accept(c, done))
     assert tech["status"] == "PENDING_ACCEPTANCE" and not d.release_calls
     assert fact["status"] == "ESTABLISHED"
+
+
+def queue_stop_with_busy_writer(c, order, path, monkeypatch, key, fields):
+    process = main.process
+
+    def contend_for_write(*args):
+        # Another SQLite writer wins the lease transaction after M314 commits.
+        with closing(sqlite3.connect(path)) as writer:
+            writer.execute("BEGIN IMMEDIATE")
+            process(*args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(main, "process", contend_for_write)
+        reply = action(c, order, "resource-impact", "safety", key=key, **fields)
+    assert reply.status_code == 202
+    queued = reply.json()
+    assert queued["status"] == "QUEUED"
+    assert reply.headers["Location"] == queued["statusUrl"]
+    return queued
+
+
+def test_queued_stop_survives_restart_before_first_delivery(service_env, monkeypatch):
+    asgi, d, path = service_env
+    staff(d)
+    fields = {"impact": "EMERGENCY_STOP", "publicReason": "漏电需停用"}
+    key = "queued-stop"
+    receipt_path = "/operations/" + key
+    # Keep the recovery worker stopped until the second application lifespan.
+    with closing(TestClient(asgi)) as c:
+        created = write(c, "/work-orders", "alice", REPORT)
+        assert created.status_code == 201
+        assessed = ok(
+            action(
+                c,
+                created.json(),
+                "assessment",
+                "dispatch",
+                valid=True,
+                urgency="NORMAL",
+                reason="已核实漏电",
+            )
+        )
+        queued = queue_stop_with_busy_writer(
+            c, assessed, path, monkeypatch, key, fields
+        )
+        assert ok(read(c, receipt_path, "safety")) == queued
+        pending = current(c, assessed)
+        (sync,) = pending["resourceSync"]
+        assert sync["status"] == "CREATE_PENDING" and sync["operation"] == queued
+        assigned_order = ok(
+            action(
+                c,
+                pending,
+                "assignments",
+                "dispatch",
+                workerId="worker",
+                reason="安排电工检修",
+            )
+        )
+        blocked = action(c, assigned_order, "start", "worker")
+        assert blocked.status_code == 409
+        assert blocked.json()["code"] == "RESTRICTION_NOT_CONFIRMED"
+        assert (
+            action(
+                c, assigned_order, "finish", "worker", result="尝试提前完工"
+            ).status_code
+            == 409
+        )
+        assert current(c, assessed)["status"] == "ASSIGNED"
+        assert not d.calls
+        with closing(sqlite3.connect(path)) as db:
+            (delivery_key,) = db.execute(
+                "SELECT d_request FROM m3_resource_operations WHERE actor=? AND request_key=?",
+                ("safety", key),
+            ).fetchone()
+
+    with TestClient(asgi) as c:
+        wait_until(lambda: ok(read(c, receipt_path, "safety"))["status"] == "SUCCEEDED")
+        restored = current(c, assessed)
+        (active,) = restored["resourceSync"]
+        assert active["status"] == "ACTIVE"
+        assert active["operation"]["source"] == queued["source"]
+        replay = action(c, assessed, "resource-impact", "safety", key=key, **fields)
+        assert ok(replay)["resourceSync"][0]["restrictionId"] == active["restrictionId"]
+        ((route, sent_key, payload),) = d.calls
+        assert route.endswith("/restrictions") and sent_key == delivery_key
+        assert payload["source"] == queued["source"]
+        assert ok(action(c, restored, "start", "worker"))["phase"] == "REPAIR"
+
+
+def test_acceptance_waits_for_queued_stop(service_env, monkeypatch):
+    asgi, d, path = service_env
+    staff(d)
+    with closing(TestClient(asgi)) as c:
+        done = finished(c, "NOTICE_ONLY")
+        queue_stop_with_busy_writer(
+            c,
+            done,
+            path,
+            monkeypatch,
+            "late-stop",
+            {"impact": "EMERGENCY_STOP", "publicReason": "验收前发现漏电"},
+        )
+        reply = accept(
+            c, current(c, done), "safety", key="pass", confirmSafetyRecovery=True
+        )
+        assert reply.status_code == 202
+        assert current(c, done)["status"] == "PENDING_ACCEPTANCE"
+        assert ok(read(c, "/operations/late-stop", "safety"))["status"] == "QUEUED"
+        assert not d.release_calls
+        assert all(route.endswith("/maintenance-notices") for route, _, _ in d.calls)
+
+    with TestClient(asgi) as c:
+        wait_until(lambda: current(c, done)["status"] == "COMPLETED")
+        for key in ("late-stop", "pass"):
+            assert ok(read(c, "/operations/" + key, "safety"))["status"] == "SUCCEEDED"
 
 
 @pytest.mark.parametrize("impact", ["NOTICE_ONLY", "EMERGENCY_STOP"])

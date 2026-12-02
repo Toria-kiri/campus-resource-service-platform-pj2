@@ -233,3 +233,7 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 ### M317 计划撤回页面
 
 [撤回表单](../frontend/src/m3/WithdrawPlan.vue)从受权资源详情选择单一来源，按 M317 提交原因和工单版本，异步受理后通过 M318 查询。[前端回归](../frontend/tests/withdraw.test.ts)覆盖限制编号与来源编号的选择、混合来源、阶段校验和在途回执识别。[接口用例](../backend/modules/m3/tests/test_withdraw_recovery.py)涵盖已生效计划、来源隔离及原创建结果未知时的封存。D 组仍需核对 D12/D14 的真实边界行为和来源编号寻址约定。
+
+### M3-T50 停用创建待发送时重启
+
+[后端回归 `test_queued_stop_survives_restart_before_first_delivery`](../backend/modules/m3/tests/test_repair.py) 在 M314 落库后、领取发送任务前制造 SQLite 写锁竞争。M314 和 M318 均返回 `QUEUED`，工单显示 `CREATE_PENDING`，维修人无法开工或提前完工。重新启动 M3 恢复线程后，测试核对 D 收到的来源与幂等键、M318 的成功回执及 M310 开工，并重放原 M314 请求验证只有一次停用写入。同文件的 `test_acceptance_waits_for_queued_stop` 在待验收工单上追加紧急停用，验证验收请求保持处理中，待停用建立和清理得到确认后才结单。两项均使用临时 SQLite 和 D HTTP 契约替身。
