@@ -44,10 +44,16 @@ export interface Report {
 }
 export interface Resource {
   resourceKey: string
+  restrictionId?: string
   status: string
   scope?: string
   seatId?: string
-  operation?: { status: string; operationType: string; error?: { code: string; message: string } }
+  operation?: {
+    requestId?: string
+    status: string
+    operationType: string
+    error?: { code: string; message: string }
+  }
 }
 export interface Order {
   workOrderId: string
