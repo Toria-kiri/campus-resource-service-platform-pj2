@@ -126,10 +126,18 @@ export async function allItems<T>(
 }
 
 // Keep only the request fingerprint and key across reloads. Never store form text or credentials.
-export async function writeOrder(
+export async function writeOrder<T = Order>(
   path: string,
   payload:
     | Report
+    | {
+        expectedVersion: number
+        round: number
+        decision: 'PASS' | 'RETURN'
+        reason?: string
+        confirmSafetyRecovery?: boolean
+      }
+    | { expectedVersion: number; score: number; comment?: string }
     | RepairCommand
     | { expectedVersion: number; reason: string }
     | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
@@ -144,7 +152,7 @@ export async function writeOrder(
     Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
   const key = sessionStorage.getItem(fingerprint) || crypto.randomUUID()
   sessionStorage.setItem(fingerprint, key)
-  const result = await request<Order>(path, {
+  const result = await request<T>(path, {
     method: 'POST',
     body,
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf },
