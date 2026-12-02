@@ -146,3 +146,38 @@ class WorkOrder(BaseModel):
     acceptances: list[dict] | None = None
     evaluation: dict | None = None
     createdAt: str
+
+
+Urgency = Literal["NORMAL", "URGENT"]
+Impact = Literal["UNASSESSED", "NOTICE_ONLY", "PLANNED_STOP", "EMERGENCY_STOP"]
+TaskView = Literal["DISPATCH", "WORK", "ACCEPTANCE"]
+
+
+class ReasonCommand(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    expectedVersion: Annotated[int, Field(ge=1)]
+    reason: Annotated[str, Field(min_length=1, pattern=r"\S")]
+
+
+class Assessment(ReasonCommand):
+    valid: bool
+    urgency: Urgency
+
+
+class Assignment(ReasonCommand):
+    workerId: Id
+    handoverNote: Annotated[str, Field(min_length=1, pattern=r"\S")] | None = None
+
+    @field_validator("handoverNote", mode="before")
+    @classmethod
+    def reject_null_note(cls, value):
+        if value is None:
+            raise ValueError("未填写交接说明时应省略 handoverNote")
+        return value
+
+
+class Worker(BaseModel):
+    workerId: Id
+    displayName: str
+    eligible: StrictBool

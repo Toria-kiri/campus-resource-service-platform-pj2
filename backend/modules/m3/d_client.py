@@ -16,6 +16,7 @@ from .models import (
     Page,
     Room,
     Seat,
+    Worker,
     forbidden,
     not_found,
     unavailable,
@@ -104,26 +105,57 @@ class Directory:
         ):
             raise ApiError(400, "INVALID_INPUT", "座位不属于所选教室")
 
-    def authorize_report(self, actor, reference, room_id):
+    @staticmethod
+    def service_token():
         token = os.environ.get("M3_D_SERVICE_TOKEN")
         if not token:
             raise unavailable()
+        return "Bearer " + token
+
+    def authorize(self, actor, reference, room_id, action):
         result = self.call(
             Authorization,
             "POST",
             "/service/v1/d/authorization-checks",
             headers={
-                "Authorization": "Bearer " + token,
+                "Authorization": self.service_token(),
                 "Idempotency-Key": uuid4().hex,
             },
             json={
-                "action": "M3_REPORT",
+                "action": action,
                 "roomId": room_id,
                 "delegation": {"actorId": actor, "authorizationRef": reference},
             },
         )
         if not result.allowed:
             raise forbidden()
+
+    def check_worker(self, room_id: str, worker_id: str):
+        page = 1
+        while True:
+            workers = self.call(
+                Page[Worker],
+                "GET",
+                "/service/v1/d/maintenance-workers",
+                headers={"Authorization": self.service_token()},
+                params={"roomId": room_id, "page": page, "size": 100},
+            )
+            if (
+                workers.page != page
+                or workers.size != 100
+                or (workers.hasMore and not workers.items)
+            ):
+                raise unavailable()
+            for worker in workers.items:
+                if worker.workerId == worker_id:
+                    if worker.eligible:
+                        return
+                    raise ApiError(
+                        400, "INVALID_INPUT", "该维修人当前不能处理此教室的工单"
+                    )
+            if not workers.hasMore:
+                raise ApiError(400, "INVALID_INPUT", "该维修人当前不能处理此教室的工单")
+            page += 1
 
 
 def directory(request: Request):

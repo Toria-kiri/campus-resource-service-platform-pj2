@@ -9,11 +9,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from .models import ApiError, Report
+from pydantic import BaseModel
 
-MIGRATION = (
-    Path(__file__).resolve().parents[3] / "database/migrations/m3_001_intake.sql"
-)
+from .dispatch import transition
+from .models import ApiError, Report, not_found
+
+MIGRATION_DIR = Path(__file__).resolve().parents[3] / "database/migrations"
 CAMPUS_TIME = timezone(timedelta(hours=8))
 
 
@@ -26,14 +27,21 @@ def migrate(path: Path):
     with closing(sqlite3.connect(path)) as db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS m3_migrations (name TEXT PRIMARY KEY)")
-        if not db.execute(
-            "SELECT 1 FROM m3_migrations WHERE name=?", (MIGRATION.name,)
-        ).fetchone():
-            # execute individually to preserve the transaction (executescript commits).
-            for statement in MIGRATION.read_text(encoding="utf-8").split(";"):
+        for name in (
+            "m3_001_intake.sql",
+            "m3_002_dispatch.sql",
+            "m3_003_resource_impact.sql",
+        ):
+            if db.execute(
+                "SELECT 1 FROM m3_migrations WHERE name=?", (name,)
+            ).fetchone():
+                continue
+            for statement in (
+                (MIGRATION_DIR / name).read_text(encoding="utf-8").split(";")
+            ):
                 if statement.strip():
                     db.execute(statement)
-            db.execute("INSERT INTO m3_migrations VALUES (?)", (MIGRATION.name,))
+            db.execute("INSERT INTO m3_migrations VALUES (?)", (name,))
         db.commit()
 
 
@@ -49,13 +57,15 @@ class Store:
     @staticmethod
     def replay(db, actor, key, fingerprint):
         row = db.execute(
-            "SELECT payload_hash, original_result FROM m3_create_requests WHERE actor=? AND request_key=?",
+            "SELECT payload_hash, original_result FROM m3_request_receipts WHERE actor=? AND request_key=?",
             (actor, key),
         ).fetchone()
         if not row:
             return None
         if row[0] != fingerprint:
-            raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一幂等键已绑定其他报修内容")
+            raise ApiError(
+                409, "IDEMPOTENCY_CONFLICT", "同一幂等键已绑定其他操作或内容"
+            )
         return json.loads(row[1])
 
     def previous(self, actor, key, fingerprint):
@@ -99,7 +109,7 @@ class Store:
                 ),
             )
             db.execute(
-                "INSERT INTO m3_create_requests VALUES (?,?,?,?,?)",
+                "INSERT INTO m3_request_receipts VALUES (?,?,?,?,?)",
                 (actor, key, fingerprint, order["workOrderId"], document),
             )
             db.commit()
@@ -117,15 +127,71 @@ class Store:
             if value is not None:
                 conditions.append(clause)
                 args.append(str(value))
+        return self._page(conditions, args, page, size)
+
+    def tasks(self, context, view, filters, overdue, page, size):
+        if view == "WORK":
+            conditions = ["json_extract(document,'$.workerId')=?"]
+            args = [context.userId]
+        else:
+            conditions = ["room IN (SELECT value FROM json_each(?))"]
+            args = [json.dumps(context.roomScopes)]
+            if view == "ACCEPTANCE":
+                conditions.append("status='PENDING_ACCEPTANCE'")
+        columns = {
+            "roomId": "room",
+            "status": "status",
+            "urgency": "json_extract(document,'$.urgency')",
+            "impact": "json_extract(document,'$.impact')",
+            "suspectedSafetyIssue": "json_extract(document,'$.suspectedSafetyIssue')",
+        }
+        for name, value in filters.items():
+            if value is not None:
+                conditions.append(columns[name] + "=?")
+                args.append(value)
+        if overdue is not None:
+            # M3 writes deadlines in campus local time with an explicit +08:00 offset.
+            conditions.append(
+                "(json_extract(document,'$.deadlineAt') IS NOT NULL AND json_extract(document,'$.deadlineAt') <= ?) = ?"
+            )
+            args.extend(
+                [datetime.now(CAMPUS_TIME).isoformat(timespec="microseconds"), overdue]
+            )
+        sort = "created_at DESC, id DESC"
+        if view == "DISPATCH":
+            sort = (
+                "(status='SUBMITTED' AND json_extract(document,'$.suspectedSafetyIssue')=1) DESC, "
+                + sort
+            )
+        return self._page(
+            conditions, args, page, size, sort=sort, worker_view=view == "WORK"
+        )
+
+    def _page(
+        self,
+        conditions,
+        args,
+        page,
+        size,
+        *,
+        sort="created_at DESC, id DESC",
+        worker_view=False,
+    ):
         with closing(self.connect()) as db:
             rows = db.execute(
                 "SELECT document FROM m3_work_orders WHERE "
                 + " AND ".join(conditions)
-                + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                + " ORDER BY "
+                + sort
+                + " LIMIT ? OFFSET ?",
                 (*args, size + 1, min((page - 1) * size, 2**63 - 1)),
             ).fetchall()
+        items = [json.loads(row[0]) for row in rows[:size]]
+        if worker_view:
+            for item in items:
+                item.pop("evaluation", None)
         return {
-            "items": [json.loads(row[0]) for row in rows[:size]],
+            "items": items,
             "page": page,
             "size": size,
             "hasMore": len(rows) > size,
@@ -138,9 +204,74 @@ class Store:
             ).fetchone()
         return (row[0], json.loads(row[1])) if row else None
 
+    def apply(self, order_id, operation, command, actor, key, fingerprint):
+        with closing(self.connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            previous = self.replay(db, actor, key, fingerprint)
+            if previous is not None:
+                return previous
+            row = db.execute(
+                "SELECT document FROM m3_work_orders WHERE id=?", (order_id,)
+            ).fetchone()
+            if row is None:
+                raise not_found()
+            order = json.loads(row[0])
+            if order["version"] != command.expectedVersion:
+                raise ApiError(409, "VERSION_CONFLICT", "工单版本已更新，请刷新")
+            assessment = db.execute(
+                "SELECT command FROM m3_dispatch_events WHERE order_id=? AND operation='M306' ORDER BY version DESC LIMIT 1",
+                (order_id,),
+            ).fetchone()
+            last_valid = json.loads(assessment[0])["valid"] if assessment else None
+            now = datetime.now(CAMPUS_TIME)
+            old_worker = order.get("workerId")
+            deadline = order["deadlineAt"]
+            if deadline and datetime.fromisoformat(deadline) <= now:
+                db.execute(
+                    "INSERT OR IGNORE INTO m3_overdue_stages VALUES (?,?,?,?,?)",
+                    (
+                        order_id,
+                        order["phase"],
+                        order["round"],
+                        deadline,
+                        now.isoformat(),
+                    ),
+                )
+            transition(order, operation, command, last_valid, now)
+            document = json.dumps(order, ensure_ascii=False)
+            db.execute(
+                "UPDATE m3_work_orders SET status=?, document=? WHERE id=?",
+                (order["status"], document, order_id),
+            )
+            db.execute(
+                "INSERT INTO m3_dispatch_events VALUES (?,?,?,?,?,?,?,?)",
+                (
+                    order_id,
+                    order["version"],
+                    operation,
+                    actor,
+                    now.isoformat(),
+                    order["round"],
+                    command.model_dump_json(exclude_unset=True),
+                    old_worker,
+                ),
+            )
+            db.execute(
+                "INSERT INTO m3_request_receipts VALUES (?,?,?,?,?)",
+                (actor, key, fingerprint, order_id, document),
+            )
+            db.commit()
+            return order
 
-def payload_hash(report: Report) -> str:
-    wire = json.dumps(report.model_dump(exclude_unset=True), sort_keys=True)
+
+def payload_hash(
+    command: BaseModel, *, action: str | None = None, order_id: str | None = None
+) -> str:
+    payload = command.model_dump(exclude_unset=True)
+    # Keep the M302 v1 hash for existing receipts. Other actions also bind the route.
+    wire = json.dumps(
+        [action, order_id, payload] if action else payload, sort_keys=True
+    )
     return hashlib.sha256(wire.encode()).hexdigest()
 
 

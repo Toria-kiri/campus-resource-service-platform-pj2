@@ -1,5 +1,6 @@
 """M3 maintenance service."""
 
+import os
 import re
 import sqlite3
 from datetime import date
@@ -12,22 +13,30 @@ from fastapi.responses import JSONResponse
 from pydantic import BeforeValidator
 
 from .d_client import Directory, directory, write_reference
+from .impact import ResourceImpact, begin_impact, lookup, process, result_for
 from .models import (
     ApiError,
+    Assessment,
+    Assignment,
     Id,
+    Impact,
+    ReasonCommand,
     Report,
     Room,
     RoomId,
     Status,
+    TaskView,
+    Urgency,
     WorkOrder,
     forbidden,
     not_found,
     unavailable,
 )
 from .models import Page as ResultPage
+from .recovery import lifespan
 from .store import Store, database_path, payload_hash
 
-app = FastAPI(title="M3 Maintenance")
+app = FastAPI(title="M3 Maintenance", lifespan=lifespan)
 BASE = "/api/v1/m3"
 
 
@@ -125,7 +134,7 @@ def submit(
     ):
         raise forbidden()
     d.check_location(report.roomId, report.seatId)
-    d.authorize_report(context.userId, reference, report.roomId)
+    d.authorize(context.userId, reference, report.roomId, "M3_REPORT")
     return store.create(context.userId, key, report, fingerprint)
 
 
@@ -158,18 +167,193 @@ def mine(
     response_model_exclude_unset=True,
 )
 def detail(workOrderId: Id, d: D, store: Orders):
-    context = d.context()
-    row = store.detail(workOrderId)
-    if not row:
+    return visible_detail(d.context(), store.detail(workOrderId))
+
+
+def visible_detail(context, record, snapshot=None):
+    if record is None:
         raise not_found()
-    reporter, order = row
+    reporter, current = record
+    result = current if snapshot is None else snapshot
     if reporter == context.userId:
-        return order
+        return result
     managing = {"M3_DISPATCH", "M3_ACCEPT", "M3_RESOURCE_CONTROL"}
-    if order["roomId"] in context.roomScopes and managing.intersection(
+    if current["roomId"] in context.roomScopes and managing.intersection(
         context.permissions
     ):
-        return order
-    if order.get("workerId") == context.userId and "M3_WORK" in context.permissions:
-        return {key: value for key, value in order.items() if key != "evaluation"}
+        return result
+    if current.get("workerId") == context.userId and "M3_WORK" in context.permissions:
+        return {key: value for key, value in result.items() if key != "evaluation"}
     raise not_found()
+
+
+@app.get(
+    BASE + "/tasks",
+    operation_id="M305",
+    response_model=ResultPage[WorkOrder],
+    response_model_exclude_unset=True,
+)
+def tasks(
+    d: D,
+    store: Orders,
+    view: TaskView | None = None,
+    roomId: RoomId | None = None,
+    status: Status | None = None,
+    urgency: Urgency | None = None,
+    impact: Impact | None = None,
+    suspectedSafetyIssue: bool | None = None,
+    overdue: bool | None = None,
+    page: Page = 1,
+    size: Size = 20,
+):
+    context = d.context()
+    permissions = {
+        "DISPATCH": "M3_DISPATCH",
+        "WORK": "M3_WORK",
+        "ACCEPTANCE": "M3_ACCEPT",
+    }
+    if view is None:
+        view = next(
+            (v for v, p in permissions.items() if p in context.permissions), None
+        )
+    if not view or permissions[view] not in context.permissions:
+        raise forbidden()
+    filters = {
+        "roomId": roomId,
+        "status": status,
+        "urgency": urgency,
+        "impact": impact,
+        "suspectedSafetyIssue": suspectedSafetyIssue,
+    }
+    return store.tasks(context, view, filters, overdue, page, size)
+
+
+Key = Annotated[Id, Header(alias="Idempotency-Key")]
+ORDER = BASE + "/work-orders/{workOrderId}"
+ORDER_RESPONSE = {"response_model": WorkOrder, "response_model_exclude_unset": True}
+
+
+def dispatch_action(request, d, store, order_id, key, operation, command):
+    context = d.context()
+    reference = write_reference(request, context.userId)
+    record = store.detail(order_id)
+    order = visible_detail(context, record)
+    room = order["roomId"]
+    fingerprint = payload_hash(command, action=operation, order_id=order_id)
+    previous = store.previous(context.userId, key, fingerprint)
+    if previous is not None:
+        return visible_detail(context, record, previous)
+    permission = "M3_REPORT" if operation == "M308" else "M3_DISPATCH"
+    if operation == "M308":
+        if record[0] != context.userId:
+            raise forbidden()
+    elif permission not in context.permissions or room not in context.roomScopes:
+        raise forbidden()
+    d.authorize(context.userId, reference, room, permission)
+    if isinstance(command, Assignment):
+        d.check_worker(room, command.workerId)
+    return store.apply(order_id, operation, command, context.userId, key, fingerprint)
+
+
+@app.post(ORDER + "/assessment", operation_id="M306", **ORDER_RESPONSE)
+def assessment(
+    workOrderId: Id,
+    command: Assessment,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return dispatch_action(request, d, store, workOrderId, key, "M306", command)
+
+
+@app.post(ORDER + "/reject", operation_id="M307", **ORDER_RESPONSE)
+def reject(
+    workOrderId: Id,
+    command: ReasonCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return dispatch_action(request, d, store, workOrderId, key, "M307", command)
+
+
+@app.post(ORDER + "/cancel", operation_id="M308", **ORDER_RESPONSE)
+def cancel(
+    workOrderId: Id,
+    command: ReasonCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return dispatch_action(request, d, store, workOrderId, key, "M308", command)
+
+
+@app.post(ORDER + "/assignments", operation_id="M309", **ORDER_RESPONSE)
+def assign(
+    workOrderId: Id,
+    command: Assignment,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return dispatch_action(request, d, store, workOrderId, key, "M309", command)
+
+
+@app.post(ORDER + "/resource-impact", operation_id="M314", **ORDER_RESPONSE)
+def resource_impact(
+    workOrderId: Id,
+    command: ResourceImpact,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    context = d.context()
+    reference = write_reference(request, context.userId)
+    record = store.detail(workOrderId)
+    order = visible_detail(context, record)
+    fingerprint = payload_hash(command, action="M314", order_id=workOrderId)
+    accepted = None
+    if store.previous(context.userId, key, fingerprint) is None:
+        if (
+            "M3_RESOURCE_CONTROL" not in context.permissions
+            or order["roomId"] not in context.roomScopes
+        ):
+            raise forbidden()
+        d.authorize(context.userId, reference, order["roomId"], "M3_RESOURCE_CONTROL")
+        if command.seatId:
+            d.check_location(order["roomId"], command.seatId)
+        accepted = begin_impact(
+            store, workOrderId, context.userId, key, command, reference
+        )
+    try:
+        status, body, job = result_for(store, context.userId, key)
+    except sqlite3.OperationalError:
+        if accepted is None:
+            raise
+        return JSONResponse(
+            accepted, status_code=202, headers={"Location": accepted["statusUrl"]}
+        )
+    token = os.environ.get("M3_D_SERVICE_TOKEN")
+    if status == 202 and token:
+        try:
+            process(store, d.http, "Bearer " + token, job)
+            status, body, _ = result_for(store, context.userId, key)
+        except sqlite3.OperationalError:
+            # The intent is already committed. D may have accepted the write.
+            body = {**body, "status": "RESULT_UNKNOWN"}
+
+    if status == 202:
+        return JSONResponse(
+            body, status_code=202, headers={"Location": body["statusUrl"]}
+        )
+    return visible_detail(context, record, body)
+
+
+@app.get(BASE + "/operations/{requestId:path}", operation_id="M318")
+def operation_progress(requestId: Id, d: D, store: Orders):
+    return lookup(store, d.context(), requestId, visible_detail)
