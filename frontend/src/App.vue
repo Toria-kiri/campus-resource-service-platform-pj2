@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import BookingAvailability from './booking/BookingAvailability.vue'
 import ReportForm from './m3/ReportForm.vue'
 import OrdersList from './m3/OrdersList.vue'
 import DispatchBoard from './m3/DispatchBoard.vue'
@@ -10,6 +11,7 @@ import OrderDetail from './m3/OrderDetail.vue'
 const hash = ref(location.hash)
 const submittedId = ref('')
 const route = computed(() => hash.value.split('?')[0])
+const isBooking = computed(() => route.value === '#/availability')
 const isList = computed(() => route.value === '#/my')
 const desk = computed(() => {
   const section = route.value.split('/')[1]
@@ -77,8 +79,12 @@ onUnmounted(() => {
         <span class="seal" aria-hidden="true">修</span>
         校园服务
       </a>
-      <nav aria-label="报修导航">
-        <a href="#/report" :aria-current="!desk && !isList && !detail ? 'page' : undefined">
+      <nav aria-label="校园服务导航">
+        <a href="#/availability" :aria-current="isBooking ? 'page' : undefined">预约资源</a>
+        <a
+          href="#/report"
+          :aria-current="!desk && !isBooking && !isList && !detail ? 'page' : undefined"
+        >
           故障报修
         </a>
         <a href="#/my" :aria-current="!desk && (isList || detail) ? 'page' : undefined">我的报修</a>
@@ -107,7 +113,7 @@ onUnmounted(() => {
       报修已提交。
       <button class="text-btn" @click="submittedId = ''">关闭</button>
     </p>
-    <div v-if="contextError" class="error" role="alert">
+    <div v-if="contextError && !isBooking" class="error" role="alert">
       读取工作台权限失败。{{ contextError }}
       <button class="text-btn" @click="loadContext">重试</button>
     </div>
@@ -145,6 +151,7 @@ onUnmounted(() => {
     </template>
     <OrderDetail v-else-if="detail" :key="detail" :id="detail" :can-report="canReport" />
     <OrdersList v-else-if="isList" :query="query" />
+    <BookingAvailability v-else-if="isBooking" />
     <ReportForm v-else @submitted="submittedId = $event" />
   </main>
 </template>
