@@ -10,15 +10,16 @@ import {
   type Order,
   type Page,
 } from './api'
-const props = defineProps<{ work?: boolean; query: string }>()
-const route = computed(() => (props.work ? '#/work' : '#/my'))
+const props = defineProps<{ work?: boolean; acceptance?: boolean; query: string }>()
+const route = computed(() => (props.acceptance ? '#/acceptance' : props.work ? '#/work' : '#/my'))
+const staff = computed(() => props.work || props.acceptance)
 const filters = reactive({ status: '', roomId: '', dateFrom: '', dateTo: '', urgency: '' })
 function detailLink(id: string) {
   return (
     route.value +
     '/' +
     encodeURIComponent(id) +
-    (props.work && props.query ? '?' + props.query : '')
+    (staff.value && props.query ? '?' + props.query : '')
   )
 }
 const orders = ref<Order[]>([]),
@@ -48,11 +49,14 @@ async function load() {
   const controller = new AbortController()
   active = controller
   const current = new URLSearchParams(props.query)
-  const fields = props.work
-    ? ['roomId', 'status', 'urgency']
-    : ['roomId', 'status', 'dateFrom', 'dateTo']
+  const fields = props.acceptance
+    ? ['roomId', 'urgency']
+    : props.work
+      ? ['roomId', 'status', 'urgency']
+      : ['roomId', 'status', 'dateFrom', 'dateTo']
   const query = new URLSearchParams()
   for (const key of fields) if (current.get(key)) query.set(key, current.get(key)!)
+  if (props.acceptance) query.set('view', 'ACCEPTANCE')
   if (props.work) query.set('view', 'WORK')
   for (const key of Object.keys(filters) as (keyof typeof filters)[])
     filters[key] = query.get(key) || ''
@@ -63,7 +67,7 @@ async function load() {
   busy.value = true
   try {
     const result = await request<Page<Order>>(
-      base + (props.work ? '/tasks?' : '/work-orders/my?') + query,
+      base + (staff.value ? '/tasks?' : '/work-orders/my?') + query,
       {
         signal: controller.signal,
       },
@@ -78,18 +82,18 @@ async function load() {
     if (!controller.signal.aborted) busy.value = false
   }
 }
-watch(() => [props.work, props.query], load, { immediate: true })
+watch(() => [route.value, props.query], load, { immediate: true })
 onUnmounted(() => active?.abort())
 </script>
 <template>
   <div class="page-title">
-    <p v-if="!work" class="kicker">物业服务 / 我的报修</p>
-    <h1>{{ work ? '维修工作台' : '我的报修' }}</h1>
-    <p v-if="!work">查询本人提交的工单，跟进维修进度。</p>
+    <p v-if="!staff" class="kicker">物业服务 / 我的报修</p>
+    <h1>{{ acceptance ? '待验收工单' : work ? '维修工作台' : '我的报修' }}</h1>
+    <p v-if="!staff">查询本人提交的工单，跟进维修进度。</p>
   </div>
   <section class="panel records">
     <form class="filters" @submit.prevent="search()">
-      <label>
+      <label v-if="!acceptance">
         工单状态
         <select v-model="filters.status">
           <option value="">全部状态</option>
@@ -105,7 +109,7 @@ onUnmounted(() => active?.abort())
           title="请输入三位教室编号"
         />
       </label>
-      <label v-if="work">
+      <label v-if="staff">
         紧急度
         <select v-model="filters.urgency">
           <option value="">全部紧急度</option>
@@ -117,7 +121,7 @@ onUnmounted(() => active?.abort())
         起始日期
         <input type="date" v-model="filters.dateFrom" :max="filters.dateTo || undefined" />
       </label>
-      <label v-if="!work">
+      <label v-if="!staff">
         结束日期
         <input type="date" v-model="filters.dateTo" :min="filters.dateFrom || undefined" />
       </label>
@@ -132,7 +136,13 @@ onUnmounted(() => active?.abort())
       <button class="text-btn" @click="load">重新查询</button>
     </p>
     <p v-else-if="!orders.length" class="state">
-      {{ work ? '当前没有符合条件的维修任务。' : '没有符合条件的报修记录。' }}
+      {{
+        acceptance
+          ? '当前没有符合条件的待验收工单。'
+          : work
+            ? '当前没有符合条件的维修任务。'
+            : '没有符合条件的报修记录。'
+      }}
     </p>
     <ul v-else class="order-list">
       <li v-for="order in orders" :key="order.workOrderId">
@@ -140,17 +150,17 @@ onUnmounted(() => active?.abort())
           <div>
             <small>
               {{ order.roomId }} 教室 · {{ categories[order.category] }}
-              <template v-if="work">· {{ order.urgency === 'URGENT' ? '紧急' : '普通' }}</template>
+              <template v-if="staff">· {{ order.urgency === 'URGENT' ? '紧急' : '普通' }}</template>
             </small>
             <strong>{{ order.title }}</strong>
-            <template v-if="work">
+            <template v-if="staff">
               <small class="id">工单编号 {{ order.workOrderId }}</small>
               <time v-if="order.deadlineAt">阶段截止 {{ formatTime(order.deadlineAt) }}</time>
             </template>
             <time v-else>{{ formatTime(order.createdAt) }}</time>
           </div>
           <span class="tag">
-            {{ work && order.phase !== 'TERMINAL' ? phases[order.phase] : statuses[order.status] }}
+            {{ staff && order.phase !== 'TERMINAL' ? phases[order.phase] : statuses[order.status] }}
           </span>
         </a>
       </li>

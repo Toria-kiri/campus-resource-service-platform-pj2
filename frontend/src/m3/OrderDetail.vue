@@ -11,12 +11,18 @@ import {
   writeOrder,
   type Order,
 } from './api'
+import ReviewActions from './ReviewActions.vue'
+import EvaluationForm from './EvaluationForm.vue'
+import type { Context } from './dispatch'
+import { hasStop, passed, releasePending, isMyOrder } from './review'
 import WorkActions from './WorkActions.vue'
 import DispatchActions from './DispatchActions.vue'
 import { impacts, syncFailure } from './dispatch'
 const props = defineProps<{
   id: string
   dispatchRooms?: string[]
+  reviewContext?: Context
+  canReport?: boolean
   workerId?: string
   backHref?: string
 }>()
@@ -63,9 +69,18 @@ async function load() {
     const loaded = await request<Order>(orderPath(props.id), { signal: current.signal })
     if (props.dispatchRooms && !props.dispatchRooms.includes(loaded.roomId))
       throw new Error('该工单不在当前调度范围。')
+    if (props.reviewContext && !props.reviewContext.roomScopes.includes(loaded.roomId))
+      throw new Error('该工单不在当前验收或恢复范围。')
     if (isWork.value && loaded.workerId !== props.workerId)
       throw new Error('该任务未分配给当前维修人。')
-    order.value = loaded
+    if (
+      !props.reviewContext &&
+      !isDispatch.value &&
+      !isWork.value &&
+      !(await isMyOrder(loaded, current.signal))
+    )
+      throw new Error('该工单不在本人的报修记录中。')
+    if (!current.signal.aborted) order.value = loaded
   } catch (e) {
     if (!current.signal.aborted) error.value = (e as Error).message
   } finally {
@@ -95,7 +110,16 @@ onUnmounted(() => controller?.abort())
 <template>
   <div class="page-title">
     <a :href="backHref || '#/my'" class="back">
-      ← {{ isDispatch ? '调度工作台' : isWork ? '维修工作台' : '我的报修' }}
+      ←
+      {{
+        reviewContext
+          ? '验收与恢复'
+          : isDispatch
+            ? '调度工作台'
+            : isWork
+              ? '维修工作台'
+              : '我的报修'
+      }}
     </a>
     <h1>工单详情</h1>
   </div>
@@ -125,7 +149,7 @@ onUnmounted(() => controller?.abort())
         <dd>{{ categories[order.category] }}</dd>
         <dt>当前阶段</dt>
         <dd>{{ phases[order.phase] }}</dd>
-        <template v-if="isDispatch || isWork">
+        <template v-if="isDispatch || isWork || reviewContext">
           <dt>资源影响</dt>
           <dd>{{ impacts[order.impact as keyof typeof impacts] }}</dd>
           <dt>紧急度</dt>
@@ -153,10 +177,10 @@ onUnmounted(() => controller?.abort())
         </p>
       </template>
       <template v-if="!isWork && order.evaluation">
-        <h3>{{ isDispatch ? '报修人评价' : '我的评价' }}</h3>
+        <h3>{{ isDispatch || reviewContext ? '报修人评价' : '我的评价' }}</h3>
         <p>{{ order.evaluation.score }} 分 {{ order.evaluation.comment }}</p>
       </template>
-      <template v-if="!isWork && !isDispatch && order.status === 'SUBMITTED'">
+      <template v-if="!reviewContext && !isWork && !isDispatch && order.status === 'SUBMITTED'">
         <hr />
         <button v-if="!confirming" class="text-btn" @click="confirming = true">取消报修</button>
         <form v-else @submit.prevent="cancel">
@@ -191,14 +215,36 @@ onUnmounted(() => controller?.abort())
         @saved="saved"
         @pending="saving = $event"
       />
+      <ReviewActions
+        v-if="reviewContext"
+        :order="order"
+        :context="reviewContext"
+        @saved="saved"
+        @pending="saving = $event"
+      />
+      <EvaluationForm
+        v-if="canReport && order.status === 'COMPLETED' && !order.evaluation"
+        :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+      />
       <section class="guide">
         <h2>资源影响</h2>
+        <p v-if="reviewContext && hasStop(order) && passed(order)">
+          {{
+            order.status === 'COMPLETED'
+              ? '安全恢复已确认，本工单资源清理已完成。'
+              : releasePending(order)
+                ? '已发起资源解除，等待 D 确认。'
+                : '技术验收已通过，请核对安全恢复与各来源解除结果。'
+          }}
+        </p>
         <p v-if="!order.resourceSync.length">
           {{ order.phase === 'TERMINAL' ? '无关联资源操作记录。' : '等待资源影响评估。' }}
         </p>
         <p v-for="r in order.resourceSync" :key="r.resourceKey" class="event">
           <small>{{ r.seatId ? '座位 ' + r.seatId : order.roomId + ' 教室' }}</small>
-          {{ (isDispatch && syncFailure(r)) || resourceState(r, order.impact) }}
+          {{ ((isDispatch || reviewContext) && syncFailure(r)) || resourceState(r, order.impact) }}
         </p>
       </section>
     </aside>
