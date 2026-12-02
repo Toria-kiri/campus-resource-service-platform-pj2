@@ -179,3 +179,7 @@ R/F保持原编号。后台规则（如月度违约清理、到期、维修超�
 | U09；ENG-01/ENG-10 | 全部HTTP契约 | 不改变现有拓扑；内部调用候选另提ADR，仍待共同评审 |
 
 设计字段与示例的结构通过记录仅见validation.md，不等于上述场景业务通过。
+
+### M3 报修入口实现
+
+M301～M304 对应 M3-F01/F02、R01～R05 的报修与查询部分。见 [实现与对接条件](../backend/modules/m3/README.md) 和 [接口测试](../backend/modules/m3/tests/test_intake.py)。真实 D 联调和人工验收待完成。
