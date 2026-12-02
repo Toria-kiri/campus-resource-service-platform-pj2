@@ -221,3 +221,7 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 ### M3-F05 验收与评价
 
 [验收与安全恢复](../frontend/src/m3/ReviewActions.vue)与[报修人评价](../frontend/src/m3/EvaluationForm.vue)对应 M3-R03、R10、R12、R20。[客户端测试](../frontend/tests/review.test.ts)覆盖轮次、退回原因、评分、异步状态及本人归属。浏览器连接真实 M3，验证普通通过、退回返修、分人安全确认、异步解除后结单及本人评价；D 与登录会话使用测试替身。真实 D 与跨组 M3-T47 验收待完成。
+
+### M3-F06 预约资源维修提示
+
+[只读查询页](../frontend/src/booking/BookingAvailability.vue)按座位或整室调用 M103/M202。[时段展示](../frontend/src/booking/ResourcePeriods.vue)使用共同的 D06 Availability，保留实际区间、各来源和单席范围。[回归测试](../frontend/tests/availability.test.ts)包含示例 08 剩余来源仍停用、红黄蓝重叠、普通提示、单席范围及查询失败。浏览器已用接口替身验证两条查询路径。M1/M2 正式预约页接入、D 公开快照及多来源解除后的真实联动仍待验证。

@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。预约、审批及 D 业务仍待实现。验证证据见 [INIT-002 任务记录](docs/requirements/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
+已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，其 M103/M202 数据暂以契约替身验证。预约、审批及 D 业务仍待实现。验证证据见 [INIT-002 任务记录](docs/requirements/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
 
 已整理 [统一接口契约草案](contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.3.0-draft`（2026-12-01 M2日期窗口与确认截止修订），待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
 

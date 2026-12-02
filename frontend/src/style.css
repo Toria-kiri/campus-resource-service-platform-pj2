@@ -541,12 +541,13 @@ dd {
     font-size: 17px;
   }
 }
-@media (max-width: 620px) {
+
+@media (max-width: 640px) {
   .bar:has(nav a:nth-child(4)) {
     height: auto;
     flex-direction: column;
     align-items: flex-start;
-    padding-top: 8px;
+    padding-block: 8px 0;
   }
   .bar nav {
     flex-wrap: wrap;
