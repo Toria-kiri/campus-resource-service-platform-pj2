@@ -13,7 +13,7 @@ const emit = defineEmits<{
 const reason = ref(''),
   busy = ref(false)
 const target = computed(() => withdrawalTarget(props.order, props.source))
-const { operation, error, signal, check } = useOperationProgress(
+const { operation, progressText, error, signal, check } = useOperationProgress(
   props.order.workOrderId,
   (order, message) => emit('saved', order, message),
 )
@@ -50,7 +50,7 @@ async function submit() {
     <p class="id">来源编号 {{ source.resourceKey }}</p>
     <p v-if="source.restrictionId" class="id">限制编号 {{ source.restrictionId }}</p>
     <template v-if="operation">
-      <p role="status">计划撤回同步中，正在核实所选来源。</p>
+      <p role="status">计划撤回{{ progressText }}。</p>
       <button v-if="error" class="text-btn" @click="check">重查撤回结果</button>
     </template>
     <p
