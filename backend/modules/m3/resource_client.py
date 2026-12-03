@@ -69,26 +69,28 @@ def deliver(http, token, row):
             if op.get("status") in PENDING:
                 return "IN_FLIGHT", 202, None
             if (
-                op.get("status") == "SUCCEEDED"
-                and op.get("source") == payload["source"]
-                and isinstance(op.get("resultId"), str)
-                and op["resultId"]
+                op.get("status") != "SUCCEEDED"
+                or op.get("source") != payload["source"]
+                or not isinstance(op.get("resultId"), str)
+                or not op["resultId"]
             ):
-                # A D13 receipt lacks the notice version required by D16.
-                # Replay the original D15 call below to obtain the complete notice.
-                if "kind" in payload:
-                    fact = http.get(
-                        RESTRICTION + "/" + quote(op["resultId"], safe=""),
-                        headers={"Authorization": token},
-                    )
-                    if fact.status_code == 200:
-                        data = fact.json()
-                        if (
-                            isinstance(data, dict)
-                            and data.get("restrictionId") == op["resultId"]
-                            and matches_resource(data, payload)
-                        ):
-                            return "SUCCEEDED", 200, data
+                return "RESULT_UNKNOWN", 202, None
+            if "kind" in payload:
+                fact = http.get(
+                    RESTRICTION + "/" + quote(op["resultId"], safe=""),
+                    headers={"Authorization": token},
+                )
+                if fact.status_code == 200:
+                    data = fact.json()
+                    if (
+                        isinstance(data, dict)
+                        and data.get("restrictionId") == op["resultId"]
+                        and matches_resource(data, payload)
+                    ):
+                        return "SUCCEEDED", 200, data
+                # D10 may replay its original receipt even when the current D11 fact differs.
+                return "RESULT_UNKNOWN", 202, None
+            # A D13 notice receipt lacks the version required by D16. Read it by replaying D15.
         # A 404 can race an earlier create. Only ever resend its original key and body.
         elif progress.status_code != 404:
             return "RESULT_UNKNOWN", 202, None
