@@ -20,10 +20,11 @@ import type { Context } from './dispatch'
 import { hasStop, passed, releasePending, isMyOrder } from './review'
 import WorkActions from './WorkActions.vue'
 import DispatchActions from './DispatchActions.vue'
-import { impacts, syncFailure } from './dispatch'
+import { impacts, syncFailure, failureReviewHref } from './dispatch'
 const props = defineProps<{
   id: string
   dispatchRooms?: string[]
+  dispatchResourceAccess?: boolean
   resourceMode?: boolean
   reviewContext?: Context
   canReport?: boolean
@@ -278,7 +279,15 @@ onUnmounted(() => controller?.abort())
         </p>
         <div v-for="r in order.resourceSync" :key="r.resourceKey" class="event">
           <small>{{ r.seatId ? '座位 ' + r.seatId : order.roomId + ' 教室' }}</small>
-          {{ ((isDispatch || reviewContext) && syncFailure(r)) || resourceState(r, order.impact) }}
+          {{ resourceState(r, order.impact) }}
+          <template v-if="syncFailure(r)">
+            <small v-if="isDispatch || reviewContext">操作失败 · {{ syncFailure(r) }}</small>
+            <small v-else-if="r.operation?.status === 'FAILED'">资源操作失败</small>
+            <a
+              v-if="dispatchResourceAccess && failureReviewHref(order, r)"
+              :href="failureReviewHref(order, r)"
+            >核实并处理工单</a>
+          </template>
           <template v-if="manageResources">
             <small class="id">来源编号 {{ r.resourceKey }}</small>
             <button

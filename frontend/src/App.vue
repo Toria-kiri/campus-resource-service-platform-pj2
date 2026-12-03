@@ -146,6 +146,7 @@ onUnmounted(() => {
           :key="desk + detail"
           :id="detail"
           :dispatch-rooms="desk === 'dispatch' ? context.roomScopes : undefined"
+          :dispatch-resource-access="desk === 'dispatch' && canRecover"
           :resource-mode="desk === 'resource'"
           :review-context="desk === 'acceptance' || desk === 'resource' ? context : undefined"
           :worker-id="desk === 'work' ? context.userId : undefined"

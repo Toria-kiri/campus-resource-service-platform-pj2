@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dispatchPage, availableActions, syncFailure } from '../src/m3/dispatch.ts'
-import type { Order } from '../src/m3/api.ts'
+import { dispatchPage, availableActions, failureReviewHref, syncFailure } from '../src/m3/dispatch.ts'
+import { resourceState, type Order } from '../src/m3/api.ts'
 
 const signal = new AbortController().signal
 const order: Order = {
@@ -87,7 +87,7 @@ test('同步失败按各来源筛选，第二页读取失败时报告错误', as
         error: { code: 'DENIED', message: '解除被拒绝' },
       },
     }),
-    '解除被拒绝',
+    '解除被拒绝（DENIED）',
   )
   assert.equal(
     syncFailure({ ...other, operation: { operationType: 'M315', status: 'RESULT_UNKNOWN' } }),
@@ -101,4 +101,37 @@ test('按阶段开放首次派单与改派，终态无操作', () => {
     'assignments',
   ])
   assert.deepEqual(availableActions({ ...order, status: 'REJECTED', phase: 'TERMINAL' }), [])
+})
+
+test('拒绝回执独立于来源事实，调度可核实尚待处置的工单', () => {
+  const reviewing: Order = {
+    ...order,
+    workOrderId: 'w/1',
+    status: 'PENDING_ACCEPTANCE',
+    phase: 'ACCEPTANCE',
+  }
+  const failed = {
+    resourceKey: 'one',
+    status: 'ACTIVE',
+    operation: {
+      operationType: 'M315',
+      status: 'FAILED',
+      error: { code: 'VERSION_CONFLICT', message: '版本冲突' },
+    },
+  }
+  assert.equal(resourceState(failed, 'EMERGENCY_STOP'), '本来源停用限制仍保留')
+  assert.equal(syncFailure(failed), '版本冲突（VERSION_CONFLICT）')
+  assert.equal(failureReviewHref(reviewing, failed), '#/acceptance/w%2F1')
+  const released = { ...failed, status: 'RELEASED' }
+  assert.equal(resourceState(released, 'EMERGENCY_STOP'), '本来源限制已解除')
+  assert.equal(failureReviewHref(reviewing, released), undefined)
+  const create = {
+    ...failed,
+    status: 'CREATE_FAILED',
+    operation: { operationType: 'M314', status: 'FAILED' },
+  }
+  assert.equal(resourceState(create, 'EMERGENCY_STOP'), '本次资源建立失败')
+  assert.equal(failureReviewHref(reviewing, create), '#/resource/w%2F1')
+  assert.equal(failureReviewHref({ ...reviewing, phase: 'TERMINAL' }, create), undefined)
+  assert.equal(failureReviewHref(reviewing, { ...failed, operation: undefined }), undefined)
 })

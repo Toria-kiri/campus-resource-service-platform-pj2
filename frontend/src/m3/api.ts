@@ -185,7 +185,14 @@ export function resourceState(resource: Resource, impact: string) {
     if (['M313', 'M315'].includes(op.operationType)) return '资源恢复' + stage
     return (resource.status === 'NONE' ? '维修提示' : '停用请求') + stage
   }
-  if (op?.status === 'FAILED') return '资源操作失败，待核实'
+  if (resource.status === 'CREATE_REJECTED') return '本次计划停用未建立'
+  if (resource.status === 'CREATE_FAILED') return '本次资源建立失败'
+  if (op?.status === 'FAILED') {
+    if (resource.status === 'ACTIVE') return '本来源停用限制仍保留'
+    if (resource.status === 'NONE') return '本来源没有停用限制'
+    if (resource.status === 'CREATE_PENDING') return '本来源停用建立结果待核实'
+    if (resource.status === 'RELEASE_PENDING') return '本来源解除尚未确认'
+  }
   if (resource.status === 'ACTIVE')
     return impact === 'PLANNED_STOP' ? '计划限制已建立' : '停用限制已建立'
   if (resource.status === 'RELEASED') return '本来源限制已解除'
