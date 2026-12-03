@@ -507,12 +507,21 @@ def resource_impact(
         )
     token = os.environ.get("M3_D_SERVICE_TOKEN")
     if status == 202 and token:
+        interrupted = False
         try:
             process(store, d.http, "Bearer " + token, job)
+        except sqlite3.OperationalError:
+            interrupted = True
+        try:
             status, body, _ = result_for(store, context.userId, key)
         except sqlite3.OperationalError:
-            # The intent is already committed. D may have accepted the write.
+            # Progress cannot be read after the delivery attempt.
             body = {**body, "status": "RESULT_UNKNOWN"}
+        else:
+            # QUEUED proves the lease was never claimed. A claimed delivery
+            # interrupted before its outcome was saved still needs reconciliation.
+            if interrupted and status == 202 and body["status"] == "IN_FLIGHT":
+                body = {**body, "status": "RESULT_UNKNOWN"}
 
     if status == 202:
         return JSONResponse(
