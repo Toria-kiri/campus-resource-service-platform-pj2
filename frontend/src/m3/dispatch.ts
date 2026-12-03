@@ -21,10 +21,29 @@ export interface Context {
 }
 export function syncFailure(source: Resource) {
   const op = source.operation
-  if (op?.status === 'FAILED') return op.error?.message || op.error?.code || '资源操作失败，待核实'
+  if (op?.status === 'FAILED') {
+    const error = op.error
+    if (error?.message && error.code) return error.message + '（' + error.code + '）'
+    return error?.message || error?.code || '资源操作失败，待核实'
+  }
   if (source.status === 'CREATE_FAILED' || source.status === 'CREATE_REJECTED')
     return '资源建立失败，待核实'
   return ''
+}
+export function failureReviewHref(order: Order, source: Resource) {
+  if (order.phase === 'TERMINAL' || !syncFailure(source)) return
+  const id = encodeURIComponent(order.workOrderId)
+  if (source.status === 'RELEASED') return
+  const type = source.operation?.operationType
+  if (type === 'M313' || type === 'M315') {
+    if (order.status === 'PENDING_ACCEPTANCE') return '#/acceptance/' + id
+  } else if (
+    type === 'M314' ||
+    type === 'M317' ||
+    ['CREATE_FAILED', 'CREATE_REJECTED'].includes(source.status)
+  ) {
+    return '#/resource/' + id
+  }
 }
 export function availableActions(order: Order) {
   const actions: ('assessment' | 'assignments' | 'reject')[] = []
