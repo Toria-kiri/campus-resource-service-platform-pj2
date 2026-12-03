@@ -97,6 +97,10 @@ def simulated_d():
                     ),
                     None,
                 )
+                if result:
+                    result = state.restriction_reads.get(
+                        result["restrictionId"], result
+                    )
                 return self.reply(200, result) if result else self.reply(404, {})
             if path == "/service/v1/d/maintenance-workers":
                 if self.headers.get("Authorization") != "Bearer test-service":
@@ -343,6 +347,7 @@ def service_env(simulated_d, tmp_path, monkeypatch):
     d.release_calls, d.release_inputs, d.release_results = [], {}, {}
     d.calls = []
     d.resources = {}
+    d.restriction_reads = {}
     d.clock = "2026-12-02T08:00:00+08:00"
     d.hide_operations = False
     d.resource_mode = "ok"

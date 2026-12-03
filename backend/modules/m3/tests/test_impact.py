@@ -1,6 +1,9 @@
 """M314/M318 exercised through HTTP with the D contract fixture."""
 
+import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import datetime, timedelta
 from time import monotonic, sleep
 from uuid import uuid4
@@ -8,6 +11,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.modules.m3 import impact
 from backend.modules.m3.main import BASE
 from backend.modules.m3.store import CAMPUS_TIME
 
@@ -277,6 +281,82 @@ def test_recovery_without_browser_replay(flow, mode, hide):
     assert all(call == d.calls[0] for call in d.calls)
     if hide:
         assert len(d.calls) >= 2
+
+
+@pytest.mark.parametrize("d11_fact", ["backdated", "missing"])
+def test_emergency_reconciliation_preserves_four_times(
+    service_env, monkeypatch, d11_fact
+):
+    asgi, d, path = service_env
+    d.scopes["safety"] = (["M3_RESOURCE_CONTROL"], ["101"])
+    now = datetime.now(CAMPUS_TIME)
+    discovered = (now - timedelta(hours=1)).isoformat()
+    d.clock = (now + timedelta(minutes=2)).isoformat()
+    delivery_clock = 1000
+    monkeypatch.setattr(impact, "time", lambda: delivery_clock)
+    d.resource_mode = "lost"
+    with closing(TestClient(asgi)) as c:
+        created = write(c, "/work-orders", "alice", REPORT)
+        assert created.status_code == 201
+        order = created.json()
+
+        def confirm(**extra):
+            return action(
+                c,
+                order,
+                "resource-impact",
+                "safety",
+                key="four-times",
+                impact="EMERGENCY_STOP",
+                publicReason="绝缘检修",
+                discoveredAt=discovered,
+                **extra,
+            )
+
+        assert confirm(effectiveAt=discovered).status_code == 422
+        assert not d.calls
+        assert confirm().status_code == 202
+        ((_, d_key, payload),) = d.calls
+        original = d.resources[d_key]
+        restriction = original["restrictionId"]
+        # D10 retains its original receipt even if the current D11 fact disagrees or is missing.
+        d.resource_mode = "ok"
+        d.restriction_reads[restriction] = (
+            {**original, "effectiveAt": discovered} if d11_fact == "backdated" else None
+        )
+        delivery_clock += 3
+        unresolved = confirm()
+        assert unresolved.status_code == 202
+        assert unresolved.json()["status"] == "RESULT_UNKNOWN"
+        assert (
+            read(c, "/operations/four-times", "safety").json()["status"]
+            == "RESULT_UNKNOWN"
+        )
+        current = read(c, "/work-orders/" + order["workOrderId"], "alice").json()
+        assert current["resourceSync"][0]["status"] == "CREATE_PENDING"
+        del d.restriction_reads[restriction]
+        delivery_clock += 3
+        assert confirm().json()["resourceSync"][0]["status"] == "ACTIVE"
+        assert (
+            read(c, "/operations/four-times", "safety").json()["status"] == "SUCCEEDED"
+        )
+        assert len(d.calls) == 1
+
+    with closing(sqlite3.connect(path)) as db:
+        saved_discovery, confirmation, request, result = db.execute(
+            "SELECT discovered_at, confirmed_at, request_body, d_result "
+            "FROM m3_resource_operations WHERE d_request=?",
+            (d_key,),
+        ).fetchone()
+    assert saved_discovery == discovered
+    assert json.loads(request)["effectiveAt"] == payload["effectiveAt"] == confirmation
+    fact = json.loads(result)
+    assert fact["createdAt"] == d.clock and fact["effectiveAt"] == confirmation
+    assert (
+        datetime.fromisoformat(discovered)
+        < datetime.fromisoformat(confirmation)
+        < datetime.fromisoformat(d.clock)
+    )
 
 
 def test_concurrent_impact_retries(flow):
