@@ -1,5 +1,5 @@
-import { onUnmounted, ref } from 'vue'
-import { base, orderPath, request, type Order } from './api'
+import { computed, onUnmounted, ref } from 'vue'
+import { base, orderPath, pendingStage, request, type Order } from './api'
 
 export interface Operation {
   requestId: string
@@ -13,6 +13,9 @@ export function useOperationProgress(
 ) {
   const operation = ref<Operation>(),
     error = ref('')
+  const progressText = computed(() =>
+    operation.value ? pendingStage(operation.value.status) || '正在核实操作结果' : '',
+  )
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout>
   onUnmounted(() => {
@@ -28,6 +31,8 @@ export function useOperationProgress(
         base + '/operations/' + encodeURIComponent(current.requestId),
         { signal: controller.signal },
       )
+      if (controller.signal.aborted) return
+      if (pendingStage(status.status)) operation.value = status
       const updated = await request<Order>(orderPath(orderId), {
         signal: controller.signal,
       })
@@ -38,12 +43,12 @@ export function useOperationProgress(
         if (status.status === 'FAILED')
           error.value = status.error?.message || '资源同步失败，请核实资源状态。'
       } else {
-        saved(updated, '资源同步中。')
+        saved(updated, '')
         timer = setTimeout(check, 2000)
       }
     } catch (e) {
       if (!controller.signal.aborted) error.value = (e as Error).message
     }
   }
-  return { operation, error, check, signal: controller.signal }
+  return { operation, progressText, error, check, signal: controller.signal }
 }

@@ -169,12 +169,21 @@ export async function writeOrder<T = Order>(
   return result
 }
 
+export function pendingStage(status: string) {
+  switch (status) {
+    case 'QUEUED': return '待发送'
+    case 'IN_FLIGHT': return '调用中'
+    case 'RESULT_UNKNOWN': return '结果待核实'
+  }
+}
+
 export function resourceState(resource: Resource, impact: string) {
   const op = resource.operation
-  if (op && ['QUEUED', 'IN_FLIGHT', 'RESULT_UNKNOWN'].includes(op.status)) {
-    if (op.operationType === 'M317') return '计划撤回同步中'
-    if (['M313', 'M315'].includes(op.operationType)) return '恢复同步中'
-    return resource.status === 'NONE' ? '维修提示同步中' : '停用同步中'
+  const stage = op && pendingStage(op.status)
+  if (op && stage) {
+    if (op.operationType === 'M317') return '计划撤回' + stage
+    if (['M313', 'M315'].includes(op.operationType)) return '资源恢复' + stage
+    return (resource.status === 'NONE' ? '维修提示' : '停用请求') + stage
   }
   if (op?.status === 'FAILED') return '资源操作失败，待核实'
   if (resource.status === 'ACTIVE')

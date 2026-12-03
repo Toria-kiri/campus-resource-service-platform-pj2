@@ -16,7 +16,7 @@ const form = reactive<ImpactForm>({
 })
 const choices = computed(() => impactChoices(props.order))
 const busy = ref(false)
-const { operation, error, check, signal } = useOperationProgress(
+const { operation, progressText, error, check, signal } = useOperationProgress(
   props.order.workOrderId,
   (order, message) => emit('saved', order, message),
 )
@@ -51,7 +51,7 @@ async function submit() {
   <section v-if="choices.length || operation" class="panel form">
     <h2>确认资源影响</h2>
     <template v-if="operation">
-      <p role="status">已受理，正在核实资源同步结果。</p>
+      <p role="status">资源影响请求{{ progressText }}。</p>
       <button v-if="error" class="text-btn" @click="check">重查同步结果</button>
     </template>
     <form v-else @submit.prevent="submit">

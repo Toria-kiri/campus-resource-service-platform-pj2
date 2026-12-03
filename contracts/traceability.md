@@ -237,3 +237,5 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 ### M3-T50 停用创建待发送时重启
 
 [后端回归 `test_queued_stop_survives_restart_before_first_delivery`](../backend/modules/m3/tests/test_repair.py) 在 M314 落库后、领取发送任务前制造 SQLite 写锁竞争。M314 和 M318 均返回 `QUEUED`，工单显示 `CREATE_PENDING`，维修人无法开工或提前完工。重新启动 M3 恢复线程后，测试核对 D 收到的来源与幂等键、M318 的成功回执及 M310 开工，并重放原 M314 请求验证只有一次停用写入。同文件的 `test_acceptance_waits_for_queued_stop` 在待验收工单上追加紧急停用，验证验收请求保持处理中，待停用建立和清理得到确认后才结单。两项均使用临时 SQLite 和 D HTTP 契约替身。
+
+[工单资源状态与前端回归](../frontend/tests/reporter.test.ts)按操作来源区分待发送、调用中和结果待核实。使用 Chrome、真实 M3 和受控 D 替身验证了同一紧急停用请求的三个阶段、重新打开工单仍显示待发送，以及 D 确认后显示限制已建立。

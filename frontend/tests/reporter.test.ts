@@ -80,14 +80,14 @@ test('在途资源操作和确认撤除有不同提示', () => {
       { ...source, operation: { status: 'RESULT_UNKNOWN', operationType: 'M314' } },
       'NOTICE_ONLY',
     ),
-    '维修提示同步中',
+    '维修提示结果待核实',
   )
   assert.equal(
     resourceState(
       { ...source, operation: { status: 'RESULT_UNKNOWN', operationType: 'M315' } },
       'EMERGENCY_STOP',
     ),
-    '恢复同步中',
+    '资源恢复结果待核实',
   )
   assert.equal(
     resourceState(
@@ -96,4 +96,24 @@ test('在途资源操作和确认撤除有不同提示', () => {
     ),
     '维修提示已撤除',
   )
+})
+
+test('工单详情按来源区分待发送、调用中和结果待核实', () => {
+  for (const [operationType, status, label] of [
+    ['M314', 'CREATE_PENDING', '停用请求'],
+    ['M314', 'NONE', '维修提示'],
+    ['M313', 'RELEASE_PENDING', '资源恢复'],
+    ['M315', 'ACTIVE', '资源恢复'],
+    ['M317', 'CREATE_PENDING', '计划撤回'],
+  ]) {
+    for (const [state, stage] of [
+      ['QUEUED', '待发送'],
+      ['IN_FLIGHT', '调用中'],
+      ['RESULT_UNKNOWN', '结果待核实'],
+    ]) {
+      const source = { resourceKey: 'r', status, operation: { operationType, status: state } }
+      assert.equal(resourceState(source, 'EMERGENCY_STOP'), label + stage)
+    }
+  }
+  assert.equal(resourceState({ resourceKey: 'r', status: 'CREATE_PENDING' }, 'EMERGENCY_STOP'), '停用同步中')
 })

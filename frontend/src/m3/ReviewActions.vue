@@ -15,7 +15,7 @@ const technical = computed(() => props.context.permissions.includes('M3_ACCEPT')
 const safety = computed(() => props.context.permissions.includes('M3_RESOURCE_CONTROL'))
 const approved = computed(() => passed(props.order))
 const stopped = computed(() => hasStop(props.order))
-const { operation, error, check, signal } = useOperationProgress(
+const { operation, progressText, error, check, signal } = useOperationProgress(
   props.order.workOrderId,
   (order, message) => emit('saved', order, message),
 )
@@ -67,7 +67,7 @@ async function submit(recovery = false) {
   <section class="panel form" v-if="order.status === 'PENDING_ACCEPTANCE' || operation">
     <h2>第 {{ order.round }} 轮验收</h2>
     <template v-if="operation">
-      <p role="status">已受理，正在核对资源同步结果。</p>
+      <p role="status">资源恢复请求{{ progressText }}。</p>
       <button v-if="error" class="text-btn" @click="check">重查同步结果</button>
     </template>
     <template v-else-if="approved">
