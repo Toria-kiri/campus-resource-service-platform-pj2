@@ -1,0 +1,175 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import BookingAvailability from './booking/BookingAvailability.vue'
+import ReportForm from './m3/ReportForm.vue'
+import OrdersList from './m3/OrdersList.vue'
+import DispatchBoard from './m3/DispatchBoard.vue'
+import { request } from './m3/api'
+import type { Context } from './m3/dispatch'
+import OrderDetail from './m3/OrderDetail.vue'
+
+const hash = ref(location.hash)
+const submittedId = ref('')
+const route = computed(() => hash.value.split('?')[0])
+const isBooking = computed(() => route.value === '#/availability')
+const isList = computed(() => route.value === '#/my')
+const desk = computed(() => {
+  const section = route.value.split('/')[1]
+  return section === 'dispatch' ||
+    section === 'work' ||
+    section === 'acceptance' ||
+    section === 'resource'
+    ? section
+    : ''
+})
+const query = computed(() => hash.value.split('?')[1] || '')
+const context = ref<Context>()
+const contextError = ref('')
+const canDispatch = computed(() => context.value?.permissions.includes('M3_DISPATCH'))
+const canWork = computed(
+  () => context.value?.permissions.includes('M3_WORK') && Boolean(context.value.userId),
+)
+const canAccept = computed(() => context.value?.permissions.includes('M3_ACCEPT'))
+const canRecover = computed(() => context.value?.permissions.includes('M3_RESOURCE_CONTROL'))
+const canReport = computed(() => context.value?.permissions.includes('M3_REPORT'))
+const lookupId = ref('')
+const deskPermissions = computed(() => ({
+  resource: canRecover.value,
+  acceptance: canAccept.value || canRecover.value,
+  dispatch: canDispatch.value,
+  work: canWork.value,
+}))
+const hasAccess = computed(() => desk.value && deskPermissions.value[desk.value])
+const permissionLabels = {
+  resource: '资源管控',
+  acceptance: '验收或资源恢复',
+  dispatch: '调度',
+  work: '维修',
+}
+function openOrder() {
+  if (lookupId.value.trim())
+    location.hash = '#/' + desk.value + '/' + encodeURIComponent(lookupId.value.trim())
+}
+const controller = new AbortController()
+async function loadContext() {
+  contextError.value = ''
+  try {
+    context.value = await request<Context>('/api/v1/d/context', { signal: controller.signal })
+  } catch (e) {
+    if (!controller.signal.aborted) contextError.value = (e as Error).message
+  }
+}
+const detail = computed(() => {
+  const prefix = '#/' + (desk.value || 'my') + '/'
+  if (!route.value.startsWith(prefix)) return ''
+  try {
+    return decodeURIComponent(route.value.slice(prefix.length))
+  } catch {
+    return ''
+  }
+})
+function navigate() {
+  hash.value = location.hash
+  if (desk.value || detail.value !== submittedId.value) submittedId.value = ''
+  window.scrollTo(0, 0)
+}
+onMounted(() => {
+  window.addEventListener('hashchange', navigate)
+  loadContext()
+})
+onUnmounted(() => {
+  window.removeEventListener('hashchange', navigate)
+  controller.abort()
+})
+</script>
+<template>
+  <a href="#main" class="skip" @click.prevent="($refs.main as HTMLElement).focus()">跳至正文</a>
+  <header class="mast">
+    <div class="bar">
+      <a class="brand" href="#/report" aria-label="校园服务，教室报修">
+        <span class="seal" aria-hidden="true">修</span>
+        校园服务
+      </a>
+      <nav aria-label="校园服务导航">
+        <a href="#/availability" :aria-current="isBooking ? 'page' : undefined">预约资源</a>
+        <a
+          href="#/report"
+          :aria-current="!desk && !isBooking && !isList && !detail ? 'page' : undefined"
+        >
+          故障报修
+        </a>
+        <a href="#/my" :aria-current="!desk && (isList || detail) ? 'page' : undefined">我的报修</a>
+        <a
+          v-if="canDispatch"
+          href="#/dispatch"
+          :aria-current="desk === 'dispatch' ? 'page' : undefined"
+        >
+          调度工作台
+        </a>
+        <a v-if="canWork" href="#/work" :aria-current="desk === 'work' ? 'page' : undefined">
+          维修工作台
+        </a>
+        <a
+          v-if="canAccept || canRecover"
+          href="#/acceptance"
+          :aria-current="desk === 'acceptance' ? 'page' : undefined"
+        >
+          验收与恢复
+        </a>
+        <a
+          v-if="canRecover"
+          href="#/resource"
+          :aria-current="desk === 'resource' ? 'page' : undefined"
+        >
+          资源影响
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" ref="main" tabindex="-1">
+    <p v-if="submittedId && submittedId === detail" role="status" class="success">
+      报修已提交。
+      <button class="text-btn" @click="submittedId = ''">关闭</button>
+    </p>
+    <div v-if="contextError && !isBooking" class="error" role="alert">
+      读取工作台权限失败。{{ contextError }}
+      <button class="text-btn" @click="loadContext">重试</button>
+    </div>
+    <template v-if="desk">
+      <p v-if="!context && !contextError" class="state" role="status">正在读取工作台权限…</p>
+      <p v-else-if="context && !hasAccess" class="error" role="alert">
+        当前账号没有{{ permissionLabels[desk] }}权限。
+      </p>
+      <template v-if="context && hasAccess">
+        <OrderDetail
+          v-if="detail"
+          :key="desk + detail"
+          :id="detail"
+          :dispatch-rooms="desk === 'dispatch' ? context.roomScopes : undefined"
+          :dispatch-resource-access="desk === 'dispatch' && canRecover"
+          :resource-mode="desk === 'resource'"
+          :review-context="desk === 'acceptance' || desk === 'resource' ? context : undefined"
+          :worker-id="desk === 'work' ? context.userId : undefined"
+          :back-href="'#/' + desk + (query ? '?' + query : '')"
+        />
+        <OrdersList v-else-if="desk === 'work'" work :query="query" />
+        <OrdersList v-else-if="desk === 'acceptance' && canAccept" acceptance :query="query" />
+        <section v-else-if="desk === 'acceptance' || desk === 'resource'" class="panel form">
+          <h1>{{ desk === 'resource' ? '资源影响确认' : '安全恢复' }}</h1>
+          <form @submit.prevent="openOrder">
+            <label>
+              工单编号
+              <input v-model="lookupId" required />
+            </label>
+            <button class="primary">查看工单</button>
+          </form>
+        </section>
+        <DispatchBoard v-else :query="query" :rooms="context.roomScopes" />
+      </template>
+    </template>
+    <OrderDetail v-else-if="detail" :key="detail" :id="detail" :can-report="canReport" />
+    <OrdersList v-else-if="isList" :query="query" />
+    <BookingAvailability v-else-if="isBooking" />
+    <ReportForm v-else @submitted="submittedId = $event" />
+  </main>
+</template>

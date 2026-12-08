@@ -1,11 +1,535 @@
-"""Minimal M3 application; business capabilities are not implemented."""
+"""M3 maintenance service."""
 
-from fastapi import FastAPI
+import os
+import re
+import sqlite3
+from datetime import date
+from typing import Annotated
+from uuid import uuid4
 
-app = FastAPI(title="M3 Maintenance")
+from fastapi import Depends, FastAPI, Header, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BeforeValidator
+
+from . import cleanup
+from .d_client import Directory, directory, write_reference
+from .impact import ResourceImpact, begin_impact, lookup, process, result_for
+from .models import (
+    Acceptance,
+    ApiError,
+    Assessment,
+    Assignment,
+    EvaluationCreate,
+    FinishCommand,
+    Id,
+    Impact,
+    ProgressCommand,
+    ReasonCommand,
+    Report,
+    Room,
+    RoomId,
+    Status,
+    TaskView,
+    Urgency,
+    VersionCommand,
+    WorkOrder,
+    forbidden,
+    not_found,
+    unavailable,
+)
+from .models import Page as ResultPage
+from .recovery import lifespan
+from .repair import check_work_can_proceed
+from .store import Store, database_path, payload_hash
+
+app = FastAPI(title="M3 Maintenance", lifespan=lifespan)
+BASE = "/api/v1/m3"
+
+
+def get_store():
+    return Store(database_path())
+
+
+D = Annotated[Directory, Depends(directory)]
+Orders = Annotated[Store, Depends(get_store)]
+Page = Annotated[int, Query(ge=1)]
+Size = Annotated[int, Query(ge=1, le=100)]
+
+
+def require_date_format(value):
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value
+    ):
+        raise ValueError("日期格式应为 YYYY-MM-DD")
+    return value
+
+
+CalendarDate = Annotated[date, BeforeValidator(require_date_format)]
+
+
+@app.middleware("http")
+async def correlate(request, call_next):
+    request.state.request_id = (
+        request.headers.get("Idempotency-Key") if request.method == "POST" else None
+    ) or uuid4().hex
+    response = await call_next(request)
+    if request.url.path.startswith(BASE + "/"):
+        response.headers["X-Request-Id"] = request.state.request_id
+    return response
+
+
+@app.exception_handler(ApiError)
+async def business_error(request, exc):
+    return JSONResponse(
+        {
+            "code": exc.code,
+            "message": exc.message,
+            "requestId": request.state.request_id,
+        },
+        status_code=exc.status,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    return await business_error(
+        request, ApiError(422, "VALIDATION_ERROR", "请求字段、类型或格式不符合要求")
+    )
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def database_error(request, exc):
+    return await business_error(request, unavailable())
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Report process liveness without checking downstream dependencies."""
     return {"status": "ok"}
+
+
+@app.get(BASE + "/rooms", operation_id="M301", response_model=ResultPage[Room])
+def rooms(d: D, building: str | None = None, page: Page = 1, size: Size = 20):
+    if "M3_REPORT" not in d.context().permissions:
+        raise forbidden()
+    return d.rooms(building, page, size)
+
+
+@app.post(
+    BASE + "/work-orders",
+    operation_id="M302",
+    status_code=201,
+    response_model=WorkOrder,
+    response_model_exclude_unset=True,
+)
+def submit(
+    request: Request,
+    report: Report,
+    d: D,
+    store: Orders,
+    key: Annotated[Id, Header(alias="Idempotency-Key")],
+):
+    context = d.context()
+    reference = write_reference(request, context.userId)
+    fingerprint = payload_hash(report)
+    previous = store.previous(context.userId, key, fingerprint)
+    if previous:
+        return previous
+    if (
+        "M3_REPORT" not in context.permissions
+        or report.roomId not in context.roomScopes
+    ):
+        raise forbidden()
+    d.check_location(report.roomId, report.seatId)
+    d.authorize(context.userId, reference, report.roomId, "M3_REPORT")
+    return store.create(context.userId, key, report, fingerprint)
+
+
+@app.get(
+    BASE + "/work-orders/my",
+    operation_id="M303",
+    response_model=ResultPage[WorkOrder],
+    response_model_exclude_unset=True,
+)
+def mine(
+    d: D,
+    store: Orders,
+    dateFrom: CalendarDate | None = None,
+    dateTo: CalendarDate | None = None,
+    roomId: RoomId | None = None,
+    status: Status | None = None,
+    page: Page = 1,
+    size: Size = 20,
+):
+    actor = d.context().userId
+    if dateFrom and dateTo and dateFrom > dateTo:
+        raise ApiError(400, "INVALID_TIME", "起始日期晚于结束日期")
+    return store.mine(actor, dateFrom, dateTo, roomId, status, page, size)
+
+
+@app.get(
+    BASE + "/work-orders/{workOrderId}",
+    operation_id="M304",
+    response_model=WorkOrder,
+    response_model_exclude_unset=True,
+)
+def detail(workOrderId: Id, d: D, store: Orders):
+    return visible_detail(d.context(), store.detail(workOrderId))
+
+
+def visible_detail(context, record, snapshot=None):
+    if record is None:
+        raise not_found()
+    reporter, current = record
+    result = current if snapshot is None else snapshot
+    if reporter == context.userId:
+        return result
+    managing = {"M3_DISPATCH", "M3_ACCEPT", "M3_RESOURCE_CONTROL"}
+    if current["roomId"] in context.roomScopes and managing.intersection(
+        context.permissions
+    ):
+        return result
+    if current.get("workerId") == context.userId and "M3_WORK" in context.permissions:
+        return {key: value for key, value in result.items() if key != "evaluation"}
+    raise not_found()
+
+
+@app.get(
+    BASE + "/tasks",
+    operation_id="M305",
+    response_model=ResultPage[WorkOrder],
+    response_model_exclude_unset=True,
+)
+def tasks(
+    d: D,
+    store: Orders,
+    view: TaskView | None = None,
+    roomId: RoomId | None = None,
+    status: Status | None = None,
+    urgency: Urgency | None = None,
+    impact: Impact | None = None,
+    suspectedSafetyIssue: bool | None = None,
+    overdue: bool | None = None,
+    page: Page = 1,
+    size: Size = 20,
+):
+    context = d.context()
+    permissions = {
+        "DISPATCH": "M3_DISPATCH",
+        "WORK": "M3_WORK",
+        "ACCEPTANCE": "M3_ACCEPT",
+    }
+    if view is None:
+        view = next(
+            (v for v, p in permissions.items() if p in context.permissions), None
+        )
+    if not view or permissions[view] not in context.permissions:
+        raise forbidden()
+    filters = {
+        "roomId": roomId,
+        "status": status,
+        "urgency": urgency,
+        "impact": impact,
+        "suspectedSafetyIssue": suspectedSafetyIssue,
+    }
+    return store.tasks(context, view, filters, overdue, page, size)
+
+
+Key = Annotated[Id, Header(alias="Idempotency-Key")]
+ORDER = BASE + "/work-orders/{workOrderId}"
+ORDER_RESPONSE = {"response_model": WorkOrder, "response_model_exclude_unset": True}
+
+
+def order_action(
+    request, d, store, order_id, key, operation, command, restriction_id=None
+):
+    context = d.context()
+    reference = write_reference(request, context.userId)
+    record = store.detail(order_id)
+    order = visible_detail(context, record)
+    room = order["roomId"]
+    fingerprint = payload_hash(
+        command,
+        action=f"{operation}/{restriction_id}"
+        if restriction_id is not None
+        else operation,
+        order_id=order_id,
+    )
+    previous = store.previous(context.userId, key, fingerprint)
+    if previous is None:
+        if operation in {"M308", "M316"}:
+            permission = "M3_REPORT"
+            if record[0] != context.userId:
+                raise forbidden()
+        elif operation in {"M310", "M311", "M312"}:
+            permission = "M3_WORK"
+            if (
+                order.get("workerId") != context.userId
+                or permission not in context.permissions
+            ):
+                raise forbidden()
+        else:
+            permission = {
+                "M313": "M3_ACCEPT",
+                "M315": "M3_RESOURCE_CONTROL",
+                "M317": "M3_RESOURCE_CONTROL",
+            }.get(operation, "M3_DISPATCH")
+            if permission not in context.permissions or room not in context.roomScopes:
+                raise forbidden()
+        d.authorize(context.userId, reference, room, permission)
+        if isinstance(command, Assignment):
+            d.check_worker(room, command.workerId)
+        if operation in {"M310", "M311", "M312"}:
+            emergency_keys = (
+                store.emergency_keys(order_id)
+                if order["impact"] == "EMERGENCY_STOP"
+                else set()
+            )
+            check_work_can_proceed(order, emergency_keys)
+            if emergency_keys:
+                d.check_emergency_blocks(order, emergency_keys)
+        if operation == "M313" and command.confirmSafetyRecovery:
+            if "M3_RESOURCE_CONTROL" not in context.permissions:
+                raise forbidden()
+            d.authorize(context.userId, reference, room, "M3_RESOURCE_CONTROL")
+        previous = store.apply(
+            order_id,
+            operation,
+            command,
+            context.userId,
+            key,
+            fingerprint,
+            reference,
+            restriction_id,
+        )
+    if operation in {"M315", "M317"} or (
+        operation == "M313" and command.decision == "PASS"
+    ):
+        status = cleanup.response(store, context.userId, key)
+        if status:
+            try:
+                cleanup.advance(store, d.http, d.service_token(), context.userId, key)
+                status = cleanup.response(store, context.userId, key)
+            except sqlite3.OperationalError:
+                status = {**status, "status": "RESULT_UNKNOWN"}
+            if status:
+                return JSONResponse(
+                    status, status_code=202, headers={"Location": status["statusUrl"]}
+                )
+            previous = store.previous(context.userId, key, fingerprint)
+    return visible_detail(context, record, previous)
+
+
+@app.post(ORDER + "/assessment", operation_id="M306", **ORDER_RESPONSE)
+def assessment(
+    workOrderId: Id,
+    command: Assessment,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M306", command)
+
+
+@app.post(ORDER + "/reject", operation_id="M307", **ORDER_RESPONSE)
+def reject(
+    workOrderId: Id,
+    command: ReasonCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M307", command)
+
+
+@app.post(ORDER + "/cancel", operation_id="M308", **ORDER_RESPONSE)
+def cancel(
+    workOrderId: Id,
+    command: ReasonCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M308", command)
+
+
+@app.post(ORDER + "/assignments", operation_id="M309", **ORDER_RESPONSE)
+def assign(
+    workOrderId: Id,
+    command: Assignment,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M309", command)
+
+
+@app.post(ORDER + "/start", operation_id="M310", **ORDER_RESPONSE)
+def start_work(
+    workOrderId: Id,
+    command: VersionCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M310", command)
+
+
+@app.post(ORDER + "/progress", operation_id="M311", **ORDER_RESPONSE)
+def work_progress(
+    workOrderId: Id,
+    command: ProgressCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M311", command)
+
+
+@app.post(ORDER + "/finish", operation_id="M312", **ORDER_RESPONSE)
+def finish_work(
+    workOrderId: Id,
+    command: FinishCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M312", command)
+
+
+@app.post(
+    ORDER + "/acceptance",
+    operation_id="M313",
+    responses={202: {"description": "正在同步本工单的资源清理结果"}},
+    **ORDER_RESPONSE,
+)
+def accept_work(
+    workOrderId: Id,
+    command: Acceptance,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M313", command)
+
+
+@app.post(ORDER + "/evaluation", operation_id="M316", **ORDER_RESPONSE)
+def evaluate_work(
+    workOrderId: Id,
+    command: EvaluationCreate,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M316", command)
+
+
+@app.post(
+    ORDER + "/recovery",
+    operation_id="M315",
+    responses={202: {"description": "安全恢复同步中"}},
+    **ORDER_RESPONSE,
+)
+def recover_order(
+    workOrderId: Id,
+    command: ReasonCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(request, d, store, workOrderId, key, "M315", command)
+
+
+@app.post(
+    ORDER + "/planned-restrictions/{restrictionId}/withdraw",
+    operation_id="M317",
+    responses={202: {"description": "计划撤回同步中"}},
+    **ORDER_RESPONSE,
+)
+def withdraw_plan(
+    workOrderId: Id,
+    restrictionId: Id,
+    command: ReasonCommand,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(
+        request, d, store, workOrderId, key, "M317", command, restrictionId
+    )
+
+
+@app.post(ORDER + "/resource-impact", operation_id="M314", **ORDER_RESPONSE)
+def resource_impact(
+    workOrderId: Id,
+    command: ResourceImpact,
+    request: Request,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    context = d.context()
+    reference = write_reference(request, context.userId)
+    record = store.detail(workOrderId)
+    order = visible_detail(context, record)
+    fingerprint = payload_hash(command, action="M314", order_id=workOrderId)
+    accepted = None
+    if store.previous(context.userId, key, fingerprint) is None:
+        if (
+            "M3_RESOURCE_CONTROL" not in context.permissions
+            or order["roomId"] not in context.roomScopes
+        ):
+            raise forbidden()
+        d.authorize(context.userId, reference, order["roomId"], "M3_RESOURCE_CONTROL")
+        if command.seatId:
+            d.check_location(order["roomId"], command.seatId)
+        accepted = begin_impact(
+            store, workOrderId, context.userId, key, command, reference
+        )
+    try:
+        status, body, job = result_for(store, context.userId, key)
+    except sqlite3.OperationalError:
+        if accepted is None:
+            raise
+        return JSONResponse(
+            accepted, status_code=202, headers={"Location": accepted["statusUrl"]}
+        )
+    token = os.environ.get("M3_D_SERVICE_TOKEN")
+    if status == 202 and token:
+        interrupted = False
+        try:
+            process(store, d.http, "Bearer " + token, job)
+        except sqlite3.OperationalError:
+            interrupted = True
+        try:
+            status, body, _ = result_for(store, context.userId, key)
+        except sqlite3.OperationalError:
+            # Progress cannot be read after the delivery attempt.
+            body = {**body, "status": "RESULT_UNKNOWN"}
+        else:
+            # QUEUED proves the lease was never claimed. A claimed delivery
+            # interrupted before its outcome was saved still needs reconciliation.
+            if interrupted and status == 202 and body["status"] == "IN_FLIGHT":
+                body = {**body, "status": "RESULT_UNKNOWN"}
+
+    if status == 202:
+        return JSONResponse(
+            body, status_code=202, headers={"Location": body["statusUrl"]}
+        )
+    return visible_detail(context, record, body)
+
+
+@app.get(BASE + "/operations/{requestId:path}", operation_id="M318")
+def operation_progress(requestId: Id, d: D, store: Orders):
+    return lookup(store, d.context(), requestId, visible_detail)

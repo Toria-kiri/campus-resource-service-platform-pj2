@@ -12,9 +12,11 @@
 
 ## 当前状态
 
-已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。预约、审批、报修及 D 业务均未实现；没有数据库表、迁移、Docker 或部署配置。验证证据见 [INIT-002 任务记录](docs/requirements/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
+已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，其 M103/M202 数据暂以契约替身验证。预约、审批及 D 业务仍待实现。验证证据见 [INIT-002 任务记录](docs/requirements/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
+
 
 已整理 [统一接口契约草案](contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.4.0-draft`（2026-12-04业务决定及公共分工同步），待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
+
 
 ## 功能范围
 
@@ -29,7 +31,7 @@
 
 ## 技术与架构
 
-本次确认的后端工具为 Python 3.12、uv 0.13.1、FastAPI、pytest、Ruff，依赖精确版本见根目录 `uv.lock`。六名成员日常使用 Windows + VS Code，目标部署系统为华为云 Ubuntu；基础 CI 同时验证 Windows 和 Ubuntu。Vue 3 + TypeScript、PostgreSQL、Docker、华为云仍为后续技术规划，前端具体版本、迁移工具和云资源尚未选定。
+本次确认的后端工具为 Python 3.12、uv 0.13.1、FastAPI、pytest、Ruff，依赖精确版本见根目录 `uv.lock`。六名成员日常使用 Windows + VS Code，目标部署系统为华为云 Ubuntu；基础 CI 同时验证 Windows 和 Ubuntu。M3 页面使用 Vue 3 + TypeScript，前端版本由 frontend/package-lock.json 锁定。PostgreSQL、Docker 和华为云仍属后续规划。
 
 根目录单一 `pyproject.toml`、`uv.lock` 和 `.venv` 管理后端依赖，开发依赖归入 `dev` 组，不将每个领域目录包装为独立发布包。依据与备选见 [ADR-0002](docs/adr/0002-python-environment-and-ci.md)（待团队评审）。
 

@@ -1,0 +1,309 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import {
+  categories,
+  formatTime,
+  orderPath,
+  phases,
+  request,
+  resourceState,
+  statuses,
+  writeOrder,
+  type Order,
+} from './api'
+import WithdrawPlan from './WithdrawPlan.vue'
+import { withdrawalTarget, pendingWithdrawal } from './withdraw'
+import ImpactActions from './ImpactActions.vue'
+import ReviewActions from './ReviewActions.vue'
+import EvaluationForm from './EvaluationForm.vue'
+import type { Context } from './dispatch'
+import { hasStop, passed, releasePending, isMyOrder } from './review'
+import WorkActions from './WorkActions.vue'
+import DispatchActions from './DispatchActions.vue'
+import { impacts, syncFailure, failureReviewHref } from './dispatch'
+const props = defineProps<{
+  id: string
+  dispatchRooms?: string[]
+  dispatchResourceAccess?: boolean
+  resourceMode?: boolean
+  reviewContext?: Context
+  canReport?: boolean
+  workerId?: string
+  backHref?: string
+}>()
+const isDispatch = computed(() => props.dispatchRooms !== undefined)
+const isWork = computed(() => props.workerId !== undefined)
+const notice = ref('')
+function saved(updated: Order, message: string) {
+  order.value = updated
+  notice.value = message
+}
+const order = ref<Order>(),
+  loading = ref(true),
+  error = ref(''),
+  writeError = ref('')
+const reason = ref(''),
+  confirming = ref(false),
+  saving = ref(false)
+const history = computed(() => {
+  const progress = (order.value?.progress ?? []).map((p) => ({
+    at: p.occurredAt,
+    label: '第 ' + p.round + ' 轮维修',
+    content: p.content,
+  }))
+  const acceptances = (order.value?.acceptances ?? []).map((a) => ({
+    at: a.decidedAt,
+    label: '第 ' + a.round + ' 轮验收',
+    content: [a.decision === 'PASS' ? '验收通过' : '退回返修', a.reason]
+      .filter(Boolean)
+      .join(' · '),
+  }))
+  return [...progress, ...acceptances].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+})
+const manageResources = computed(
+  () => props.resourceMode && props.reviewContext?.permissions.includes('M3_RESOURCE_CONTROL'),
+)
+const selectedKey = ref('')
+const selectedSource = computed(() =>
+  order.value?.resourceSync.find((r) => r.resourceKey === selectedKey.value),
+)
+function selectSource(key: string) {
+  notice.value = ''
+  selectedKey.value = key
+}
+let controller: AbortController | undefined
+async function load() {
+  notice.value = ''
+  controller?.abort()
+  const current = new AbortController()
+  controller = current
+  loading.value = true
+  error.value = ''
+  writeError.value = ''
+  confirming.value = false
+  try {
+    const loaded = await request<Order>(orderPath(props.id), { signal: current.signal })
+    if (props.dispatchRooms && !props.dispatchRooms.includes(loaded.roomId))
+      throw new Error('该工单不在当前调度范围。')
+    if (props.reviewContext && !props.reviewContext.roomScopes.includes(loaded.roomId))
+      throw new Error(
+        props.resourceMode ? '该工单不在当前资源管控范围。' : '该工单不在当前验收或恢复范围。',
+      )
+    if (isWork.value && loaded.workerId !== props.workerId)
+      throw new Error('该任务未分配给当前维修人。')
+    if (
+      !props.reviewContext &&
+      !isDispatch.value &&
+      !isWork.value &&
+      !(await isMyOrder(loaded, current.signal))
+    )
+      throw new Error('该工单不在本人的报修记录中。')
+    if (!current.signal.aborted) order.value = loaded
+  } catch (e) {
+    if (!current.signal.aborted) error.value = (e as Error).message
+  } finally {
+    if (!current.signal.aborted) loading.value = false
+  }
+}
+async function cancel() {
+  if (!order.value || saving.value || !reason.value.trim()) return
+  saving.value = true
+  writeError.value = ''
+  try {
+    order.value = await writeOrder(orderPath(props.id) + '/cancel', {
+      expectedVersion: order.value.version,
+      reason: reason.value.trim(),
+    })
+    confirming.value = false
+    reason.value = ''
+  } catch (e) {
+    writeError.value = (e as Error).message
+  } finally {
+    saving.value = false
+  }
+}
+onMounted(load)
+onUnmounted(() => controller?.abort())
+</script>
+<template>
+  <div class="page-title">
+    <a :href="backHref || '#/my'" class="back">
+      ←
+      {{
+        resourceMode
+          ? '资源影响'
+          : reviewContext
+            ? '验收与恢复'
+            : isDispatch
+              ? '调度工作台'
+              : isWork
+                ? '维修工作台'
+                : '我的报修'
+      }}
+    </a>
+    <h1>工单详情</h1>
+  </div>
+  <p v-if="notice" class="success" role="status">{{ notice }}</p>
+  <div v-if="loading" class="panel state" role="status">正在读取工单…</div>
+  <div v-else-if="error" class="panel error" role="alert">
+    {{ error }}
+    <button class="text-btn" @click="load">重试</button>
+  </div>
+  <div v-else-if="order" class="layout">
+    <article class="panel form">
+      <div class="row">
+        <span class="tag">{{ statuses[order.status] }}</span>
+        <button class="text-btn" :disabled="saving" @click="load">刷新详情</button>
+      </div>
+      <h2 class="subject">{{ order.title }}</h2>
+      <p class="id">工单编号 {{ order.workOrderId }}</p>
+      <dl>
+        <dt>提交时间</dt>
+        <dd>{{ formatTime(order.createdAt) }}</dd>
+        <dt>报修位置</dt>
+        <dd>
+          {{ order.roomId }} 教室
+          <span v-if="order.seatId">· 座位 {{ order.seatId }}</span>
+        </dd>
+        <dt>故障类别</dt>
+        <dd>{{ categories[order.category] }}</dd>
+        <dt>当前阶段</dt>
+        <dd>{{ phases[order.phase] }}</dd>
+        <template v-if="isDispatch || isWork || reviewContext">
+          <dt>资源影响</dt>
+          <dd>{{ impacts[order.impact as keyof typeof impacts] }}</dd>
+          <dt>紧急度</dt>
+          <dd>{{ order.urgency === 'URGENT' ? '紧急' : '普通' }}</dd>
+          <dt>当前维修人</dt>
+          <dd>{{ order.workerId || '待分配' }}</dd>
+        </template>
+        <template v-if="order.deadlineAt">
+          <dt>阶段截止</dt>
+          <dd>{{ formatTime(order.deadlineAt) }}</dd>
+        </template>
+        <template v-if="order.suspectedSafetyIssue">
+          <dt>报修标记</dt>
+          <dd>疑似影响安全</dd>
+        </template>
+      </dl>
+      <h3>故障描述</h3>
+      <p class="multiline">{{ order.description }}</p>
+      <template v-if="history.length">
+        <hr />
+        <h3>处理记录</h3>
+        <p v-for="(event, index) in history" :key="index" class="event">
+          <small>{{ formatTime(event.at) }} · {{ event.label }}</small>
+          {{ event.content }}
+        </p>
+      </template>
+      <template v-if="!isWork && order.evaluation">
+        <h3>{{ isDispatch || reviewContext ? '报修人评价' : '我的评价' }}</h3>
+        <p>{{ order.evaluation.score }} 分 {{ order.evaluation.comment }}</p>
+      </template>
+      <template v-if="!reviewContext && !isWork && !isDispatch && order.status === 'SUBMITTED'">
+        <hr />
+        <button v-if="!confirming" class="text-btn" @click="confirming = true">取消报修</button>
+        <form v-else @submit.prevent="cancel">
+          <label>
+            取消原因
+            <textarea v-model="reason" rows="2" required :disabled="saving"></textarea>
+          </label>
+          <p v-if="writeError" role="alert" class="error">{{ writeError }}</p>
+          <div class="buttons">
+            <button class="primary" :disabled="saving || !reason.trim()">
+              {{ saving ? '正在取消…' : '确认取消' }}
+            </button>
+            <button type="button" class="text-btn" :disabled="saving" @click="confirming = false">
+              保留工单
+            </button>
+          </div>
+        </form>
+      </template>
+    </article>
+    <aside class="detail-aside">
+      <DispatchActions
+        v-if="isDispatch"
+        :key="order.version"
+        :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+      />
+      <WorkActions
+        v-if="workerId"
+        :order="order"
+        :user-id="workerId"
+        @saved="saved"
+        @pending="saving = $event"
+      />
+      <WithdrawPlan
+        v-if="manageResources && selectedSource"
+        :key="selectedSource.resourceKey"
+        :source="selectedSource"
+        :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+        @close="selectSource('')"
+      />
+      <ImpactActions
+        v-else-if="manageResources"
+        :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+      />
+      <ReviewActions
+        v-else-if="reviewContext"
+        :order="order"
+        :context="reviewContext"
+        @saved="saved"
+        @pending="saving = $event"
+      />
+      <EvaluationForm
+        v-if="canReport && order.status === 'COMPLETED' && !order.evaluation"
+        :order="order"
+        @saved="saved"
+        @pending="saving = $event"
+      />
+      <section class="guide">
+        <h2>资源影响</h2>
+        <p v-if="reviewContext && hasStop(order) && passed(order)">
+          {{
+            order.status === 'COMPLETED'
+              ? '安全恢复已确认，本工单资源清理已完成。'
+              : releasePending(order)
+                ? '已发起资源解除，等待 D 确认。'
+                : '技术验收已通过，请核对安全恢复与各来源解除结果。'
+          }}
+        </p>
+        <p v-if="!order.resourceSync.length">
+          {{ order.phase === 'TERMINAL' ? '无关联资源操作记录。' : '等待资源影响评估。' }}
+        </p>
+        <div v-for="r in order.resourceSync" :key="r.resourceKey" class="event">
+          <small>{{ r.seatId ? '座位 ' + r.seatId : order.roomId + ' 教室' }}</small>
+          {{ resourceState(r, order.impact) }}
+          <template v-if="syncFailure(r)">
+            <small v-if="isDispatch || reviewContext">操作失败 · {{ syncFailure(r) }}</small>
+            <small v-else-if="r.operation?.status === 'FAILED'">资源操作失败</small>
+            <a
+              v-if="dispatchResourceAccess && failureReviewHref(order, r)"
+              :href="failureReviewHref(order, r)"
+            >核实并处理工单</a>
+          </template>
+          <template v-if="manageResources">
+            <small class="id">来源编号 {{ r.resourceKey }}</small>
+            <button
+              v-if="
+                selectedKey !== r.resourceKey &&
+                (pendingWithdrawal(r) || withdrawalTarget(order, r))
+              "
+              class="text-btn"
+              :disabled="saving"
+              @click="selectSource(r.resourceKey)"
+            >
+              {{ pendingWithdrawal(r) ? '查看撤回进度' : '申请撤回计划' }}
+            </button>
+          </template>
+        </div>
+      </section>
+    </aside>
+  </div>
+</template>
