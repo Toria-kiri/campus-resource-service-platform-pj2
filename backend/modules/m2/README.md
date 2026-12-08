@@ -1,7 +1,7 @@
-# M2：整教室预约与审批
+# M2模块
 
-需求详见 [M2 需求](../../../docs/requirements/M2-requirements.md)，答复以 [需求确认文件](../../../docs/requirements/requirements_confirm.md) 为权威。
+当前负责：整室申请审批及D身份、角色、权限和邮箱。主要实现组不改变D数据所有权，全部跨模块公开HTTP网络调用，不能导入内部服务或跨表。
 
-负责按教室授权的申请、两级隔离审批、超时、撤销和历史。创建仅限受理日期后第3～7天（含两端），按Asia/Shanghai日期，不按小时；单次1–8小时和半小时边界。每级最多24小时，且终审和D占用确认必须严格早于使用日前一天22:00；确认中跨截止先安全清理再过期，迟到成功不补批。待审不占用，终审向 D 请求整室占用，D 与本地记录均确认才批准。开始后不提供本人提前结束。停用时更新自身业务并请求 D 仅释放本申请。
+需求以[最新业务决定](../../../docs/requirements/decisions-2026-12-04.md)为准，详见[D规格](../../../docs/requirements/D-requirements.md)及[接口清单](../../../contracts/interface-inventory.md)。M1默认4小时可调仅新约、09:15截止、邮件发送前复查、历史再约及管理员查询本期；一般故障/人工更正延期但维修可信历史纠错保留。管理启停和开放配置本期，新增注销后续课程补齐。
 
-资源统一归 D，各模块只保留自己的业务状态、历史、来源和操作恢复。未决契约与共同评审见确认文件；当前仅有 `main.py` FastAPI 及 `GET /health`，没有业务实现。`tests/test_health.py` 验证 200/405/404。命令见 [根 README](../../../README.md#本地开发与基础验证)，健康契约见 [health](../../../contracts/health.md)。
+当前只有main.py健康接口及对应测试，没有业务实现。演示JSON不是已运行服务。任务及验收见[开发计划](../../../docs/requirements/development-plan.md)与[验收清单](../../../docs/requirements/acceptance-2026-12-04.md)，命令见根README。AI变更待人工验收。

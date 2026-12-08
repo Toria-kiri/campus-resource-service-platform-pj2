@@ -8,7 +8,7 @@
         "method": "GET",
         "path": "/service/v1/d/operations/create-delayed-demo",
         "headers": {
-          "Authorization": "<service-credential>"
+          "Authorization": "Bearer <service-credential>"
         }
       },
       "response": {
@@ -30,7 +30,7 @@
         "method": "POST",
         "path": "/service/v1/d/operations/create-delayed-demo/close",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "close-delayed-demo"
         },
         "body": {
@@ -65,7 +65,7 @@
         "method": "POST",
         "path": "/service/v1/d/operations/create-delayed-demo/close",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "close-delayed-demo"
         },
         "body": {

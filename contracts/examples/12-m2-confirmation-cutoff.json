@@ -8,7 +8,7 @@
         "method": "POST",
         "path": "/service/v1/d/claims",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "d-create-before-cutoff"
         },
         "body": {
@@ -60,8 +60,7 @@
         "path": "/api/v1/m2/applications/app-calendar/decisions",
         "headers": {
           "Idempotency-Key": "approve-before-cutoff",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "expectedVersion": 2,
@@ -118,8 +117,7 @@
         "path": "/api/v1/m2/applications/app-calendar/decisions",
         "headers": {
           "Idempotency-Key": "approve-at-cutoff",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "expectedVersion": 2,
@@ -147,7 +145,7 @@
         "method": "POST",
         "path": "/service/v1/d/claims",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "d-create-at-cutoff"
         },
         "body": {
@@ -186,7 +184,7 @@
         "method": "GET",
         "path": "/api/v1/m2/operations/expire-clean-calendar",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {
@@ -212,7 +210,7 @@
         "method": "GET",
         "path": "/api/v1/m2/applications/app-calendar",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {
@@ -256,7 +254,7 @@
         "method": "GET",
         "path": "/api/v1/m2/applications/app-calendar",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {

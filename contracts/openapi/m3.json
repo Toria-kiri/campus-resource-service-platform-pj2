@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Campus M3 API 契约草案",
-    "version": "0.3.0-draft",
-    "description": "待提供方/调用方共同评审；没有业务实现。需求权威 requirements_confirm.md 及2026-11-29澄清。所有路径、字段和认证载荷为技术提案；x-review-blockers未解除不启用对应行为。 2026-12-01 M2更新：按校园日期提前第3～7天，且终审及D占用确认早于使用日前一天22:00。"
+    "version": "0.4.0-draft",
+    "description": "2026-12-04业务决定已确认；本文件为待共同技术检查的网络契约，未实现业务。详见decisions-2026-12-04。"
   },
   "x-conventions": "../conventions.md",
   "paths": {
@@ -17,7 +17,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -26,10 +26,7 @@
         ],
         "x-permission": "登录及对应用途权限",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "building",
@@ -159,7 +156,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders": {
@@ -172,7 +171,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -183,10 +182,7 @@
         ],
         "x-permission": "M3报修范围",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -196,16 +192,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -316,7 +302,9 @@
         ],
         "x-state-effects": [
           "提交报修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/my": {
@@ -329,7 +317,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -338,10 +326,7 @@
         ],
         "x-permission": "本人",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "dateFrom",
@@ -495,7 +480,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}": {
@@ -508,7 +495,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -519,10 +506,7 @@
         ],
         "x-permission": "本人/当前维修人/授权管理范围，字段分级",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -631,7 +615,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/tasks": {
@@ -644,7 +630,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -658,10 +644,7 @@
         ],
         "x-permission": "对应工作权限及教室范围",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "view",
@@ -839,7 +822,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/assessment": {
@@ -852,7 +837,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -860,10 +845,7 @@
         ],
         "x-permission": "调度范围",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -881,16 +863,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -1001,7 +973,9 @@
         ],
         "x-state-effects": [
           "评估有效性及紧急度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/reject": {
@@ -1014,7 +988,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1022,10 +996,7 @@
         ],
         "x-permission": "调度；未派单且无资源在途/限制",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -1043,16 +1014,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -1163,7 +1124,9 @@
         ],
         "x-state-effects": [
           "驳回无效报修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/cancel": {
@@ -1176,7 +1139,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1184,10 +1147,7 @@
         ],
         "x-permission": "本人；未派单且无资源在途/限制",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -1205,16 +1165,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -1325,7 +1275,9 @@
         ],
         "x-state-effects": [
           "本人合法取消报修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/assignments": {
@@ -1338,7 +1290,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1346,10 +1298,7 @@
         ],
         "x-permission": "调度；人员资格和教室范围有效",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -1367,16 +1316,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -1487,7 +1426,9 @@
         ],
         "x-state-effects": [
           "派单或改派。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/start": {
@@ -1500,7 +1441,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1508,10 +1449,7 @@
         ],
         "x-permission": "当前维修人；需停用须已确认阻断；计划开工P0禁用",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -1529,16 +1467,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -1649,7 +1577,9 @@
         ],
         "x-state-effects": [
           "开始当前普通/紧急维修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/progress": {
@@ -1662,7 +1592,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1670,10 +1600,7 @@
         ],
         "x-permission": "当前维修人",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -1691,16 +1618,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -1811,7 +1728,9 @@
         ],
         "x-state-effects": [
           "追加本人维修进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/finish": {
@@ -1824,7 +1743,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1832,10 +1751,7 @@
         ],
         "x-permission": "当前维修人且维修中",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -1853,16 +1769,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -1973,7 +1879,9 @@
         ],
         "x-state-effects": [
           "提交本轮完工。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/acceptance": {
@@ -1986,7 +1894,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1995,10 +1903,7 @@
         ],
         "x-permission": "独立授权验收人，不得参与本轮维修",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -2016,16 +1921,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -2155,7 +2050,9 @@
         ],
         "x-state-effects": [
           "独立技术验收或退回返修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/resource-impact": {
@@ -2168,7 +2065,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -2179,12 +2076,7 @@
         ],
         "x-permission": "资源管控权限",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09",
-          "U04",
-          "U05"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -2202,16 +2094,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -2341,7 +2223,9 @@
         ],
         "x-state-effects": [
           "授权确认提示/计划/紧急影响。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/recovery": {
@@ -2354,7 +2238,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -2362,12 +2246,7 @@
         ],
         "x-permission": "资源管控；独立验收条件已满足",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09",
-          "U04",
-          "U05"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -2385,16 +2264,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -2524,7 +2393,9 @@
         ],
         "x-state-effects": [
           "确认安全恢复并请求同源解除。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/evaluation": {
@@ -2537,7 +2408,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -2545,10 +2416,7 @@
         ],
         "x-permission": "报修本人且工单已完成",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -2566,16 +2434,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -2686,7 +2544,9 @@
         ],
         "x-state-effects": [
           "本人完成后一次评价。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/work-orders/{workOrderId}/planned-restrictions/{restrictionId}/withdraw": {
@@ -2699,7 +2559,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -2708,11 +2568,7 @@
         ],
         "x-permission": "资源管控；已生效/开工不可走此接口",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09",
-          "U04"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "workOrderId",
@@ -2738,16 +2594,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -2877,7 +2723,9 @@
         ],
         "x-state-effects": [
           "撤回未生效且未开工计划。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m3/operations/{requestId}": {
@@ -2890,7 +2738,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -2900,10 +2748,7 @@
         ],
         "x-permission": "原操作者或有权查看本工单",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "requestId",
@@ -3012,7 +2857,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     }
   },
@@ -3021,13 +2868,12 @@
       "ServiceBearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "服务认证类别占位，服务身份必须与普通用户区分，并核实委托；具体方案待U01。"
+        "description": "基础模块凭据，服务器绑定实际M1/M2/M3/D调用身份；与用户凭据分开；代表用户操作须核实可信委托及权限，不信任自报actorId。"
       },
-      "UserSession": {
-        "type": "apiKey",
-        "in": "cookie",
-        "name": "campus_session",
-        "description": "D统一Session候选；HttpOnly、Secure、SameSite=Lax，会话期限待U01；Cookie不用于证明调用模块身份。"
+      "UserBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "基础不透明用户登录凭据（非JWT要求），客户端显式携带；服务器保存关联用户及失效状态，退出失效。不做Cookie自动携带/CSRF或复杂会话。"
       }
     }
   },

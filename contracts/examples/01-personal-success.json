@@ -8,7 +8,7 @@
         "method": "POST",
         "path": "/service/v1/d/claims",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "d-claim-demo-01"
         },
         "body": {
@@ -62,8 +62,7 @@
         "path": "/api/v1/m1/reservations",
         "headers": {
           "Idempotency-Key": "ui-create-demo-01",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",

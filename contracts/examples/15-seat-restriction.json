@@ -8,7 +8,7 @@
         "method": "POST",
         "path": "/service/v1/d/restrictions",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "single-seat-stop"
         },
         "body": {
@@ -64,7 +64,7 @@
         "method": "POST",
         "path": "/service/v1/d/restrictions",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "missing-seat"
         },
         "body": {

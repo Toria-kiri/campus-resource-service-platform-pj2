@@ -9,8 +9,7 @@
         "path": "/api/v1/m3/work-orders",
         "headers": {
           "Idempotency-Key": "report-demo-01",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -54,8 +53,7 @@
         "path": "/api/v1/m3/work-orders/wo-demo-01/acceptance",
         "headers": {
           "Idempotency-Key": "self-accept-demo",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "expectedVersion": 4,
@@ -83,8 +81,7 @@
         "path": "/api/v1/m3/work-orders/wo-demo-01/evaluation",
         "headers": {
           "Idempotency-Key": "score-demo-invalid",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "expectedVersion": 8,

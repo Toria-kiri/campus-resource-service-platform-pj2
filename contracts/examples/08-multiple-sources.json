@@ -8,7 +8,7 @@
         "method": "POST",
         "path": "/service/v1/d/restrictions/restriction-demo-01/release",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "release-a-demo"
         },
         "body": {
@@ -58,7 +58,7 @@
         "method": "GET",
         "path": "/api/v1/d/availability?roomId=101&startAt=2026-11-30T12%3A00%3A00%2B08%3A00&endAt=2026-11-30T13%3A00%3A00%2B08%3A00",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {
@@ -78,8 +78,7 @@
               "publicReason": "另一项安全维修仍未完成",
               "blocking": true
             }
-          ],
-          "personalReservationCount": null
+          ]
         },
         "headers": {
           "X-Request-Id": "query-example-correlation"

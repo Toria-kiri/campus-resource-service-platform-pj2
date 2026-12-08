@@ -9,8 +9,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-1",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -59,8 +58,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-2",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -109,8 +107,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-3",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -144,8 +141,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-4",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -179,8 +175,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-5",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -214,8 +209,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-6",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -249,8 +243,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-7",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -299,8 +292,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-8",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -334,8 +326,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-9",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -369,8 +360,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-10",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -419,8 +409,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "calendar-case-11",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",

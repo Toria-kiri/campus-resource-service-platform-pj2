@@ -16,8 +16,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "",
+    "notes": "查询当前可信身份、权限和资源范围。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -37,12 +38,11 @@
     "body": "AuthorizationCheck",
     "result": "AuthorizationResult",
     "audience": "SERVICE",
-    "blockers": [
-      "U01"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "",
+    "notes": "核实受委托用户的操作资格。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -63,13 +63,14 @@
     "audience": "EITHER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
       "purpose",
       "building",
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "查询授权教室主数据。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -90,8 +91,9 @@
     "audience": "EITHER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "查询教室主数据。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -111,12 +113,13 @@
     "audience": "EITHER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
       "hasSocket",
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "查询教室座位。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -131,7 +134,8 @@
       "M1-F03",
       "M2-F02",
       "M3-F06",
-      "M1-R21"
+      "M1-R21",
+      "D-R01"
     ],
     "permission": "对应教室范围",
     "body": null,
@@ -139,13 +143,14 @@
     "audience": "EITHER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
-      "roomId!",
+      "roomId",
       "seatId",
-      "startAt!",
-      "endAt!"
+      "startAt",
+      "endAt"
     ],
-    "notes": "",
+    "notes": "查询脱敏资源区间快照。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -162,19 +167,18 @@
       "M1-R10",
       "M2-R15",
       "M2-R16",
-      "M1-R17"
+      "M1-R17",
+      "D-R02"
     ],
     "permission": "M1仅个人/M2仅整室；须校验委托及来源",
     "body": "ClaimCreate",
     "result": "Claim",
     "audience": "SERVICE",
-    "blockers": [
-      "U01",
-      "U04"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "D 同一冲突域裁决座位/整室/维修/长期禁用/同人重叠。查询可用不构成预留；没有日额度字段。 整室新增confirmBefore，D核对校园使用日前一天22:00并在原子建立时拒绝截止后新建；返回confirmedAt。",
+    "notes": "D 同一冲突域裁决座位/整室/维修/长期禁用/同人重叠。查询可用不构成预留；没有日额度字段。 对WHOLE_ROOM须核对confirmBefore等于校园使用日前一天22:00，在原子建立时检查now<confirmBefore并返回confirmedAt；截止后未完成的新建拒绝APPROVAL_EXPIRED，不因排队/重试而迟建。旧成功只返回历史，不重新创建。",
     "async_": true
   },
   {
@@ -188,7 +192,9 @@
       "M1-R10",
       "M2-R19",
       "M1-R16",
-      "M2-R13"
+      "M2-R13",
+      "D-R02",
+      "D-R04"
     ],
     "permission": "原发起服务且来源匹配",
     "body": null,
@@ -196,8 +202,9 @@
     "audience": "SERVICE",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "核实本来源占用。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -214,18 +221,19 @@
       "M2-R14",
       "Q11",
       "M1-R20",
-      "M2-R18"
+      "M2-R18",
+      "D-R02",
+      "D-R04"
     ],
     "permission": "原发起服务且来源匹配",
     "body": "ClaimRelease",
     "result": "Claim",
     "audience": "SERVICE",
-    "blockers": [
-      "U04"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "按来源释放或截短占用。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -242,20 +250,18 @@
       "M3-R18",
       "M1-R19",
       "M2-R17",
-      "M3-R13"
+      "M3-R13",
+      "D-R03"
     ],
     "permission": "仅M3可信服务及资源管控授权",
     "body": "RestrictionCreate",
     "result": "Restriction",
     "audience": "SERVICE",
-    "blockers": [
-      "U01",
-      "U04",
-      "U05"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "建立计划/紧急整室限制。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -267,7 +273,8 @@
     "requirements": [
       "M3-R20",
       "M3-R21",
-      "Q11"
+      "Q11",
+      "D-R03"
     ],
     "permission": "来源M3或授权协调接收服务",
     "body": null,
@@ -275,8 +282,9 @@
     "audience": "SERVICE",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "查询限制及历史来源。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -290,18 +298,18 @@
       "M3-R21",
       "Q11",
       "M1-R21",
-      "M3-R13"
+      "M3-R13",
+      "D-R03"
     ],
     "permission": "仅M3及资源管控授权",
     "body": "RestrictionRelease",
     "result": "Restriction",
     "audience": "SERVICE",
-    "blockers": [
-      "U04"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "只解除指定版本的本来源限制。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -316,7 +324,8 @@
       "Q15",
       "M3-R22",
       "M2-R21",
-      "M3-R23"
+      "M3-R23",
+      "D-R04"
     ],
     "permission": "原调用服务；不可跨来源枚举",
     "body": null,
@@ -324,6 +333,7 @@
     "audience": "SERVICE",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
     "notes": "404 不证明原操作不可能晚到成功；禁止据此关闭业务。",
     "async_": false
@@ -339,16 +349,16 @@
       "Q15",
       "M3-R22",
       "M2-R21",
-      "M3-R21"
+      "M3-R21",
+      "D-R04"
     ],
     "permission": "原创建服务及精确来源",
     "body": "CloseCreate",
     "result": "CloseResult",
     "audience": "SERVICE",
-    "blockers": [
-      "U04"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
     "notes": "草案候选：持久封存原创建ID及来源代次，晚到旧创建必须拒绝；不是超时后强行写失败。",
     "async_": true
@@ -363,7 +373,8 @@
       "M3-R16",
       "M3-F06",
       "M1-R18",
-      "M2-R17"
+      "M2-R17",
+      "D-R05"
     ],
     "permission": "M3及对应教室权限",
     "body": "NoticeCreate",
@@ -371,8 +382,9 @@
     "audience": "SERVICE",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "发布普通维修脱敏提示。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -384,7 +396,8 @@
     "requirements": [
       "M3-R16",
       "M3-R20",
-      "M3-F06"
+      "M3-F06",
+      "D-R05"
     ],
     "permission": "原来源M3",
     "body": "VersionCommand",
@@ -392,8 +405,9 @@
     "audience": "SERVICE",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "撤除本工单提示。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -404,19 +418,18 @@
     "title": "核验当日六位教室动态码",
     "requirements": [
       "Q02",
-      "M1-R12"
+      "M1-R12",
+      "D-R06"
     ],
     "permission": "仅M1可信服务；不向学生返回编码",
     "body": "CodeVerification",
     "result": "CodeVerificationResult",
     "audience": "SERVICE",
-    "blockers": [
-      "U01",
-      "U02"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "核验当日教室动态码（能力候选）。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -424,24 +437,24 @@
     "id": "D18",
     "method": "post",
     "path": "/service/v1/d/notifications",
-    "title": "受理即时或定时站内信及邮件通知",
+    "title": "即时邮件单渠道通知",
     "requirements": [
       "Q02",
       "Q14",
       "M1-R24",
       "M1-R14",
-      "M1-R20"
+      "M1-R20",
+      "M1-R29"
     ],
     "permission": "M1/M2/M3及最小必要接收范围",
     "body": "NotificationCreate",
     "result": "Notification",
     "audience": "SERVICE",
-    "blockers": [
-      "U03"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "邮件单渠道即时发送；业务模块发送前检查状态，不向D预排旧提醒。eventKey按可信业务模块去重，同键变内容409；从D身份功能查询邮箱，不自建用户表。",
     "async_": true
   },
   {
@@ -449,22 +462,22 @@
     "id": "D19",
     "method": "get",
     "path": "/service/v1/d/notifications/{notificationId}",
-    "title": "核实通知投递结果",
+    "title": "查询邮件发送结果",
     "requirements": [
       "Q14",
       "D-03",
-      "M1-R24"
+      "M1-R24",
+      "M1-R29"
     ],
     "permission": "原发起服务",
     "body": null,
     "result": "Notification",
     "audience": "SERVICE",
-    "blockers": [
-      "U03"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "邮件发送事实；DELIVERED只表示邮件服务接受/确认投递，不代表用户阅读。失败不影响预约，不要求复杂自动重试。",
     "async_": false
   },
   {
@@ -483,12 +496,11 @@
     "body": "AuditCreate",
     "result": "AuditRecord",
     "audience": "SERVICE",
-    "blockers": [
-      "U07"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "记录必要公共审计。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -505,16 +517,15 @@
     "body": null,
     "result": "AuditPage",
     "audience": "USER",
-    "blockers": [
-      "U07"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [
       "roomId",
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "授权查询公共审计。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -522,7 +533,7 @@
     "id": "D28",
     "method": "put",
     "path": "/api/v1/d/grants/{grantId}",
-    "title": "配置受限角色/资源授权（能力候选）",
+    "title": "配置受限单项权限授权",
     "requirements": [
       "D-01",
       "S03"
@@ -531,14 +542,11 @@
     "body": "GrantChange",
     "result": "Grant",
     "audience": "USER",
-    "blockers": [
-      "U01",
-      "U06",
-      "U08"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "",
+    "notes": "身份权限管理员为用户分配受限单项权限；角色定义与角色分配使用D44～D48，不设院系预约限制。",
     "async_": false
   },
   {
@@ -555,16 +563,15 @@
     "body": null,
     "result": "WorkerPage",
     "audience": "SERVICE",
-    "blockers": [
-      "U01"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [
-      "roomId!",
+      "roomId",
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "查询授权教室的可派维修人员。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -576,18 +583,18 @@
     "requirements": [
       "M3-R19",
       "M3-R22",
-      "Q10"
+      "Q10",
+      "D-R05"
     ],
     "permission": "来源M3；业务接收方仅查自己的回执",
     "body": null,
     "result": "Coordination",
     "audience": "SERVICE",
-    "blockers": [
-      "U05"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "查询停用逐模块协调进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -599,18 +606,317 @@
     "requirements": [
       "M1-R22",
       "M2-R18",
-      "M3-R21"
+      "M3-R21",
+      "D-R05",
+      "M1-R30"
     ],
     "permission": "事件指定接收模块或来源M3",
     "body": null,
     "result": "RestrictionEvent",
     "audience": "SERVICE",
-    "blockers": [
-      "U05"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "核实可信事件及历史区间。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D32",
+    "method": "post",
+    "path": "/api/v1/d/accounts/students",
+    "title": "学生自助注册",
+    "requirements": [
+      "D-01",
+      "U01",
+      "D-R08"
+    ],
+    "permission": "匿名，仅创建学生账号",
+    "body": "Register",
+    "result": "Account",
+    "audience": "ANONYMOUS",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "学生自助注册。详见共同规范及回答审查记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D33",
+    "method": "post",
+    "path": "/api/v1/d/sessions",
+    "title": "账号密码登录",
+    "requirements": [
+      "D-01",
+      "U01"
+    ],
+    "permission": "匿名，D统一认证",
+    "body": "Login",
+    "result": "Session",
+    "audience": "ANONYMOUS",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "账号密码校验，返回基础不透明用户Bearer凭据，密码安全哈希保存；不设登录失败限制、CSRF或复杂会话。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D34",
+    "method": "post",
+    "path": "/api/v1/d/sessions/logout",
+    "title": "退出当前会话",
+    "requirements": [
+      "D-01",
+      "U01"
+    ],
+    "permission": "当前登录用户",
+    "body": null,
+    "result": "LogoutResult",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "使当前基础用户凭据失效，后续使用返回401，不建设复杂会话管理。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D35",
+    "method": "get",
+    "path": "/api/v1/d/rooms/{roomId}/check-in-code",
+    "title": "管理员读取当日教室码",
+    "requirements": [
+      "Q02",
+      "M1-R12",
+      "U02",
+      "D-R06"
+    ],
+    "permission": "具有教室码展示权限的管理员，全校范围",
+    "body": null,
+    "result": "DisplayCode",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "管理员读取当日教室码。详见共同规范及回答审查记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D39",
+    "method": "patch",
+    "path": "/api/v1/d/users/{userId}/email",
+    "title": "授权管理员维护通知邮箱",
+    "requirements": [
+      "D-01",
+      "D-03",
+      "U03",
+      "D-R08"
+    ],
+    "permission": "D身份管理员，仅授权用户范围",
+    "body": "EmailChange",
+    "result": "EmailRecord",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "授权管理员维护通知邮箱。详见共同规范及回答审查记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D40",
+    "method": "get",
+    "path": "/api/v1/d/reservation-policy",
+    "title": "读取M1个人预约时长配置",
+    "requirements": [
+      "D-R07",
+      "M1-R27"
+    ],
+    "permission": "已登录用户只读",
+    "body": null,
+    "result": "ReservationPolicy",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "读取M1个人预约时长配置。执行身份、权限和输入校验；保留重要操作记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D41",
+    "method": "put",
+    "path": "/api/v1/d/reservation-policy",
+    "title": "管理员调整新预约最大时长",
+    "requirements": [
+      "D-R07",
+      "M1-R27"
+    ],
+    "permission": "管理员配置权限",
+    "body": "ReservationPolicyChange",
+    "result": "ReservationPolicy",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "管理员调整新预约最大时长。执行身份、权限和输入校验；保留重要操作记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D42",
+    "method": "put",
+    "path": "/api/v1/d/rooms/{roomId}/status",
+    "title": "管理员立即启用或停用教室",
+    "requirements": [
+      "D-02",
+      "D-R03",
+      "M1-R28"
+    ],
+    "permission": "管理员配置权限",
+    "body": "RoomStatusChange",
+    "result": "RoomStatusResult",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "停用先持久阻断新占用并发起M1/M2取消，个人不记违约且邮件通知。返回RoomStatusResult区分资源已停用与取消协调进度；启用仅解除管理员来源。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D43",
+    "method": "put",
+    "path": "/api/v1/d/rooms/{roomId}/opening-windows",
+    "title": "管理员修改教室开放时间",
+    "requirements": [
+      "D-02",
+      "M1-R28"
+    ],
+    "permission": "管理员配置权限",
+    "body": "RoomOpeningChange",
+    "result": "Room",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "管理员修改教室开放时间。执行身份、权限和输入校验；保留重要操作记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D44",
+    "method": "get",
+    "path": "/api/v1/d/permissions",
+    "title": "查询系统权限目录",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": null,
+    "result": "PermissionPage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "查询系统权限目录。执行身份、权限和输入校验；保留重要操作记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D45",
+    "method": "get",
+    "path": "/api/v1/d/roles",
+    "title": "查询角色列表",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": null,
+    "result": "RolePage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [
+      "page",
+      "size"
+    ],
+    "notes": "查询角色列表。执行身份、权限和输入校验；保留重要操作记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D46",
+    "method": "put",
+    "path": "/api/v1/d/roles/{roleId}",
+    "title": "新增或修改角色权限",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员，不得越权授予",
+    "body": "RoleChange",
+    "result": "Role",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "新增或修改角色权限。执行身份、权限和输入校验；保留重要操作记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D47",
+    "method": "get",
+    "path": "/api/v1/d/users/{userId}/roles",
+    "title": "查询用户角色分配",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": null,
+    "result": "UserRoles",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "查询用户角色分配。执行身份、权限和输入校验；保留重要操作记录。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D48",
+    "method": "put",
+    "path": "/api/v1/d/users/{userId}/roles",
+    "title": "分配用户角色",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员，不得越权授予",
+    "body": "RoleAssignment",
+    "result": "UserRoles",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "分配用户角色。执行身份、权限和输入校验；保留重要操作记录。",
     "async_": false
   },
   {
@@ -629,60 +935,13 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
       "building",
       "page",
       "size"
     ],
     "notes": "代理D查询，固定用途 PERSONAL。",
-    "async_": false
-  },
-  {
-    "module": "M2",
-    "id": "M201",
-    "method": "get",
-    "path": "/api/v1/m2/rooms",
-    "title": "查询整室申请教室",
-    "requirements": [
-      "M2-F01",
-      "M2-R01"
-    ],
-    "permission": "登录及对应用途权限",
-    "body": null,
-    "result": "RoomPage",
-    "audience": "USER",
-    "blockers": [],
-    "phase": "P0",
-    "query": [
-      "building",
-      "page",
-      "size"
-    ],
-    "notes": "代理D查询，固定用途 WHOLE_ROOM。",
-    "async_": false
-  },
-  {
-    "module": "M3",
-    "id": "M301",
-    "method": "get",
-    "path": "/api/v1/m3/rooms",
-    "title": "查询可报修教室（包含不可预约教室）",
-    "requirements": [
-      "M3-F01",
-      "M3-R01"
-    ],
-    "permission": "登录及对应用途权限",
-    "body": null,
-    "result": "RoomPage",
-    "audience": "USER",
-    "blockers": [],
-    "phase": "P0",
-    "query": [
-      "building",
-      "page",
-      "size"
-    ],
-    "notes": "代理D查询，固定用途 REPAIR；不得因长期禁用过滤有权报修教室。",
     "async_": false
   },
   {
@@ -700,12 +959,13 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
       "hasSocket",
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "查询座位与插座。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -713,7 +973,7 @@
     "id": "M103",
     "method": "get",
     "path": "/api/v1/m1/availability",
-    "title": "查看脱敏时间轴及教室占用数",
+    "title": "查看脱敏座位时间轴",
     "requirements": [
       "M1-F03",
       "S04",
@@ -728,13 +988,14 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
-      "roomId!",
+      "roomId",
       "seatId",
-      "startAt!",
-      "endAt!"
+      "startAt",
+      "endAt"
     ],
-    "notes": "",
+    "notes": "查看脱敏时间轴及教室占用数。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -755,7 +1016,9 @@
       "Q15",
       "M1-R14",
       "M1-R15",
-      "M1-F04"
+      "M1-F04",
+      "M1-R25",
+      "M1-R27"
     ],
     "permission": "个人预约权限；学生身份从认证取",
     "body": "ReservationCreate",
@@ -763,8 +1026,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "整点、单次1–4小时，无每日累计额度；M1合法且D占用与业务记录都确认才成功。",
+    "notes": "整点、单次默认1小时至配置上限（初值4小时），无每日累计额度；M1合法且D占用与业务记录都确认才成功。",
     "async_": true
   },
   {
@@ -776,7 +1040,8 @@
     "requirements": [
       "M1-F05",
       "M1-R03",
-      "M1-R16"
+      "M1-R16",
+      "M1-R25"
     ],
     "permission": "登录及本人归属",
     "body": null,
@@ -784,6 +1049,7 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
       "dateFrom",
       "dateTo",
@@ -791,7 +1057,7 @@
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "本人当前和历史预约。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -811,8 +1077,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "查询本人预约详情。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -830,8 +1097,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "开始前超过15分钟取消。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -842,16 +1110,16 @@
     "title": "输入当日教室码签到",
     "requirements": [
       "M1-R12",
-      "Q02"
+      "Q02",
+      "M1-R30"
     ],
-    "permission": "本人；start-15min<=now<start+16min",
+    "permission": "本人；start-15min<=now<start+15min",
     "body": "CheckIn",
     "result": "Reservation",
     "audience": "USER",
-    "blockers": [
-      "U02"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
     "notes": "仅采集编码，身份/时间从后端确定；错误/失效/跨教室码拒绝且不写日志。",
     "async_": false
@@ -871,8 +1139,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "签到后提前结束。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -892,8 +1161,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "查询当月资格及清理进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -914,12 +1184,13 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
       "month",
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "本人违约及更正依据。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -932,7 +1203,8 @@
       "M1-R10",
       "M1-R23",
       "Q15",
-      "M1-R24"
+      "M1-R24",
+      "M1-R29"
     ],
     "permission": "本人及原请求范围",
     "body": null,
@@ -940,8 +1212,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M1",
     "query": [],
-    "notes": "",
+    "notes": "查询本人操作进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -949,26 +1222,149 @@
     "id": "M113",
     "method": "get",
     "path": "/api/v1/m1/reports/reservations",
-    "title": "授权运营基础统计（后续候选）",
+    "title": "管理员查询教室和座位预约记录",
     "requirements": [
-      "S04",
+      "M1-R26",
       "M1-06"
     ],
     "permission": "授权教室管理范围",
     "body": null,
-    "result": "ReservationReport",
+    "result": "ReservationPage",
     "audience": "USER",
-    "blockers": [
-      "U07",
-      "U10"
-    ],
-    "phase": "P1",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
     "query": [
-      "roomId!",
-      "dateFrom!",
-      "dateTo!"
+      "roomId",
+      "dateFrom",
+      "dateTo",
+      "seatId",
+      "page",
+      "size",
+      "status"
     ],
-    "notes": "",
+    "notes": "按教室、可选座位、日期及状态分页查询授权个人预约记录；配合D06查看所有有效占用/限制。不统计人数或现场人数。",
+    "async_": false
+  },
+  {
+    "module": "M1",
+    "id": "M114",
+    "method": "post",
+    "path": "/service/v1/m1/restriction-events",
+    "title": "受理D停用/解除协调事件",
+    "requirements": [
+      "M1-R18",
+      "M1-R19",
+      "M1-R20",
+      "M1-R21",
+      "M1-R22",
+      "M3-R19",
+      "M1-R28",
+      "M1-R30"
+    ],
+    "permission": "仅D服务且指定本模块接收",
+    "body": "RestrictionEvent",
+    "result": "EventReceipt",
+    "audience": "SERVICE",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "受理D停用/解除协调事件。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "async_": true
+  },
+  {
+    "module": "M1",
+    "id": "M115",
+    "method": "get",
+    "path": "/service/v1/m1/restriction-events/{eventId}/receipt",
+    "title": "查询事件处理完成回执",
+    "requirements": [
+      "M1-R23",
+      "M1-R22"
+    ],
+    "permission": "仅D服务；接收持久化不等于业务取消完成",
+    "body": null,
+    "result": "EventReceipt",
+    "audience": "SERVICE",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "查询事件处理完成回执。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "async_": false
+  },
+  {
+    "module": "M1",
+    "id": "M116",
+    "method": "get",
+    "path": "/api/v1/m1/admin/violations",
+    "title": "管理员查询学生违约",
+    "requirements": [
+      "M1-R15",
+      "M1-F06",
+      "U07"
+    ],
+    "permission": "M1违约核实管理员，全校业务范围",
+    "body": null,
+    "result": "ViolationPage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P1",
+    "implementationOwner": "M1",
+    "query": [
+      "subjectId",
+      "page",
+      "size"
+    ],
+    "notes": "后续人工核实/更正能力，首版不实现；可信维修历史自动更正仍由M114处理。",
+    "async_": false
+  },
+  {
+    "module": "M1",
+    "id": "M117",
+    "method": "post",
+    "path": "/api/v1/m1/admin/violations/{violationId}/correction",
+    "title": "管理员撤销误判违约",
+    "requirements": [
+      "M1-R15",
+      "M1-R22",
+      "U07"
+    ],
+    "permission": "M1违约更正管理员，须核实原因",
+    "body": "ViolationCorrection",
+    "result": "Violation",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P1",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "后续人工核实/更正能力，首版不实现；可信维修历史自动更正仍由M114处理。",
+    "async_": false
+  },
+  {
+    "module": "M2",
+    "id": "M201",
+    "method": "get",
+    "path": "/api/v1/m2/rooms",
+    "title": "查询整室申请教室",
+    "requirements": [
+      "M2-F01",
+      "M2-R01"
+    ],
+    "permission": "登录及对应用途权限",
+    "body": null,
+    "result": "RoomPage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [
+      "building",
+      "page",
+      "size"
+    ],
+    "notes": "代理D查询，固定用途 WHOLE_ROOM。",
     "async_": false
   },
   {
@@ -989,12 +1385,13 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [
-      "roomId!",
-      "startAt!",
-      "endAt!"
+      "roomId",
+      "startAt",
+      "endAt"
     ],
-    "notes": "",
+    "notes": "查询整室可用性快照。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1017,8 +1414,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "按Asia/Shanghai首次受理日期后第3～7天（含），不按小时；1–8小时、半小时起止；不建立占用。",
+    "notes": "首次受理时按Asia/Shanghai日期：使用日期为受理日期后第3～7天（含），不比较提交时分；同日1–8小时、半小时起止；不建立占用。持久保存submittedAt/submittedDate/useDate/finalizeBefore。",
     "async_": false
   },
   {
@@ -1038,6 +1436,7 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [
       "dateFrom",
       "dateTo",
@@ -1045,7 +1444,7 @@
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "查询本人申请历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1066,8 +1465,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "",
+    "notes": "查看申请及审批历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1087,8 +1487,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "",
+    "notes": "合法阶段撤销申请。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -1107,6 +1508,7 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [
       "stage",
       "view",
@@ -1116,7 +1518,7 @@
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "查询本级待办和本人已处理。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1140,8 +1542,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "两级审批与D确认、M2批准落库须早于使用日前一天22:00；日期窗不在审批时重套，截止未完成则安全清理后过期。",
+    "notes": "日期窗只首次创建校验；本级截止=min(进入本级+24小时,使用日前一天22:00)。终审D确认与M2批准落库都须严格早于finalizeBefore；确认中跨截止先核实/安全清理再过期，迟到成功不补批，既有APPROVED查询除外。",
     "async_": true
   },
   {
@@ -1160,58 +1563,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "M1",
-    "id": "M114",
-    "method": "post",
-    "path": "/service/v1/m1/restriction-events",
-    "title": "受理D停用/解除协调事件",
-    "requirements": [
-      "M1-R18",
-      "M1-R19",
-      "M1-R20",
-      "M1-R21",
-      "M1-R22",
-      "M3-R19"
-    ],
-    "permission": "仅D服务且指定本模块接收",
-    "body": "RestrictionEvent",
-    "result": "EventReceipt",
-    "audience": "SERVICE",
-    "blockers": [
-      "U01",
-      "U04",
-      "U05"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
-    "async_": true
-  },
-  {
-    "module": "M1",
-    "id": "M115",
-    "method": "get",
-    "path": "/service/v1/m1/restriction-events/{eventId}/receipt",
-    "title": "查询事件处理完成回执",
-    "requirements": [
-      "M1-R23",
-      "M1-R22"
-    ],
-    "permission": "仅D服务；接收持久化不等于业务取消完成",
-    "body": null,
-    "result": "EventReceipt",
-    "audience": "SERVICE",
-    "blockers": [
-      "U05"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
+    "notes": "查询本人或有权审批的操作。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1232,14 +1586,11 @@
     "body": "RestrictionEvent",
     "result": "EventReceipt",
     "audience": "SERVICE",
-    "blockers": [
-      "U01",
-      "U04",
-      "U05"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "",
+    "notes": "受理D停用/解除协调事件。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -1256,12 +1607,36 @@
     "body": null,
     "result": "EventReceipt",
     "audience": "SERVICE",
-    "blockers": [
-      "U05"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M2",
     "query": [],
-    "notes": "",
+    "notes": "查询事件处理完成回执。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "async_": false
+  },
+  {
+    "module": "M3",
+    "id": "M301",
+    "method": "get",
+    "path": "/api/v1/m3/rooms",
+    "title": "查询可报修教室（包含不可预约教室）",
+    "requirements": [
+      "M3-F01",
+      "M3-R01"
+    ],
+    "permission": "登录及对应用途权限",
+    "body": null,
+    "result": "RoomPage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M3",
+    "query": [
+      "building",
+      "page",
+      "size"
+    ],
+    "notes": "代理D查询，固定用途 REPAIR；不得因长期禁用过滤有权报修教室。",
     "async_": false
   },
   {
@@ -1282,8 +1657,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "提交报修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1302,6 +1678,7 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [
       "dateFrom",
       "dateTo",
@@ -1310,7 +1687,7 @@
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "本人报修列表。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1331,8 +1708,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "查询授权工单详情。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1356,6 +1734,7 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [
       "view",
       "roomId",
@@ -1367,7 +1746,7 @@
       "page",
       "size"
     ],
-    "notes": "",
+    "notes": "调度/维修/验收工作台。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1385,8 +1764,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "评估有效性及紧急度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1404,8 +1784,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "驳回无效报修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1423,8 +1804,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "本人合法取消报修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1442,8 +1824,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "派单或改派。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1461,8 +1844,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "开始当前普通/紧急维修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1480,8 +1864,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "追加本人维修进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1499,8 +1884,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "提交本轮完工。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1519,8 +1905,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "独立技术验收或退回返修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -1539,13 +1926,11 @@
     "body": "ResourceImpact",
     "result": "WorkOrder",
     "audience": "USER",
-    "blockers": [
-      "U04",
-      "U05"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "授权确认提示/计划/紧急影响。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -1561,13 +1946,11 @@
     "body": "Recovery",
     "result": "WorkOrder",
     "audience": "USER",
-    "blockers": [
-      "U04",
-      "U05"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "确认安全恢复并请求同源解除。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -1585,8 +1968,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "本人完成后一次评价。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   },
   {
@@ -1603,12 +1987,11 @@
     "body": "PlanWithdraw",
     "result": "WorkOrder",
     "audience": "USER",
-    "blockers": [
-      "U04"
-    ],
+    "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
+    "notes": "撤回未生效且未开工计划。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": true
   },
   {
@@ -1628,240 +2011,9 @@
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
+    "implementationOwner": "M3",
     "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "D",
-    "id": "D32",
-    "method": "post",
-    "path": "/api/v1/d/accounts/students",
-    "title": "学生自助注册",
-    "requirements": [
-      "D-01",
-      "U01"
-    ],
-    "permission": "匿名，仅创建学生账号",
-    "body": "Register",
-    "result": "Account",
-    "audience": "ANONYMOUS",
-    "blockers": [
-      "U01"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "D",
-    "id": "D33",
-    "method": "post",
-    "path": "/api/v1/d/sessions",
-    "title": "账号密码登录",
-    "requirements": [
-      "D-01",
-      "U01"
-    ],
-    "permission": "匿名，D统一认证",
-    "body": "Login",
-    "result": "Session",
-    "audience": "ANONYMOUS",
-    "blockers": [
-      "U01"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "D",
-    "id": "D34",
-    "method": "post",
-    "path": "/api/v1/d/sessions/logout",
-    "title": "退出当前会话",
-    "requirements": [
-      "D-01",
-      "U01"
-    ],
-    "permission": "当前登录用户",
-    "body": null,
-    "result": "LogoutResult",
-    "audience": "USER",
-    "blockers": [
-      "U01"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "D",
-    "id": "D35",
-    "method": "get",
-    "path": "/api/v1/d/rooms/{roomId}/check-in-code",
-    "title": "管理员读取当日教室码",
-    "requirements": [
-      "Q02",
-      "M1-R12",
-      "U02"
-    ],
-    "permission": "具有教室码展示权限的管理员，全校范围",
-    "body": null,
-    "result": "DisplayCode",
-    "audience": "USER",
-    "blockers": [
-      "U02"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "D",
-    "id": "D36",
-    "method": "get",
-    "path": "/api/v1/d/notifications/my",
-    "title": "本人站内通知列表",
-    "requirements": [
-      "D-03",
-      "U03"
-    ],
-    "permission": "当前用户，仅本人",
-    "body": null,
-    "result": "InboxPage",
-    "audience": "USER",
-    "blockers": [
-      "U03"
-    ],
-    "phase": "P0",
-    "query": [
-      "page",
-      "size"
-    ],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "D",
-    "id": "D37",
-    "method": "get",
-    "path": "/api/v1/d/notifications/unread-count",
-    "title": "本人未读通知数量",
-    "requirements": [
-      "D-03",
-      "U03"
-    ],
-    "permission": "当前用户，仅本人",
-    "body": null,
-    "result": "UnreadCount",
-    "audience": "USER",
-    "blockers": [
-      "U03"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "D",
-    "id": "D38",
-    "method": "post",
-    "path": "/api/v1/d/notifications/{notificationId}/read",
-    "title": "将本人站内通知标为已读",
-    "requirements": [
-      "D-03",
-      "U03"
-    ],
-    "permission": "当前用户，仅本人",
-    "body": null,
-    "result": "InboxItem",
-    "audience": "USER",
-    "blockers": [
-      "U03"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "D",
-    "id": "D39",
-    "method": "patch",
-    "path": "/api/v1/d/users/{userId}/email",
-    "title": "授权管理员维护通知邮箱",
-    "requirements": [
-      "D-01",
-      "D-03",
-      "U03"
-    ],
-    "permission": "D身份管理员，仅授权用户范围",
-    "body": "EmailChange",
-    "result": "EmailRecord",
-    "audience": "USER",
-    "blockers": [
-      "U01",
-      "U03"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "M1",
-    "id": "M116",
-    "method": "get",
-    "path": "/api/v1/m1/admin/violations",
-    "title": "管理员查询学生违约",
-    "requirements": [
-      "M1-R15",
-      "M1-F06",
-      "U07"
-    ],
-    "permission": "M1违约核实管理员，全校业务范围",
-    "body": null,
-    "result": "ViolationPage",
-    "audience": "USER",
-    "blockers": [
-      "U07"
-    ],
-    "phase": "P0",
-    "query": [
-      "subjectId",
-      "page",
-      "size"
-    ],
-    "notes": "",
-    "async_": false
-  },
-  {
-    "module": "M1",
-    "id": "M117",
-    "method": "post",
-    "path": "/api/v1/m1/admin/violations/{violationId}/correction",
-    "title": "管理员撤销误判违约",
-    "requirements": [
-      "M1-R15",
-      "M1-R22",
-      "U07"
-    ],
-    "permission": "M1违约更正管理员，须核实原因",
-    "body": "ViolationCorrection",
-    "result": "Violation",
-    "audience": "USER",
-    "blockers": [
-      "U07"
-    ],
-    "phase": "P0",
-    "query": [],
-    "notes": "",
+    "notes": "查询本模块操作进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
     "async_": false
   }
 ]

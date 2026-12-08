@@ -101,7 +101,8 @@
             "enum": [
               "M1",
               "M2",
-              "M3"
+              "M3",
+              "D"
             ]
           },
           "businessId": {
@@ -136,7 +137,7 @@
           "actorId"
         ],
         "additionalProperties": false,
-        "description": "仅服务到D，D必须核实该引用绑定服务、操作者、动作及资源。发证与验证机制未决U01。"
+        "description": "仅服务到D，D必须核实该引用绑定服务、操作者、动作及资源。基础引用由D身份能力验证与实际调用模块、用户、动作、资源绑定；具体实现接受人工技术检查。"
       },
       "Operation": {
         "type": "object",
@@ -258,7 +259,7 @@
           "end"
         ],
         "additionalProperties": false,
-        "description": "当日开放区间，结束须晚于开始；假日等日历策略待U06/U08，不默认365日全开。"
+        "description": "本教室当日开放区间，默认07:00～22:00，可由管理员修改；同日结束晚于开始，不支持跨日。"
       },
       "Context": {
         "type": "object",
@@ -285,7 +286,7 @@
           "roomScopes"
         ],
         "additionalProperties": false,
-        "description": "Session可信身份；permissions及roomScopes为D只读授权结果，不返回密码、Cookie或其他用户档案。"
+        "description": "基础可信登录身份；全校学生可约九间公共室。管理操作仍检查权限范围，不返回密码或凭据。"
       },
       "AuthorizationCheck": {
         "type": "object",
@@ -364,8 +365,7 @@
             }
           },
           "disabled": {
-            "type": "boolean",
-            "const": false
+            "type": "boolean"
           },
           "archived": {
             "type": "boolean",
@@ -389,7 +389,7 @@
           "version"
         ],
         "additionalProperties": false,
-        "description": "U08候选：固定50席，单席维修不减整室容量；openingWindows为全局07:00–22:00只读投影；disabled/archived恒false，不提供管理写入口。"
+        "description": "初始九间公共室、每室50席；管理员可启停和修改开放时间。停用是独立来源，先阻断再协调取消；启用不清除维修。archived=false仅因注销延期。"
       },
       "Seat": {
         "type": "object",
@@ -427,7 +427,8 @@
           "archived",
           "version"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "演示座位：每室01～20有插座、21～50无插座；无院系归属。维修停用从D有效限制查询，独立座位管理延期。"
       },
       "PublicSegment": {
         "type": "object",
@@ -531,16 +532,6 @@
             "items": {
               "$ref": "#/components/schemas/PublicSegment"
             }
-          },
-          "personalReservationCount": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0,
-            "x-review-blockers": [
-              "U10"
-            ]
           }
         },
         "required": [
@@ -550,11 +541,10 @@
           "available",
           "asOf",
           "resourceRevision",
-          "segments",
-          "personalReservationCount"
+          "segments"
         ],
         "additionalProperties": false,
-        "description": "查询快照，不代替原子写入。personalReservationCount为查询区间不同个人来源数量候选口径，未审返回null，不是到场人数。seatId查询按个人预约语义；room-only查询按整室语义，单席维修不阻断整室。单席原因标scope/seatId，不能绘制成全室阻断；具体展示投影待D和前端共同评审。"
+        "description": "查询快照，不代替原子写入。本期不返回预约人数或现场人数统计。seatId查询按个人预约语义；room-only查询按整室语义，单席维修不阻断整室。单席原因标scope/seatId，不能绘制成全室阻断；具体展示投影待D和前端共同评审。"
       },
       "PersonalClaimCreate": {
         "type": "object",
@@ -992,7 +982,7 @@
           "revision"
         ],
         "additionalProperties": false,
-        "description": "ESTABLISHED指限制已确认，未来计划须到时才阻断；不能把endAt当安全恢复许可。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。",
+        "description": "ESTABLISHED指限制已确认，未来计划须到时才阻断；不能把endAt当安全恢复许可。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。 管理员教室停用来源为D，维修来源为M3，解除只影响对应来源。",
         "allOf": [
           {
             "if": {
@@ -1261,9 +1251,6 @@
           "publicReason": {
             "type": "string"
           },
-          "scheduledAt": {
-            "$ref": "#/components/schemas/Timestamp"
-          },
           "title": {
             "type": "string",
             "minLength": 1,
@@ -1285,7 +1272,7 @@
           "content"
         ],
         "additionalProperties": false,
-        "description": "U03回答：站内信和邮件同时支持；业务模块决定收件人和业务事件，D从身份数据取邮箱；scheduledAt缺省立即受理，未来值表示定时投递。eventKey按可信业务模块去重，变载荷409。投递失败不改变业务结果。"
+        "description": "邮件单渠道即时发送；业务模块发送前检查状态，不向D预排旧提醒。eventKey按可信业务模块去重，同键变内容409；从D身份功能查询邮箱，不自建用户表。"
       },
       "Notification": {
         "type": "object",
@@ -1313,9 +1300,9 @@
             "items": {
               "$ref": "#/components/schemas/ChannelDelivery"
             },
-            "minItems": 2,
-            "maxItems": 2,
-            "description": "IN_APP及EMAIL各一项；不得重复渠道。"
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "仅一条EMAIL结果，无站内信。"
           }
         },
         "required": [
@@ -1326,7 +1313,7 @@
           "channels"
         ],
         "additionalProperties": false,
-        "description": "总状态兼容旧字段；DELIVERED仅表示两渠道处理成功，不代表用户阅读。FAILED为至少一个渠道终局失败；队列/未知期间非终局。以channels分渠道事实为准。"
+        "description": "邮件发送事实；DELIVERED只表示邮件服务接受/确认投递，不代表用户阅读。失败不影响预约，不要求复杂自动重试。"
       },
       "AuditCreate": {
         "type": "object",
@@ -1354,6 +1341,44 @@
           },
           "correlationId": {
             "$ref": "#/components/schemas/Id"
+          },
+          "reason": {
+            "type": "string",
+            "description": "管理操作或更正原因，不含敏感原始表单"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "after": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "before",
+                "after"
+              ],
+              "additionalProperties": false
+            },
+            "description": "仅必要配置/角色变化摘要；数组值使用脱敏文字摘要，不附带用户密码或凭据。"
           }
         },
         "required": [
@@ -1364,7 +1389,7 @@
           "correlationId"
         ],
         "additionalProperties": false,
-        "description": "操作者来自认证委托；不接收任意原始表单/令牌/编码/故障全文。"
+        "description": "操作者由可信服务委托绑定，管理员变更需reason和changes摘要；不接受任意原始表单/密码/令牌/动态码/故障全文。"
       },
       "AuditRecord": {
         "type": "object",
@@ -1392,6 +1417,44 @@
           },
           "recordedAt": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "reason": {
+            "type": "string",
+            "description": "管理操作或更正原因，不含敏感原始表单"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "after": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "before",
+                "after"
+              ],
+              "additionalProperties": false
+            },
+            "description": "仅必要配置/角色变化摘要；数组值使用脱敏文字摘要，不附带用户密码或凭据。"
           }
         },
         "required": [
@@ -1627,7 +1690,7 @@
           "reason"
         ],
         "additionalProperties": false,
-        "description": "U01/U08能力候选；提案expectedVersion=0仅当grantId不存在才创建，其余为匹配既有版本，冻结前不可调用。"
+        "description": "管理员分配权限及角色；expectedVersion=0仅创建不存在的授权，其他更新匹配版本。无院系预约限制，不允许自行提权。"
       },
       "Grant": {
         "type": "object",
@@ -1759,7 +1822,7 @@
           "coordinationId"
         ],
         "additionalProperties": false,
-        "description": "只含D已确认事实，解除事件也保留历史停用区间。不能用解除到达先后决定是否忽略历史影响。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。",
+        "description": "只含D已确认事实，解除事件也保留历史停用区间。不能用解除到达先后决定是否忽略历史影响。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。 管理员教室停用来源为D，维修来源为M3，解除只影响对应来源。",
         "allOf": [
           {
             "if": {
@@ -1918,7 +1981,7 @@
           "endAt"
         ],
         "additionalProperties": false,
-        "description": "服务端强制整点、单次1–4小时、前一晚22点开放、同日07–22、未来开始；不接收学生ID或每日额度。"
+        "description": "新建时检查整点、最短1小时、当前配置上限（默认4小时）、前一晚22点开放、同日当前开放区间、未来开始。无学生自报身份或日额度。"
       },
       "CheckIn": {
         "type": "object",
@@ -2013,7 +2076,7 @@
           "allowedActions"
         ],
         "additionalProperties": false,
-        "description": "CONFIRMING是操作状态，不另造已经成功的RESERVED记录。resourceOperation可描述取消业务已决定但D清理仍未确认。allowedActions为快照，后端仍校验。"
+        "description": "CONFIRMING是操作状态，不另造已经成功的RESERVED记录。resourceOperation可描述取消业务已决定但D清理仍未确认。allowedActions为快照，后端仍校验。 NO_SHOW显示未签到取消；维修或管理员停用为SYSTEM_CANCELLED且不记违约。"
       },
       "Eligibility": {
         "type": "object",
@@ -2129,52 +2192,6 @@
             }
           }
         ]
-      },
-      "ReservationReport": {
-        "type": "object",
-        "properties": {
-          "roomId": {
-            "$ref": "#/components/schemas/RoomId"
-          },
-          "dateFrom": {
-            "$ref": "#/components/schemas/Date"
-          },
-          "dateTo": {
-            "$ref": "#/components/schemas/Date"
-          },
-          "reservationCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "plannedMinutes": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "inferredUsageMinutes": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "completedCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "noShowCount": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "roomId",
-          "dateFrom",
-          "dateTo",
-          "reservationCount",
-          "plannedMinutes",
-          "inferredUsageMinutes",
-          "completedCount",
-          "noShowCount"
-        ],
-        "additionalProperties": false,
-        "description": "P1且无导出；推算使用不证明本人到场，计数/历史更正口径须评审。"
       },
       "ApplicationCreate": {
         "type": "object",
@@ -3380,7 +3397,7 @@
           "email"
         ],
         "additionalProperties": false,
-        "description": "仅学生自助注册，不接受角色或permissions。邮箱与学号学校规则、学籍校验及密码长度策略待U01评审；禁止自行约定学校域名。"
+        "description": "学生基础注册；不接受角色/permissions，不做学号或邮箱可信绑定。email仅用于邮件投递。密码安全哈希保存。"
       },
       "Account": {
         "type": "object",
@@ -3434,18 +3451,24 @@
           "expiresAt": {
             "$ref": "#/components/schemas/Timestamp"
           },
-          "csrfToken": {
+          "accessToken": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "仅登录响应返回的不透明基础用户凭据；不得记录日志。"
+          },
+          "tokenType": {
+            "type": "string",
+            "const": "Bearer"
           }
         },
         "required": [
           "userId",
           "expiresAt",
-          "csrfToken"
+          "accessToken",
+          "tokenType"
         ],
         "additionalProperties": false,
-        "description": "Session由D创建；csrfToken只用于防CSRF，不是登录凭据。每次登录轮换会话。"
+        "description": "基础不透明登录凭据由D身份功能管理，可退出失效；不含CSRF或复杂会话管理。"
       },
       "LogoutResult": {
         "type": "object",
@@ -3503,7 +3526,7 @@
           "email"
         ],
         "additionalProperties": false,
-        "description": "D授权身份管理员维护学校邮箱；学校域名及验证策略待U01，不信任任意前端邮箱。"
+        "description": "身份管理员维护邮件投递地址，不验证学校/学号可信绑定；普通用户不能改其他账号。"
       },
       "EmailRecord": {
         "type": "object",
@@ -3547,10 +3570,7 @@
         "properties": {
           "channel": {
             "type": "string",
-            "enum": [
-              "IN_APP",
-              "EMAIL"
-            ]
+            "const": "EMAIL"
           },
           "status": {
             "type": "string",
@@ -3576,73 +3596,286 @@
           "updatedAt"
         ],
         "additionalProperties": false,
-        "description": "EMAIL ACCEPTED仅代表邮件服务接受，不代表阅读；IN_APP ACCEPTED表示站内记录可见。重试有限，次数/退避待U03配置评审。"
+        "description": "仅EMAIL；记录发送次数和accepted/unknown/failed，不建设复杂邮件重试。"
       },
-      "InboxItem": {
+      "ReservationPolicy": {
         "type": "object",
         "properties": {
-          "notificationId": {
-            "$ref": "#/components/schemas/Id"
+          "maxHours": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 4
           },
-          "title": {
-            "type": "string",
-            "minLength": 1
-          },
-          "content": {
-            "type": "string",
-            "minLength": 1
-          },
-          "businessModule": {
-            "type": "string",
-            "enum": [
-              "M1",
-              "M2",
-              "M3"
-            ]
-          },
-          "businessId": {
-            "$ref": "#/components/schemas/Id"
-          },
-          "createdAt": {
-            "$ref": "#/components/schemas/Timestamp"
-          },
-          "readAt": {
-            "$ref": "#/components/schemas/NullableTimestamp"
+          "version": {
+            "$ref": "#/components/schemas/Version"
           }
         },
         "required": [
-          "notificationId",
-          "title",
-          "content",
-          "businessModule",
-          "businessId",
-          "createdAt",
-          "readAt"
+          "maxHours",
+          "version"
         ],
         "additionalProperties": false,
-        "description": "只返回当前用户的站内信；关联详情仍由业务模块独立鉴权。"
+        "description": "仅新建个人预约使用，旧预约保留；有效开放区间仍限制实际时长。"
       },
-      "UnreadCount": {
+      "ReservationPolicyChange": {
         "type": "object",
         "properties": {
-          "count": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "maxHours": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
-          "count"
+          "expectedVersion",
+          "maxHours",
+          "reason"
         ],
         "additionalProperties": false,
         "description": ""
       },
-      "InboxPage": {
+      "RoomStatusChange": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "disabled",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "RoomOpeningChange": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "openingWindows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/OpeningWindow"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "openingWindows",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "同日且结束晚于开始。缩短命中存量的处置未授权；保护候选为409并保持原配置，实施前评审。"
+      },
+      "RoomStatusResult": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          },
+          "coordinationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coordinationStatus": {
+            "type": "string",
+            "enum": [
+              "NOT_NEEDED",
+              "PROCESSING",
+              "COMPLETED"
+            ]
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "room",
+          "coordinationId",
+          "coordinationStatus",
+          "effectiveAt"
+        ],
+        "additionalProperties": false,
+        "description": "停用限制已确认即可返回，PROCESSING不是业务取消全部完成；D30查询进度。启用不恢复旧业务。"
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "roleId",
+          "name",
+          "permissions",
+          "version"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "RoleChange": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "name",
+          "permissions",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "RoleAssignment": {
+        "type": "object",
+        "properties": {
+          "subjectId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "roleIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "uniqueItems": true
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "subjectId",
+          "roleIds",
+          "expectedVersion",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "UserRoles": {
+        "type": "object",
+        "properties": {
+          "subjectId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "roleIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "subjectId",
+          "roleIds",
+          "version"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "PermissionPage": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/InboxItem"
+              "type": "object",
+              "properties": {
+                "permission": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "permission",
+                "description"
+              ],
+              "additionalProperties": false,
+              "description": ""
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": ""
+      },
+      "RolePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
             }
           },
           "page": {
@@ -3651,8 +3884,7 @@
           },
           "size": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 100
+            "minimum": 1
           },
           "hasMore": {
             "type": "boolean"
@@ -3665,7 +3897,7 @@
           "hasMore"
         ],
         "additionalProperties": false,
-        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+        "description": ""
       }
     }
   },

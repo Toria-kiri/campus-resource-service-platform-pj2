@@ -48,13 +48,25 @@ for module in ("d", "m1", "m2", "m3"):
             if route.startswith("/service/"):
                 assert schemes == {"ServiceBearer"}, oid
             elif oid not in {"D32", "D33"}:
-                assert "UserSession" in schemes, oid
-            if method != "get" and "UserSession" in schemes:
-                assert any(
-                    p["name"] == "X-CSRF-Token" and p["required"]
-                    for p in operation["parameters"]
-                ), oid
-            assert {"U01", "U09"}.issubset(operation["x-review-blockers"])
+                assert "UserBearer" in schemes, oid
+            assert not any(
+                p["name"] == "X-CSRF-Token" for p in operation["parameters"]
+            ), oid
+            assert operation["x-business-decision"] == "CONFIRMED_2026_12_04"
+            assert operation["x-implementation-owner"] in {"M1", "M2", "M3"}
+            if module != "d":
+                assert operation["x-implementation-owner"] == module.upper()
+            else:
+                identity_ids = {1, 2, 28, 29, 32, 33, 34, 39, 44, 45, 46, 47, 48}
+                number = int(oid[1:])
+                owner = (
+                    "M2"
+                    if number in identity_ids
+                    else "M3"
+                    if number in {18, 19, 20, 21}
+                    else "M1"
+                )
+                assert operation["x-implementation-owner"] == owner, oid
             variables = set(re.findall(r"\{([^}]+)\}", route))
             path_parameters = {
                 p["name"]
@@ -80,6 +92,8 @@ for row in catalog:
     assert row["requirements"] == operation["x-requirements"]
     assert row["permission"] == operation["x-permission"]
     assert row["title"] == operation["summary"]
+    assert row["implementationOwner"] == operation["x-implementation-owner"]
+    assert row["phase"] == operation["x-phase"]
 
 
 def resolve_schema(schema):
@@ -135,14 +149,17 @@ for file in sorted((CONTRACTS / "examples").glob("*.json")):
         headers = {k.lower(): v for k, v in request["headers"].items()}
         query = parse_qs(request_url.query)
         schemes = {name for choice in operation["security"] for name in choice}
-        if "UserSession" in schemes:
-            assert "cookie" in headers, (file.name, oid, "missing session placeholder")
-        elif "ServiceBearer" in schemes:
+        if "UserBearer" in schemes or "ServiceBearer" in schemes:
             assert "authorization" in headers, (
                 file.name,
                 oid,
                 "missing service placeholder",
             )
+        assert "cookie" not in headers and "x-csrf-token" not in headers
+        if "authorization" in headers:
+            assert headers["authorization"].startswith("Bearer "), (file.name, oid)
+        if operation["x-phase"] == "P1":
+            assert step.get("phase") == "P1", (file.name, oid)
         for parameter in operation["parameters"]:
             if parameter["in"] == "path":
                 continue
@@ -231,13 +248,51 @@ details = (CONTRACTS / "operation-details.md").read_text(encoding="utf-8")
 for oid in operations:
     assert "| " + oid + " |" in inventory, oid
     assert "| " + oid + " |" in details, oid
-assert not set(operations).intersection({f"D{i}" for i in range(22, 28)})
-for mod, n in (("M1", 24), ("M2", 23), ("M3", 24)):
+assert not set(operations).intersection({"D36", "D37", "D38"})
+assert {f"D{i}" for i in range(40, 49)}.issubset(operations)
+for mod, n in (("M1", 30), ("M2", 23), ("M3", 24)):
     expected = {mod + "-R" + str(i).zfill(2) for i in range(1, n + 1)}
     expected.update(mod + "-F" + str(i).zfill(2) for i in range(1, 7))
     for req in expected:
         assert "| " + req + " |" in trace, req
         assert any(req in o[2]["x-requirements"] for o in operations.values()), req
+
+# Check the complete declarative fixture, not an executable import or real DB state.
+demo = json.loads((ROOT / "database/seeds/demo-resources.json").read_text("utf-8"))
+assert demo["dataset"] == "SYNTHETIC_DEMO_ONLY"
+rooms, seats = demo["rooms"], demo["seats"]
+assert len(rooms) == 9 and len(seats) == 450
+assert len({s["seatId"] for s in seats}) == 450
+assert sum(s["hasSocket"] for s in seats) == 180
+room_ids = {room["roomId"] for room in rooms}
+for room in rooms:
+    checker({"$ref": common_path.as_uri() + "#/components/schemas/Room"}).validate(room)
+    room_seats = [s for s in seats if s["roomId"] == room["roomId"]]
+    assert len(room_seats) == 50 and sum(s["hasSocket"] for s in room_seats) == 20
+for seat in seats:
+    checker({"$ref": common_path.as_uri() + "#/components/schemas/Seat"}).validate(seat)
+    assert seat["roomId"] in room_ids
+    assert seat["seatId"] == seat["roomId"] + seat["code"]
+    assert seat["hasSocket"] == (1 <= int(seat["code"]) <= 20)
+
+# These guard documentary regressions, not runtime temporal behavior.
+boundary = json.loads(
+    (CONTRACTS / "examples/04-check-in-boundary.json").read_text("utf-8")
+)
+assert [
+    (s["serverClock"][11:19], s["response"]["status"]) for s in boundary["steps"]
+] == [("09:14:59", 200), ("09:15:00", 409), ("09:15:01", 409)]
+schemas = common["components"]["schemas"]
+assert "const" not in schemas["Room"]["properties"]["disabled"]
+assert "personalReservationCount" not in schemas["Availability"]["properties"]
+assert schemas["Notification"]["properties"]["channels"]["maxItems"] == 1
+assert schemas["ChannelDelivery"]["properties"]["channel"]["const"] == "EMAIL"
+assert "scheduledAt" not in schemas["NotificationCreate"]["properties"]
+for oid in ("M116", "M117"):
+    assert operations[oid][2]["x-phase"] == "P1"
+assert operations["M113"][2]["x-phase"] == "P0"
+assert "+15min" in operations["M108"][2]["x-permission"]
+assert "+16min" not in json.dumps(operations["M108"][2])
 
 
 def verify_refs(node, owner):
@@ -258,8 +313,18 @@ def verify_refs(node, owner):
 for path in (CONTRACTS / "openapi").glob("*.json"):
     verify_refs(json.loads(path.read_text(encoding="utf-8")), path)
 links = 0
-for path in CONTRACTS.rglob("*.md"):
-    text = path.read_text(encoding="utf-8")
+markdown_files = [ROOT / "README.md", ROOT / "AGENTS.md"]
+for folder in ("contracts", "docs", "backend", "frontend", "database", "tests"):
+    markdown_files.extend((ROOT / folder).rglob("*.md"))
+for path in markdown_files:
+    # Historical change reports contain quoted patches with links relative to
+    # their original files. They are code examples, not live document links.
+    text = re.sub(
+        r"^```[^\n]*\n.*?^```[^\n]*$",
+        "",
+        path.read_text(encoding="utf-8"),
+        flags=re.M | re.S,
+    )
     for target in re.findall(r"\]\(([^\s)]+)\)", text):
         if target.startswith(("https:", "http:")):
             continue
@@ -269,9 +334,10 @@ for path in CONTRACTS.rglob("*.md"):
 print(
     f"Validated 4 OpenAPI documents, local refs, {len(operations)} operations, "
     f"{steps} example exchanges ({negative_requests} intentional invalid request), "
-    f"requirement coverage, and {links} local Markdown links."
+    f"requirement coverage, and {links} local Markdown links in {len(markdown_files)} files."
 )
 print(
     f"Checked documentary dates in {calendar_examples} calendar examples and "
     f"{application_snapshots} application snapshots; this does not test backend behavior."
 )
+print("Checked 9 demo rooms, 450 unique seats, and 180 socket markings; no DB import.")

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Campus M2 API 契约草案",
-    "version": "0.3.0-draft",
-    "description": "待提供方/调用方共同评审；没有业务实现。需求权威 requirements_confirm.md 及2026-11-29澄清。所有路径、字段和认证载荷为技术提案；x-review-blockers未解除不启用对应行为。 2026-12-01 M2更新：按校园日期提前第3～7天，且终审及D占用确认早于使用日前一天22:00。"
+    "version": "0.4.0-draft",
+    "description": "2026-12-04业务决定已确认；本文件为待共同技术检查的网络契约，未实现业务。详见decisions-2026-12-04。"
   },
   "x-conventions": "../conventions.md",
   "paths": {
@@ -17,7 +17,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -26,10 +26,7 @@
         ],
         "x-permission": "登录及对应用途权限",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "building",
@@ -159,7 +156,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m2/availability": {
@@ -172,7 +171,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -183,10 +182,7 @@
         ],
         "x-permission": "整室申请范围",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "roomId",
@@ -311,7 +307,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m2/applications": {
@@ -324,7 +322,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -337,10 +335,7 @@
         ],
         "x-permission": "M2申请资格",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -350,16 +345,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -476,7 +461,9 @@
         ],
         "x-state-effects": [
           "首次受理时按Asia/Shanghai日期：使用日期为受理日期后第3～7天（含），不比较提交时分；同日1–8小时、半小时起止；不建立占用。持久保存submittedAt/submittedDate/useDate/finalizeBefore。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m2/applications/my": {
@@ -489,7 +476,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -499,10 +486,7 @@
         ],
         "x-permission": "本人",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "dateFrom",
@@ -648,7 +632,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m2/applications/{applicationId}": {
@@ -661,7 +647,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -672,10 +658,7 @@
         ],
         "x-permission": "本人或对应审批范围",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "applicationId",
@@ -784,7 +767,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m2/applications/{applicationId}/withdraw": {
@@ -797,7 +782,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -807,10 +792,7 @@
         ],
         "x-permission": "本人待审或已批准但未开始",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "applicationId",
@@ -828,16 +810,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -967,7 +939,9 @@
         ],
         "x-state-effects": [
           "合法阶段撤销申请。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m2/approvals/tasks": {
@@ -980,7 +954,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -989,10 +963,7 @@
         ],
         "x-permission": "对应审批权限及教室范围",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "stage",
@@ -1158,7 +1129,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m2/applications/{applicationId}/decisions": {
@@ -1171,7 +1144,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1185,10 +1158,7 @@
         ],
         "x-permission": "当前级；禁止自审/同人两级；now<deadline",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "applicationId",
@@ -1206,16 +1176,6 @@
               "$ref": "./common.json#/components/schemas/Id"
             },
             "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "description": "D验证与会话绑定的CSRF令牌及Origin；缺失或不匹配403。"
           }
         ],
         "responses": {
@@ -1345,7 +1305,9 @@
         ],
         "x-state-effects": [
           "一级通过推进二级；驳回终止；终审D07及本地批准均早于finalizeBefore，未知202"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/api/v1/m2/operations/{requestId}": {
@@ -1358,7 +1320,7 @@
         ],
         "security": [
           {
-            "UserSession": []
+            "UserBearer": []
           }
         ],
         "x-requirements": [
@@ -1367,10 +1329,7 @@
         ],
         "x-permission": "原操作者或申请归属及审批范围",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "requestId",
@@ -1479,7 +1438,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/service/v1/m2/restriction-events": {
@@ -1505,12 +1466,7 @@
         ],
         "x-permission": "仅D服务且指定本模块接收",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09",
-          "U04",
-          "U05"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1649,7 +1605,9 @@
         ],
         "x-state-effects": [
           "受理D停用/解除协调事件。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     },
     "/service/v1/m2/restriction-events/{eventId}/receipt": {
@@ -1671,11 +1629,7 @@
         ],
         "x-permission": "仅D服务；接收持久化不等于业务取消完成",
         "x-phase": "P0",
-        "x-review-blockers": [
-          "U01",
-          "U09",
-          "U05"
-        ],
+        "x-review-blockers": [],
         "parameters": [
           {
             "name": "eventId",
@@ -1784,7 +1738,9 @@
         ],
         "x-state-effects": [
           "只读当前事实/历史，不改变状态；操作查询404不证明创建失败"
-        ]
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "CONFIRMED_2026_12_04"
       }
     }
   },
@@ -1793,13 +1749,12 @@
       "ServiceBearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "服务认证类别占位，服务身份必须与普通用户区分，并核实委托；具体方案待U01。"
+        "description": "基础模块凭据，服务器绑定实际M1/M2/M3/D调用身份；与用户凭据分开；代表用户操作须核实可信委托及权限，不信任自报actorId。"
       },
-      "UserSession": {
-        "type": "apiKey",
-        "in": "cookie",
-        "name": "campus_session",
-        "description": "D统一Session候选；HttpOnly、Secure、SameSite=Lax，会话期限待U01；Cookie不用于证明调用模块身份。"
+      "UserBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "基础不透明用户登录凭据（非JWT要求），客户端显式携带；服务器保存关联用户及失效状态，退出失效。不做Cookie自动携带/CSRF或复杂会话。"
       }
     }
   },
