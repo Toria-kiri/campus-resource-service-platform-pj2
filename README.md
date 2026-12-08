@@ -12,6 +12,8 @@
 
 ## 当前状态
 
+2026-12-08 INIT-003分支已增加D独立SQLite资料库、版本迁移、显式演示初始化及网络health/ready；详见[共同基础](docs/requirements/INIT-003-common-foundation.md)。尚未提供D业务查询/身份/占用/邮件。以下M3进展保留，不能再将全仓库描述成无数据库实现。
+
 已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，其 M103/M202 数据暂以契约替身验证。预约、审批及 D 业务仍待实现。验证证据见 [INIT-002 任务记录](docs/requirements/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
 
 
@@ -31,11 +33,28 @@
 
 ## 技术与架构
 
-本次确认的后端工具为 Python 3.12、uv 0.13.1、FastAPI、pytest、Ruff，依赖精确版本见根目录 `uv.lock`。六名成员日常使用 Windows + VS Code，目标部署系统为华为云 Ubuntu；基础 CI 同时验证 Windows 和 Ubuntu。M3 页面使用 Vue 3 + TypeScript，前端版本由 frontend/package-lock.json 锁定。PostgreSQL、Docker 和华为云仍属后续规划。
+后端工具为Python 3.12、uv 0.13.1、FastAPI、pytest、Ruff，依赖见uv.lock。统一采用SQLite，各模块独立文件，保留M3实现；PostgreSQL旧规划由[ADR-0006](docs/adr/0006-sqlite-foundation-and-runtime.md)替代。Windows开发、Ubuntu为目标，CI覆盖双平台；前端Vue/TypeScript由frontend/package-lock.json锁定。Docker及云发布尚未落地。
 
 根目录单一 `pyproject.toml`、`uv.lock` 和 `.venv` 管理后端依赖，开发依赖归入 `dev` 组，不将每个领域目录包装为独立发布包。依据与备选见 [ADR-0002](docs/adr/0002-python-environment-and-ci.md)（待团队评审）。
 
 ## 本地开发与基础验证
+
+### INIT-003：统一配置、D初始化和启动
+
+准备下述uv环境后，复制根`.env.example`为忽略的`.env.development`。仅含合成开发配置，没有真实密码或令牌；已有进程环境优先。
+
+```text
+uv sync --locked --dev
+uv run --locked python -m database.migrate --env-file .env.development
+uv run --locked python -m database.seed_demo --env-file .env.development
+uv run --locked python -m backend.runtime d --env-file .env.development
+```
+
+分别在其他终端运行`backend.runtime m1`、`backend.runtime m2`、`backend.runtime m3`，同样带`--env-file .env.development`。默认端口D/M1/M2/M3为8000/8001/8002/8003，可配置。M3业务库仍按其原说明显式迁移，D工具不代跑M3，不创建M1/M2文件。
+
+访问D的`http://127.0.0.1:8000/health`只检查进程，`/ready`只检查D资料库及迁移；缺库/迁移返回503且不自动建库。迁移完整但未导入演示数据也可ready，不代表业务可用。所有服务启动均不会自动迁移或导入D演示数据，production拒绝本期维护命令。
+
+演示初始化应有九室450席180插座，重复执行不覆盖已有配置；失败整批回滚。开发测试及生产路径分开，SQLite必须本地持久磁盘，不放网络共享盘。更多变量、错误和原入口兼容说明见[运行配置](backend/runtime/README.md)，测试证据见[INIT-003](docs/requirements/INIT-003-common-foundation.md)。下面的原有入口可继续使用，原健康语义不变。
 
 以下命令均在仓库根目录执行。Windows PowerShell 与 Ubuntu shell 使用相同的 uv 命令，无需激活虚拟环境或设置 `PYTHONPATH`。
 
@@ -76,7 +95,7 @@ uv run --locked uvicorn backend.modules.m2.main:app --reload --port 8002
 uv run --locked uvicorn backend.modules.m3.main:app --reload --port 8003
 ```
 
-分别访问 `http://127.0.0.1:8001/health`、`http://127.0.0.1:8002/health`、`http://127.0.0.1:8003/health`，均应返回 HTTP 200 和 `{"status":"ok"}`。约定见 [health 契约](contracts/health.md)。Ctrl+C 停止服务。当前应用没有数据库或环境变量要求；真实密钥不进入仓库。
+分别访问 `http://127.0.0.1:8001/health`、`http://127.0.0.1:8002/health`、`http://127.0.0.1:8003/health`，应返回HTTP 200和`{"status":"ok"}`。约定见[health契约](contracts/health.md)。Ctrl+C停止。原M1/M2健康入口不依赖业务库；M3及新增D按各自配置运行，统一启动命令需要显式配置。真实密钥不进入仓库。
 
 基础 CI 在所有 PR 及 `main` Push 时运行，使用 Windows/Ubuntu 矩阵、同一 `.python-version`、固定 uv 版本和 `uv.lock`，依次同步依赖、检查代码与格式、运行 pytest。GitHub 分支保护还需将两个矩阵检查设为必需并要求人工评审；当前未核实远程保护设置。
 
@@ -392,7 +411,7 @@ CHANGELOG沿用稳定变更编号，分别写提出、批准准备、审核合�
 
 开发、测试、生产环境由本组独占、组内模块共用；配置、数据和凭据隔离。模板进仓库，真实密钥使用本地环境或 CI/云密钥管理；禁止真实学生资料、凭据、生产数据入库。
 
-已提供统一版本配置、锁文件和本地启动方式，后续再加入 Docker 与华为云 Ubuntu 基础设施脚本。结构仅由版本化迁移演进，空库可完整重放、重跑安全；种子数据幂等且与业务数据分离。迁移工具、隔离和恢复策略先评审。
+已提供锁文件及统一本地配置/启动方式；D采用已获准的版本SQL轻量迁移、独立SQLite文件和显式演示初始化，M3原迁移保留。后续新增迁移/生产维护仍需评审及授权，Docker与华为云发布脚本尚待完成。
 
 当前 Actions 配置只覆盖 PR 和 main Push 的基础检查与测试；托管执行结果、必需检查及人工评审保护仍需在 GitHub 核实。后续补充构建交付、测试环境自动部署、生产人工审批与回滚，并协调发布顺序，通过部署窗口或等效机制避免集成误报。迁移与插件交付逐步纳入流水线。
 
@@ -706,11 +725,11 @@ uv run --locked pytest
 1. 落实已确认D主要实现分工，补组内技术检查、契约维护及发布协调，参照历史 [ADR-0001](docs/adr/0001-repository-boundaries.md)。
 2. 完善需求与可执行验收标准，讨论其他集成点，确定优先级和迭代安排。
 3. 按已确定网络调用和D数据所有权，选择部署拓扑、数据库和事务/恢复实现；不重新讨论资源归属。
-4. 人工验收基础环境与 CI，核实 GitHub 双平台结果和保护设置；继续选择迁移工具、云资源、环境与凭据管理方案。
+4. 人工验收INIT-003基础与CI，核实GitHub双平台结果和保护设置；SQLite及迁移边界已明确，云资源及生产配置另评审。
 5. 逐步实现服务与真实验证、迁移和流水线，持续维护需求、决策、伦理和发布证据。
 6. 主线成熟后评估 DSH 插件、代理意图澄清与写操作确认、安装及交付方案。
 
 
 ## 2026-12-04 公共层分工与任务
 
-M1主要实现D空间座位/启停/配置/统一资源/动态码；M2实现D身份角色权限和邮箱；M3实现D邮件通知及操作审计。只实现一份，经公开网络接口调用，不直接引用其他模块内部代码/表。[D规格](docs/requirements/D-requirements.md)、[ADR-0005](docs/adr/0005-public-layer-and-business-baseline.md)、[开发任务](docs/requirements/development-plan.md)、[验收](docs/requirements/acceptance-2026-12-04.md)。当前仅健康接口已有代码，业务/数据库未实现；新增演示JSON不代表导入程序或管理功能已完成。历史ADR相冲突条款已替代，组内技术检查及AI变更人工验收仍需真实记录。
+M1主要实现D空间座位/启停/配置/统一资源/动态码；M2身份角色权限和邮箱；M3邮件通知及审计。公共功能只实现一份，经HTTP调用，不直接引用内部代码或表。[D规格](docs/requirements/D-requirements.md)、[ADR-0005](docs/adr/0005-public-layer-and-business-baseline.md)、[开发任务](docs/requirements/development-plan.md)、[验收](docs/requirements/acceptance-2026-12-04.md)。main已有M3业务；INIT-003新增D基础库及初始化工具，不代表管理查询、身份、资源占用或邮件已完成。组内审核和AI人工验收仍需真实记录。

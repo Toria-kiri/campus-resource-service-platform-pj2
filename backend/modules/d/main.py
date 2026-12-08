@@ -1,0 +1,50 @@
+"""D process liveness and foundation database readiness, not business readiness."""
+
+import sqlite3
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+
+from backend.runtime.config import Settings
+from database.migrate import CodeVersionTooOld, MigrationError, check_ready
+
+
+@asynccontextmanager
+async def lifespan(app):
+    app.state.settings = Settings.load()
+    yield
+
+
+app = FastAPI(title="D Foundation", lifespan=lifespan)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    try:
+        check_ready(app.state.settings.d_database)
+    except CodeVersionTooOld as error:
+        return JSONResponse(
+            {
+                "status": "not_ready",
+                "scope": "d_foundation",
+                "reason": "CODE_VERSION_TOO_OLD",
+                "message": str(error),
+            },
+            status_code=503,
+        )
+    except (sqlite3.Error, OSError, MigrationError):
+        return JSONResponse(
+            {
+                "status": "not_ready",
+                "scope": "d_foundation",
+                "reason": "DATABASE_OR_MIGRATION_UNAVAILABLE",
+            },
+            status_code=503,
+        )
+    return {"status": "ready", "scope": "d_foundation"}
