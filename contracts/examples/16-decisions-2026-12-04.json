@@ -1,0 +1,413 @@
+{
+  "scenario": "新决定的独立合成结构示例；启停PROCESSING不是取消完成，邮件ACCEPTED不是阅读；不执行运行时行为。",
+  "steps": [
+    {
+      "operationId": "D40",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/reservation-policy",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "maxHours": 4,
+          "version": 1
+        }
+      }
+    },
+    {
+      "operationId": "D41",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/reservation-policy",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "demo-D411"
+        },
+        "body": {
+          "maxHours": 3,
+          "expectedVersion": 1,
+          "reason": "演示缩短新预约上限"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "maxHours": 3,
+          "version": 2
+        }
+      }
+    },
+    {
+      "operationId": "D41",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/reservation-policy",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "demo-D412"
+        },
+        "body": {
+          "maxHours": 0,
+          "expectedVersion": 1,
+          "reason": "演示非法值"
+        }
+      },
+      "response": {
+        "status": 422,
+        "body": {
+          "code": "VALIDATION_ERROR",
+          "message": "上限必须为正整数小时",
+          "requestId": "demo-invalid-max"
+        }
+      },
+      "requestSchemaExpectedValid": false
+    },
+    {
+      "operationId": "D42",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/rooms/101/status",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "demo-D423"
+        },
+        "body": {
+          "expectedVersion": 1,
+          "disabled": true,
+          "reason": "演示管理员停用"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "room": {
+            "roomId": "101",
+            "name": "演示自习室101",
+            "building": "演示教学楼1层",
+            "capacity": 50,
+            "effectiveCapacity": 50,
+            "purposes": [
+              "PERSONAL"
+            ],
+            "openingWindows": [
+              {
+                "start": "07:00",
+                "end": "22:00"
+              }
+            ],
+            "disabled": true,
+            "archived": false,
+            "version": 2,
+            "code": "101"
+          },
+          "coordinationId": "coord-demo",
+          "coordinationStatus": "PROCESSING",
+          "effectiveAt": "2026-12-04T08:00:00+08:00"
+        }
+      }
+    },
+    {
+      "operationId": "D42",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/rooms/101/status",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "demo-D424"
+        },
+        "body": {
+          "expectedVersion": 2,
+          "disabled": false,
+          "reason": "演示恢复管理员来源"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "room": {
+            "roomId": "101",
+            "name": "演示自习室101",
+            "building": "演示教学楼1层",
+            "capacity": 50,
+            "effectiveCapacity": 50,
+            "purposes": [
+              "PERSONAL"
+            ],
+            "openingWindows": [
+              {
+                "start": "07:00",
+                "end": "22:00"
+              }
+            ],
+            "disabled": false,
+            "archived": false,
+            "version": 3,
+            "code": "101"
+          },
+          "coordinationId": null,
+          "coordinationStatus": "NOT_NEEDED",
+          "effectiveAt": "2026-12-04T08:00:00+08:00"
+        }
+      }
+    },
+    {
+      "operationId": "D43",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/rooms/101/opening-windows",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "demo-D435"
+        },
+        "body": {
+          "expectedVersion": 1,
+          "openingWindows": [
+            {
+              "start": "08:00",
+              "end": "21:00"
+            }
+          ],
+          "reason": "演示无存量冲突修改"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "roomId": "101",
+          "name": "演示自习室101",
+          "building": "演示教学楼1层",
+          "capacity": 50,
+          "effectiveCapacity": 50,
+          "purposes": [
+            "PERSONAL"
+          ],
+          "openingWindows": [
+            {
+              "start": "08:00",
+              "end": "21:00"
+            }
+          ],
+          "disabled": false,
+          "archived": false,
+          "version": 2,
+          "code": "101"
+        }
+      }
+    },
+    {
+      "operationId": "D44",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/permissions",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "permission": "ROOM_MANAGE",
+              "description": "启停及配置教室"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "operationId": "D45",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/roles",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "roleId": "room-admin",
+              "name": "教室管理员",
+              "permissions": [
+                "ROOM_MANAGE"
+              ],
+              "version": 1
+            }
+          ],
+          "page": 1,
+          "size": 20,
+          "hasMore": false
+        }
+      }
+    },
+    {
+      "operationId": "D46",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/roles/room-admin",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "demo-D468"
+        },
+        "body": {
+          "expectedVersion": 0,
+          "name": "教室管理员",
+          "permissions": [
+            "ROOM_MANAGE"
+          ],
+          "reason": "演示角色建立"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "roleId": "room-admin",
+          "name": "教室管理员",
+          "permissions": [
+            "ROOM_MANAGE"
+          ],
+          "version": 1
+        }
+      }
+    },
+    {
+      "operationId": "D47",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/users/admin-demo/roles",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "subjectId": "admin-demo",
+          "roleIds": [
+            "room-admin"
+          ],
+          "version": 1
+        }
+      }
+    },
+    {
+      "operationId": "D48",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/users/admin-demo/roles",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "demo-D4810"
+        },
+        "body": {
+          "subjectId": "admin-demo",
+          "roleIds": [
+            "room-admin"
+          ],
+          "expectedVersion": 1,
+          "reason": "演示授权"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "subjectId": "admin-demo",
+          "roleIds": [
+            "room-admin"
+          ],
+          "version": 2
+        }
+      }
+    },
+    {
+      "operationId": "D18",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/notifications",
+        "headers": {
+          "Authorization": "Bearer <synthetic-service-credential>",
+          "Idempotency-Key": "demo-D1811"
+        },
+        "body": {
+          "eventKey": "mail-event-demo",
+          "recipientId": "student-demo",
+          "businessModule": "M1",
+          "businessId": "res-demo",
+          "kind": "BEFORE_START",
+          "title": "预约提醒",
+          "content": "演示：预约即将开始，发送前已复查。"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "notificationId": "mail-demo",
+          "eventKey": "mail-event-demo",
+          "status": "DELIVERED",
+          "updatedAt": "2026-12-04T08:00:00+08:00",
+          "channels": [
+            {
+              "channel": "EMAIL",
+              "status": "ACCEPTED",
+              "attempts": 1,
+              "updatedAt": "2026-12-04T08:00:00+08:00"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "operationId": "D19",
+      "request": {
+        "method": "GET",
+        "path": "/service/v1/d/notifications/mail-demo",
+        "headers": {
+          "Authorization": "Bearer <synthetic-service-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "notificationId": "mail-demo",
+          "eventKey": "mail-event-demo",
+          "status": "FAILED",
+          "updatedAt": "2026-12-04T08:00:00+08:00",
+          "channels": [
+            {
+              "channel": "EMAIL",
+              "status": "FAILED",
+              "attempts": 1,
+              "updatedAt": "2026-12-04T08:00:00+08:00"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "operationId": "M113",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/m1/reports/reservations?roomId=101&seatId=10115&dateFrom=2026-12-04&dateTo=2026-12-04",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "items": [],
+          "page": 1,
+          "size": 20,
+          "hasMore": false
+        }
+      }
+    }
+  ]
+}

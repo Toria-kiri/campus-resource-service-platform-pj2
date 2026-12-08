@@ -9,8 +9,7 @@
         "path": "/api/v1/m1/reservations",
         "headers": {
           "Idempotency-Key": "ui-create-demo-02",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -42,7 +41,7 @@
         "method": "GET",
         "path": "/api/v1/m1/operations/ui-create-demo-02",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {
@@ -67,7 +66,7 @@
         "method": "GET",
         "path": "/api/v1/m1/operations/ui-create-demo-02",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {
@@ -95,7 +94,7 @@
         "method": "GET",
         "path": "/api/v1/m1/reservations/res-demo-01",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {

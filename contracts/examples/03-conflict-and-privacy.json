@@ -8,7 +8,7 @@
         "method": "POST",
         "path": "/service/v1/d/claims",
         "headers": {
-          "Authorization": "<service-credential>",
+          "Authorization": "Bearer <service-credential>",
           "Idempotency-Key": "d-room-demo-01"
         },
         "body": {
@@ -47,7 +47,7 @@
         "method": "GET",
         "path": "/service/v1/d/claims/claim-out-of-scope",
         "headers": {
-          "Authorization": "<service-credential>"
+          "Authorization": "Bearer <service-credential>"
         }
       },
       "response": {

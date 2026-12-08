@@ -9,8 +9,7 @@
         "path": "/api/v1/m1/reservations",
         "headers": {
           "Idempotency-Key": "whole-day-segment-3",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",

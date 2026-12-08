@@ -1,5 +1,5 @@
 {
-  "scenario": "独立失败夹具：普通学生取码、更正越权、他人通知和码格式。只作结构检查，不执行权限实现。",
+  "scenario": "管理员取码越权、P1更正越权及码格式独立失败示例；无他人通知中心操作。",
   "steps": [
     {
       "operationId": "D35",
@@ -7,7 +7,7 @@
         "method": "GET",
         "path": "/api/v1/d/rooms/101/check-in-code",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {
@@ -25,9 +25,8 @@
         "method": "POST",
         "path": "/api/v1/m1/admin/violations/violation-demo/correction",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>",
           "Idempotency-Key": "negative-M117",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "reason": "核实"
@@ -40,27 +39,8 @@
           "message": "仅更正管理员可操作",
           "requestId": "negative-M117"
         }
-      }
-    },
-    {
-      "operationId": "D38",
-      "request": {
-        "method": "POST",
-        "path": "/api/v1/d/notifications/another-notice/read",
-        "headers": {
-          "Cookie": "campus_session=<synthetic-session>",
-          "Idempotency-Key": "negative-D38",
-          "X-CSRF-Token": "<synthetic-csrf>"
-        }
       },
-      "response": {
-        "status": 404,
-        "body": {
-          "code": "NOT_FOUND",
-          "message": "通知不存在或不可见",
-          "requestId": "negative-D38"
-        }
-      }
+      "phase": "P1"
     },
     {
       "operationId": "M108",
@@ -68,9 +48,8 @@
         "method": "POST",
         "path": "/api/v1/m1/reservations/res-demo/check-in",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>",
           "Idempotency-Key": "negative-M108",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "expectedVersion": 1,

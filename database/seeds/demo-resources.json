@@ -1,0 +1,4244 @@
+{
+  "dataset": "SYNTHETIC_DEMO_ONLY",
+  "description": "合成演示数据，不是学校真实座位/插座/楼宇信息；声明式初始化输入，尚无导入程序，不自动部署到生产。",
+  "socketRule": "每室01–20有插座，21–50无插座",
+  "rooms": [
+    {
+      "roomId": "101",
+      "name": "演示自习室101",
+      "building": "演示教学楼1层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "101"
+    },
+    {
+      "roomId": "102",
+      "name": "演示自习室102",
+      "building": "演示教学楼1层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "102"
+    },
+    {
+      "roomId": "103",
+      "name": "演示自习室103",
+      "building": "演示教学楼1层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "103"
+    },
+    {
+      "roomId": "201",
+      "name": "演示自习室201",
+      "building": "演示教学楼2层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "201"
+    },
+    {
+      "roomId": "202",
+      "name": "演示自习室202",
+      "building": "演示教学楼2层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL",
+        "WHOLE_ROOM"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "202"
+    },
+    {
+      "roomId": "203",
+      "name": "演示自习室203",
+      "building": "演示教学楼2层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL",
+        "WHOLE_ROOM"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "203"
+    },
+    {
+      "roomId": "301",
+      "name": "演示自习室301",
+      "building": "演示教学楼3层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL",
+        "WHOLE_ROOM"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "301"
+    },
+    {
+      "roomId": "302",
+      "name": "演示自习室302",
+      "building": "演示教学楼3层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL",
+        "WHOLE_ROOM"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "302"
+    },
+    {
+      "roomId": "303",
+      "name": "演示自习室303",
+      "building": "演示教学楼3层",
+      "capacity": 50,
+      "effectiveCapacity": 50,
+      "purposes": [
+        "PERSONAL",
+        "WHOLE_ROOM"
+      ],
+      "openingWindows": [
+        {
+          "start": "07:00",
+          "end": "22:00"
+        }
+      ],
+      "disabled": false,
+      "archived": false,
+      "version": 1,
+      "code": "303"
+    }
+  ],
+  "seats": [
+    {
+      "seatId": "10101",
+      "roomId": "101",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10102",
+      "roomId": "101",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10103",
+      "roomId": "101",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10104",
+      "roomId": "101",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10105",
+      "roomId": "101",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10106",
+      "roomId": "101",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10107",
+      "roomId": "101",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10108",
+      "roomId": "101",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10109",
+      "roomId": "101",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10110",
+      "roomId": "101",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10111",
+      "roomId": "101",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10112",
+      "roomId": "101",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10113",
+      "roomId": "101",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10114",
+      "roomId": "101",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10115",
+      "roomId": "101",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10116",
+      "roomId": "101",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10117",
+      "roomId": "101",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10118",
+      "roomId": "101",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10119",
+      "roomId": "101",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10120",
+      "roomId": "101",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10121",
+      "roomId": "101",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10122",
+      "roomId": "101",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10123",
+      "roomId": "101",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10124",
+      "roomId": "101",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10125",
+      "roomId": "101",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10126",
+      "roomId": "101",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10127",
+      "roomId": "101",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10128",
+      "roomId": "101",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10129",
+      "roomId": "101",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10130",
+      "roomId": "101",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10131",
+      "roomId": "101",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10132",
+      "roomId": "101",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10133",
+      "roomId": "101",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10134",
+      "roomId": "101",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10135",
+      "roomId": "101",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10136",
+      "roomId": "101",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10137",
+      "roomId": "101",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10138",
+      "roomId": "101",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10139",
+      "roomId": "101",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10140",
+      "roomId": "101",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10141",
+      "roomId": "101",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10142",
+      "roomId": "101",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10143",
+      "roomId": "101",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10144",
+      "roomId": "101",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10145",
+      "roomId": "101",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10146",
+      "roomId": "101",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10147",
+      "roomId": "101",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10148",
+      "roomId": "101",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10149",
+      "roomId": "101",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10150",
+      "roomId": "101",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10201",
+      "roomId": "102",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10202",
+      "roomId": "102",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10203",
+      "roomId": "102",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10204",
+      "roomId": "102",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10205",
+      "roomId": "102",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10206",
+      "roomId": "102",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10207",
+      "roomId": "102",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10208",
+      "roomId": "102",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10209",
+      "roomId": "102",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10210",
+      "roomId": "102",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10211",
+      "roomId": "102",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10212",
+      "roomId": "102",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10213",
+      "roomId": "102",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10214",
+      "roomId": "102",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10215",
+      "roomId": "102",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10216",
+      "roomId": "102",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10217",
+      "roomId": "102",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10218",
+      "roomId": "102",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10219",
+      "roomId": "102",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10220",
+      "roomId": "102",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10221",
+      "roomId": "102",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10222",
+      "roomId": "102",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10223",
+      "roomId": "102",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10224",
+      "roomId": "102",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10225",
+      "roomId": "102",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10226",
+      "roomId": "102",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10227",
+      "roomId": "102",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10228",
+      "roomId": "102",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10229",
+      "roomId": "102",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10230",
+      "roomId": "102",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10231",
+      "roomId": "102",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10232",
+      "roomId": "102",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10233",
+      "roomId": "102",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10234",
+      "roomId": "102",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10235",
+      "roomId": "102",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10236",
+      "roomId": "102",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10237",
+      "roomId": "102",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10238",
+      "roomId": "102",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10239",
+      "roomId": "102",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10240",
+      "roomId": "102",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10241",
+      "roomId": "102",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10242",
+      "roomId": "102",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10243",
+      "roomId": "102",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10244",
+      "roomId": "102",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10245",
+      "roomId": "102",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10246",
+      "roomId": "102",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10247",
+      "roomId": "102",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10248",
+      "roomId": "102",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10249",
+      "roomId": "102",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10250",
+      "roomId": "102",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10301",
+      "roomId": "103",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10302",
+      "roomId": "103",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10303",
+      "roomId": "103",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10304",
+      "roomId": "103",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10305",
+      "roomId": "103",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10306",
+      "roomId": "103",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10307",
+      "roomId": "103",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10308",
+      "roomId": "103",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10309",
+      "roomId": "103",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10310",
+      "roomId": "103",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10311",
+      "roomId": "103",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10312",
+      "roomId": "103",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10313",
+      "roomId": "103",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10314",
+      "roomId": "103",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10315",
+      "roomId": "103",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10316",
+      "roomId": "103",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10317",
+      "roomId": "103",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10318",
+      "roomId": "103",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10319",
+      "roomId": "103",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10320",
+      "roomId": "103",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10321",
+      "roomId": "103",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10322",
+      "roomId": "103",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10323",
+      "roomId": "103",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10324",
+      "roomId": "103",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10325",
+      "roomId": "103",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10326",
+      "roomId": "103",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10327",
+      "roomId": "103",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10328",
+      "roomId": "103",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10329",
+      "roomId": "103",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10330",
+      "roomId": "103",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10331",
+      "roomId": "103",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10332",
+      "roomId": "103",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10333",
+      "roomId": "103",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10334",
+      "roomId": "103",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10335",
+      "roomId": "103",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10336",
+      "roomId": "103",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10337",
+      "roomId": "103",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10338",
+      "roomId": "103",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10339",
+      "roomId": "103",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10340",
+      "roomId": "103",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10341",
+      "roomId": "103",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10342",
+      "roomId": "103",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10343",
+      "roomId": "103",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10344",
+      "roomId": "103",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10345",
+      "roomId": "103",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10346",
+      "roomId": "103",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10347",
+      "roomId": "103",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10348",
+      "roomId": "103",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10349",
+      "roomId": "103",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "10350",
+      "roomId": "103",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20101",
+      "roomId": "201",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20102",
+      "roomId": "201",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20103",
+      "roomId": "201",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20104",
+      "roomId": "201",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20105",
+      "roomId": "201",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20106",
+      "roomId": "201",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20107",
+      "roomId": "201",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20108",
+      "roomId": "201",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20109",
+      "roomId": "201",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20110",
+      "roomId": "201",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20111",
+      "roomId": "201",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20112",
+      "roomId": "201",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20113",
+      "roomId": "201",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20114",
+      "roomId": "201",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20115",
+      "roomId": "201",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20116",
+      "roomId": "201",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20117",
+      "roomId": "201",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20118",
+      "roomId": "201",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20119",
+      "roomId": "201",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20120",
+      "roomId": "201",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20121",
+      "roomId": "201",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20122",
+      "roomId": "201",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20123",
+      "roomId": "201",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20124",
+      "roomId": "201",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20125",
+      "roomId": "201",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20126",
+      "roomId": "201",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20127",
+      "roomId": "201",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20128",
+      "roomId": "201",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20129",
+      "roomId": "201",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20130",
+      "roomId": "201",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20131",
+      "roomId": "201",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20132",
+      "roomId": "201",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20133",
+      "roomId": "201",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20134",
+      "roomId": "201",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20135",
+      "roomId": "201",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20136",
+      "roomId": "201",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20137",
+      "roomId": "201",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20138",
+      "roomId": "201",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20139",
+      "roomId": "201",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20140",
+      "roomId": "201",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20141",
+      "roomId": "201",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20142",
+      "roomId": "201",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20143",
+      "roomId": "201",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20144",
+      "roomId": "201",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20145",
+      "roomId": "201",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20146",
+      "roomId": "201",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20147",
+      "roomId": "201",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20148",
+      "roomId": "201",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20149",
+      "roomId": "201",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20150",
+      "roomId": "201",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20201",
+      "roomId": "202",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20202",
+      "roomId": "202",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20203",
+      "roomId": "202",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20204",
+      "roomId": "202",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20205",
+      "roomId": "202",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20206",
+      "roomId": "202",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20207",
+      "roomId": "202",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20208",
+      "roomId": "202",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20209",
+      "roomId": "202",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20210",
+      "roomId": "202",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20211",
+      "roomId": "202",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20212",
+      "roomId": "202",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20213",
+      "roomId": "202",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20214",
+      "roomId": "202",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20215",
+      "roomId": "202",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20216",
+      "roomId": "202",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20217",
+      "roomId": "202",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20218",
+      "roomId": "202",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20219",
+      "roomId": "202",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20220",
+      "roomId": "202",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20221",
+      "roomId": "202",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20222",
+      "roomId": "202",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20223",
+      "roomId": "202",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20224",
+      "roomId": "202",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20225",
+      "roomId": "202",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20226",
+      "roomId": "202",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20227",
+      "roomId": "202",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20228",
+      "roomId": "202",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20229",
+      "roomId": "202",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20230",
+      "roomId": "202",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20231",
+      "roomId": "202",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20232",
+      "roomId": "202",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20233",
+      "roomId": "202",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20234",
+      "roomId": "202",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20235",
+      "roomId": "202",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20236",
+      "roomId": "202",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20237",
+      "roomId": "202",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20238",
+      "roomId": "202",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20239",
+      "roomId": "202",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20240",
+      "roomId": "202",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20241",
+      "roomId": "202",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20242",
+      "roomId": "202",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20243",
+      "roomId": "202",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20244",
+      "roomId": "202",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20245",
+      "roomId": "202",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20246",
+      "roomId": "202",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20247",
+      "roomId": "202",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20248",
+      "roomId": "202",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20249",
+      "roomId": "202",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20250",
+      "roomId": "202",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20301",
+      "roomId": "203",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20302",
+      "roomId": "203",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20303",
+      "roomId": "203",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20304",
+      "roomId": "203",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20305",
+      "roomId": "203",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20306",
+      "roomId": "203",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20307",
+      "roomId": "203",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20308",
+      "roomId": "203",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20309",
+      "roomId": "203",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20310",
+      "roomId": "203",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20311",
+      "roomId": "203",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20312",
+      "roomId": "203",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20313",
+      "roomId": "203",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20314",
+      "roomId": "203",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20315",
+      "roomId": "203",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20316",
+      "roomId": "203",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20317",
+      "roomId": "203",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20318",
+      "roomId": "203",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20319",
+      "roomId": "203",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20320",
+      "roomId": "203",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20321",
+      "roomId": "203",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20322",
+      "roomId": "203",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20323",
+      "roomId": "203",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20324",
+      "roomId": "203",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20325",
+      "roomId": "203",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20326",
+      "roomId": "203",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20327",
+      "roomId": "203",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20328",
+      "roomId": "203",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20329",
+      "roomId": "203",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20330",
+      "roomId": "203",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20331",
+      "roomId": "203",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20332",
+      "roomId": "203",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20333",
+      "roomId": "203",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20334",
+      "roomId": "203",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20335",
+      "roomId": "203",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20336",
+      "roomId": "203",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20337",
+      "roomId": "203",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20338",
+      "roomId": "203",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20339",
+      "roomId": "203",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20340",
+      "roomId": "203",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20341",
+      "roomId": "203",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20342",
+      "roomId": "203",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20343",
+      "roomId": "203",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20344",
+      "roomId": "203",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20345",
+      "roomId": "203",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20346",
+      "roomId": "203",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20347",
+      "roomId": "203",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20348",
+      "roomId": "203",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20349",
+      "roomId": "203",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "20350",
+      "roomId": "203",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30101",
+      "roomId": "301",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30102",
+      "roomId": "301",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30103",
+      "roomId": "301",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30104",
+      "roomId": "301",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30105",
+      "roomId": "301",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30106",
+      "roomId": "301",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30107",
+      "roomId": "301",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30108",
+      "roomId": "301",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30109",
+      "roomId": "301",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30110",
+      "roomId": "301",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30111",
+      "roomId": "301",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30112",
+      "roomId": "301",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30113",
+      "roomId": "301",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30114",
+      "roomId": "301",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30115",
+      "roomId": "301",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30116",
+      "roomId": "301",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30117",
+      "roomId": "301",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30118",
+      "roomId": "301",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30119",
+      "roomId": "301",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30120",
+      "roomId": "301",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30121",
+      "roomId": "301",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30122",
+      "roomId": "301",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30123",
+      "roomId": "301",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30124",
+      "roomId": "301",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30125",
+      "roomId": "301",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30126",
+      "roomId": "301",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30127",
+      "roomId": "301",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30128",
+      "roomId": "301",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30129",
+      "roomId": "301",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30130",
+      "roomId": "301",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30131",
+      "roomId": "301",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30132",
+      "roomId": "301",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30133",
+      "roomId": "301",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30134",
+      "roomId": "301",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30135",
+      "roomId": "301",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30136",
+      "roomId": "301",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30137",
+      "roomId": "301",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30138",
+      "roomId": "301",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30139",
+      "roomId": "301",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30140",
+      "roomId": "301",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30141",
+      "roomId": "301",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30142",
+      "roomId": "301",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30143",
+      "roomId": "301",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30144",
+      "roomId": "301",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30145",
+      "roomId": "301",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30146",
+      "roomId": "301",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30147",
+      "roomId": "301",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30148",
+      "roomId": "301",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30149",
+      "roomId": "301",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30150",
+      "roomId": "301",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30201",
+      "roomId": "302",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30202",
+      "roomId": "302",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30203",
+      "roomId": "302",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30204",
+      "roomId": "302",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30205",
+      "roomId": "302",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30206",
+      "roomId": "302",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30207",
+      "roomId": "302",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30208",
+      "roomId": "302",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30209",
+      "roomId": "302",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30210",
+      "roomId": "302",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30211",
+      "roomId": "302",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30212",
+      "roomId": "302",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30213",
+      "roomId": "302",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30214",
+      "roomId": "302",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30215",
+      "roomId": "302",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30216",
+      "roomId": "302",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30217",
+      "roomId": "302",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30218",
+      "roomId": "302",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30219",
+      "roomId": "302",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30220",
+      "roomId": "302",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30221",
+      "roomId": "302",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30222",
+      "roomId": "302",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30223",
+      "roomId": "302",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30224",
+      "roomId": "302",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30225",
+      "roomId": "302",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30226",
+      "roomId": "302",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30227",
+      "roomId": "302",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30228",
+      "roomId": "302",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30229",
+      "roomId": "302",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30230",
+      "roomId": "302",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30231",
+      "roomId": "302",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30232",
+      "roomId": "302",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30233",
+      "roomId": "302",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30234",
+      "roomId": "302",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30235",
+      "roomId": "302",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30236",
+      "roomId": "302",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30237",
+      "roomId": "302",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30238",
+      "roomId": "302",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30239",
+      "roomId": "302",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30240",
+      "roomId": "302",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30241",
+      "roomId": "302",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30242",
+      "roomId": "302",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30243",
+      "roomId": "302",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30244",
+      "roomId": "302",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30245",
+      "roomId": "302",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30246",
+      "roomId": "302",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30247",
+      "roomId": "302",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30248",
+      "roomId": "302",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30249",
+      "roomId": "302",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30250",
+      "roomId": "302",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30301",
+      "roomId": "303",
+      "code": "01",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30302",
+      "roomId": "303",
+      "code": "02",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30303",
+      "roomId": "303",
+      "code": "03",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30304",
+      "roomId": "303",
+      "code": "04",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30305",
+      "roomId": "303",
+      "code": "05",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30306",
+      "roomId": "303",
+      "code": "06",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30307",
+      "roomId": "303",
+      "code": "07",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30308",
+      "roomId": "303",
+      "code": "08",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30309",
+      "roomId": "303",
+      "code": "09",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30310",
+      "roomId": "303",
+      "code": "10",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30311",
+      "roomId": "303",
+      "code": "11",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30312",
+      "roomId": "303",
+      "code": "12",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30313",
+      "roomId": "303",
+      "code": "13",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30314",
+      "roomId": "303",
+      "code": "14",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30315",
+      "roomId": "303",
+      "code": "15",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30316",
+      "roomId": "303",
+      "code": "16",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30317",
+      "roomId": "303",
+      "code": "17",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30318",
+      "roomId": "303",
+      "code": "18",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30319",
+      "roomId": "303",
+      "code": "19",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30320",
+      "roomId": "303",
+      "code": "20",
+      "hasSocket": true,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30321",
+      "roomId": "303",
+      "code": "21",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30322",
+      "roomId": "303",
+      "code": "22",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30323",
+      "roomId": "303",
+      "code": "23",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30324",
+      "roomId": "303",
+      "code": "24",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30325",
+      "roomId": "303",
+      "code": "25",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30326",
+      "roomId": "303",
+      "code": "26",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30327",
+      "roomId": "303",
+      "code": "27",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30328",
+      "roomId": "303",
+      "code": "28",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30329",
+      "roomId": "303",
+      "code": "29",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30330",
+      "roomId": "303",
+      "code": "30",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30331",
+      "roomId": "303",
+      "code": "31",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30332",
+      "roomId": "303",
+      "code": "32",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30333",
+      "roomId": "303",
+      "code": "33",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30334",
+      "roomId": "303",
+      "code": "34",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30335",
+      "roomId": "303",
+      "code": "35",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30336",
+      "roomId": "303",
+      "code": "36",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30337",
+      "roomId": "303",
+      "code": "37",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30338",
+      "roomId": "303",
+      "code": "38",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30339",
+      "roomId": "303",
+      "code": "39",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30340",
+      "roomId": "303",
+      "code": "40",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30341",
+      "roomId": "303",
+      "code": "41",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30342",
+      "roomId": "303",
+      "code": "42",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30343",
+      "roomId": "303",
+      "code": "43",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30344",
+      "roomId": "303",
+      "code": "44",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30345",
+      "roomId": "303",
+      "code": "45",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30346",
+      "roomId": "303",
+      "code": "46",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30347",
+      "roomId": "303",
+      "code": "47",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30348",
+      "roomId": "303",
+      "code": "48",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30349",
+      "roomId": "303",
+      "code": "49",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "seatId": "30350",
+      "roomId": "303",
+      "code": "50",
+      "hasSocket": false,
+      "disabled": false,
+      "archived": false,
+      "version": 1
+    }
+  ]
+}

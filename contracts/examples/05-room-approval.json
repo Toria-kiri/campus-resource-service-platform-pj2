@@ -9,8 +9,7 @@
         "path": "/api/v1/m2/applications",
         "headers": {
           "Idempotency-Key": "ui-app-demo-01",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "roomId": "101",
@@ -55,8 +54,7 @@
         "path": "/api/v1/m2/applications/app-demo-01/decisions",
         "headers": {
           "Idempotency-Key": "approve-demo-02",
-          "Cookie": "campus_session=<synthetic-session>",
-          "X-CSRF-Token": "<synthetic-csrf>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         },
         "body": {
           "expectedVersion": 2,
@@ -91,7 +89,7 @@
         "method": "GET",
         "path": "/api/v1/m2/applications/app-demo-01",
         "headers": {
-          "Cookie": "campus_session=<synthetic-session>"
+          "Authorization": "Bearer <synthetic-user-credential>"
         }
       },
       "response": {
