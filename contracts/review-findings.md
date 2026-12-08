@@ -1,6 +1,6 @@
 # 2026-12-04同步与兼容检查记录
 
-用户明确决定已落实为业务依据，不再按旧U问题阻塞。完整差异见[课程对照](../docs/requirements/decisions-2026-12-04.md)、[ADR-0005](../docs/adr/0005-public-layer-and-business-baseline.md)。原始回答见[历史快照](../docs/requirements/history/contract-answers-before-2026-12-04.md)，旧个人记录不冒充全组签字。
+用户明确决定已落实为业务依据，不再按旧U问题阻塞。完整差异见[课程对照](../docs/decisions/decisions-2026-12-04.md)、[ADR-0005](../docs/adr/0005-public-layer-and-business-baseline.md)。原始回答见[历史快照](../docs/archive/requirements/contract-answers-before-2026-12-04.md)，旧个人记录不冒充全组签字。
 
 ## 修订
 

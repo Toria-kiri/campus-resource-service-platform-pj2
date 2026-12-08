@@ -1,8 +1,10 @@
 # 验证组织
 
-2026-12-08补充：main已包含M3业务测试，旧“只有健康测试”是初始状态。INIT-003新增[test_foundation.py](test_foundation.py)，使用真实隔离SQLite、SQL故障注入及真实回环HTTP，覆盖迁移/初始化/配置/生产拦截。任务证据见[INIT-003](../docs/requirements/INIT-003-common-foundation.md)。原CI的pytest自动发现，无新依赖；原M3的D替身不作为真实D联调证明。
+D 查询、分页、插座筛选和错误处理测试放在模块内的 [test_queries.py](../backend/modules/d/tests/test_queries.py)。本目录的 [test_d_queries_http.py](test_d_queries_http.py)负责独立 D 进程的真实 HTTP 检查、响应字段契约检查和隔离入口保护；[test_foundation.py](test_foundation.py)保留公共基础及数据库迁移验证。手动步骤和证据见[查询任务](../docs/tasks/D-DATA-query.md)。[d_query_sandbox.py](d_query_sandbox.py)是网络检查配套的身份替身，不是 M2 身份服务，生产入口不导入它。
 
-pytest包含M1/M2/M3健康及M3业务测试，新增D基础真实数据库/网络测试；预约等[完整业务验收](../docs/requirements/acceptance-2026-12-04.md)未因此全部完成。模块测试随代码，tests放契约、真实网络集成、端到端和迁移测试。
+2026-12-08补充：main已包含M3业务测试，旧“只有健康测试”是初始状态。INIT-003新增[test_foundation.py](test_foundation.py)，使用真实隔离SQLite、SQL故障注入及真实回环HTTP，覆盖迁移/初始化/配置/生产拦截。任务证据见[INIT-003](../docs/tasks/INIT-003-common-foundation.md)。原CI的pytest自动发现，无新依赖；原M3的D替身不作为真实D联调证明。
+
+pytest包含M1/M2/M3健康及M3业务测试，新增D基础真实数据库/网络测试；预约等[完整业务验收](../docs/acceptance/acceptance-2026-12-04.md)未因此全部完成。模块测试随代码，tests放契约、真实网络集成、端到端和迁移测试。
 
 重点：09:14:59可签、09:15:00/01拒绝；默认4上限可调只影响新约；可配开放时间、立即教室停用不违约/邮件；历史再约和管理记录查询；450席180插座演示数据；邮件发送前复查、单席维修、维修可信历史晚到撤销误记、月资格和在途清理、同资源并发和网络失败恢复。无院系预约限制、人数统计、站内信/双渠道、CSRF或人工更正首版要求。
 

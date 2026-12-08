@@ -1,4 +1,4 @@
-"""D process liveness and foundation database readiness, not business readiness."""
+"""D status and master-data queries; real identity integration is still pending."""
 
 import sqlite3
 from contextlib import asynccontextmanager
@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from backend.modules.d.query_api import install_queries
 from backend.runtime.config import Settings
 from database.migrate import CodeVersionTooOld, MigrationError, check_ready
 
@@ -17,6 +18,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="D Foundation", lifespan=lifespan)
+install_queries(app)
 
 
 @app.get("/health")

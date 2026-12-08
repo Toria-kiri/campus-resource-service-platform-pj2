@@ -6,7 +6,7 @@
 
 状态：本文件为需求同步权威来源，包含成员答复、保留意见及尚待确认事项；不能把空白答案或个人建议视为正式评审通过。整理日期：2026-11-26。任务 ID：待团队登记。
 
-来源：[整合需求草案](../integrated-requirements.md)全文、[M1 评审稿](../M1-requirements.md)、[M2 评审稿](../M2-requirements.md)、[M3 评审稿](../M3-requirements.md)、[课程需求索引](../README.md)、[根 README](../../../README.md)、[项目规则](../../../AGENTS.md)、[契约说明](../../../contracts/README.md)、[ADR-0001](../../adr/0001-repository-boundaries.md)及[ADR-0002](../../adr/0002-python-environment-and-ci.md)。课程差异依据仓库索引整理，本次未重新逐页核验任务书 PDF；涉及课程要求调整，应回查原文，必要时向教师澄清。
+来源：[整合需求草案](../../requirements/integrated-requirements.md)全文、[M1 评审稿](../../requirements/M1-requirements.md)、[M2 评审稿](../../requirements/M2-requirements.md)、[M3 评审稿](../../requirements/M3-requirements.md)、[课程需求索引](../../requirements/README.md)、[根 README](../../../README.md)、[项目规则](../../../AGENTS.md)、[契约说明](../../../contracts/README.md)、[ADR-0001](../../adr/0001-repository-boundaries.md)及[ADR-0002](../../adr/0002-python-environment-and-ci.md)。课程差异依据仓库索引整理，本次未重新逐页核验任务书 PDF；涉及课程要求调整，应回查原文，必要时向教师澄清。
 
 ## 2026-11-29 同步授权与补充澄清
 
@@ -166,7 +166,7 @@
 
 **M2 填写意见**　首轮采用按教室范围授权的两级人工审批，并按上述边界验收权限隔离、跨日申请窗口和审批超时。权限口径待与 D 共同确认。
 
-M2 填写人：陈赵润。填写日期：2026-11-28。评审人：____。同步位置：[M2-R01～R06、R09～R11、§10.3 及验收用例](../M2-requirements.md)、[整合需求 Q05](../integrated-requirements.md)。
+M2 填写人：陈赵润。填写日期：2026-11-28。评审人：____。同步位置：[M2-R01～R06、R09～R11、§10.3 及验收用例](../../requirements/M2-requirements.md)、[整合需求 Q05](../../requirements/integrated-requirements.md)。
 
 ### S02-M2 整室申请流程和输入规则是否接受？（原 S02 的 M2 部分）
 
@@ -180,7 +180,7 @@ M2 填写人：陈赵润。填写日期：2026-11-28。评审人：____。同步
 
 **M2 填写意见**　首轮保留待审不占用、本人按阶段撤销及上述表单限制。批准与撤销均以对应占用操作的确认结果为准。
 
-M2 填写人：陈赵润。填写日期：2026-11-28。评审人：____。同步位置：[M2-F03/F05/F06、R08～R14、R20 及验收用例](../M2-requirements.md)、[整合需求第 3 节](../integrated-requirements.md)。
+M2 填写人：陈赵润。填写日期：2026-11-28。评审人：____。同步位置：[M2-F03/F05/F06、R08～R14、R20 及验收用例](../../requirements/M2-requirements.md)、[整合需求第 3 节](../../requirements/integrated-requirements.md)。
 
 ## 三、M3 物业报修工单
 

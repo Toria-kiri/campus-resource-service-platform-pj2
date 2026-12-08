@@ -38,16 +38,16 @@
 | [contracts/traceability.md](../../contracts/traceability.md) | 修改 | 1 | M2需求、Q05、T边界追踪及新示例入口 |
 | [contracts/validation.md](../../contracts/validation.md) | 修改 | 1 | 更新12组/44次结构校验及11个日期例/10个申请快照的记录 |
 | [contracts/workflows/resource-operations.md](../../contracts/workflows/resource-operations.md) | 修改 | 18 | 跨截止的核实、清理和过期协议改为finalizeBefore |
-| [docs/adr/0003-unified-resource-ownership.md](../../docs/adr/0003-unified-resource-ownership.md) | 修改 | 34 | 历史ADR保留，新增0004关联/索引 |
-| [docs/adr/0004-m2-calendar-booking-window.md](../../docs/adr/0004-m2-calendar-booking-window.md) | 新增 | 1 | 新决策，含候选比较、用户进一步确认、兼容与验收 |
-| [docs/adr/README.md](../../docs/adr/README.md) | 修改 | 4 | 历史ADR保留，新增0004关联/索引 |
-| [docs/architecture/data-ownership.md](../../docs/architecture/data-ownership.md) | 修改 | 1 | 日期错峰职责、持久化日期/成功时刻、D确认上界及公示，保留原子保护 |
-| [docs/architecture/module-boundaries.md](../../docs/architecture/module-boundaries.md) | 修改 | 1 | 日期错峰职责、持久化日期/成功时刻、D确认上界及公示，保留原子保护 |
-| [docs/requirements/M1-requirements.md](../../docs/requirements/M1-requirements.md) | 修改 | 231 | R17说明个人开放时从D公示已确认整室占用 |
-| [docs/requirements/M2-requirements.md](../../docs/requirements/M2-requirements.md) | 修改 | 1 | V0.2；R06/R10/R11、状态表、P0范围、参数表及T05/T16/T22同步 |
-| [docs/requirements/README.md](../../docs/requirements/README.md) | 修改 | 20 | 跨模块整室预约的时间窗口与公示追踪 |
-| [docs/requirements/integrated-requirements.md](../../docs/requirements/integrated-requirements.md) | 修改 | 1 | M2日期窗口、终审/过期、Q05、冲突风险与来源版本同步 |
-| [docs/requirements/requirements_confirm.md](../../docs/requirements/requirements_confirm.md) | 修改 | 14 | 新增12月1日权威补充，替换Q05旧窗口与审批截止答复 |
+| [docs/adr/0003-unified-resource-ownership.md](../adr/0003-unified-resource-ownership.md) | 修改 | 34 | 历史ADR保留，新增0004关联/索引 |
+| [docs/adr/0004-m2-calendar-booking-window.md](../adr/0004-m2-calendar-booking-window.md) | 新增 | 1 | 新决策，含候选比较、用户进一步确认、兼容与验收 |
+| [docs/adr/README.md](../adr/README.md) | 修改 | 4 | 历史ADR保留，新增0004关联/索引 |
+| [docs/architecture/data-ownership.md](../architecture/data-ownership.md) | 修改 | 1 | 日期错峰职责、持久化日期/成功时刻、D确认上界及公示，保留原子保护 |
+| [docs/architecture/module-boundaries.md](../architecture/module-boundaries.md) | 修改 | 1 | 日期错峰职责、持久化日期/成功时刻、D确认上界及公示，保留原子保护 |
+| [docs/requirements/M1-requirements.md](../requirements/M1-requirements.md) | 修改 | 231 | R17说明个人开放时从D公示已确认整室占用 |
+| [docs/requirements/M2-requirements.md](../requirements/M2-requirements.md) | 修改 | 1 | V0.2；R06/R10/R11、状态表、P0范围、参数表及T05/T16/T22同步 |
+| [docs/requirements/README.md](../requirements/README.md) | 修改 | 20 | 跨模块整室预约的时间窗口与公示追踪 |
+| [docs/requirements/integrated-requirements.md](../requirements/integrated-requirements.md) | 修改 | 1 | M2日期窗口、终审/过期、Q05、冲突风险与来源版本同步 |
+| [docs/decisions/requirements_confirm.md](requirements_confirm.md) | 修改 | 14 | 新增12月1日权威补充，替换Q05旧窗口与审批截止答复 |
 | [tests/README.md](../../tests/README.md) | 修改 | 4 | 验证方向增加校园日期/22点边界 |
 
 ## 3. 完整逐文件差异
@@ -61,10 +61,10 @@ M2功能范围及草案版本说明同步。
 +++ 任务后/README.md
 @@ -8,14 +8,14 @@
 
- 已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。预约、审批、报修及 D 业务均未实现；没有数据库表、迁移、Docker 或部署配置。验证证据见 [INIT-002 任务记录](docs/requirements/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
+ 已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。预约、审批、报修及 D 业务均未实现；没有数据库表、迁移、Docker 或部署配置。验证证据见 [INIT-002 任务记录](../requirements/docs/tasks/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
 
--已整理 [统一接口契约草案](contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.1.0-draft`，待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
-+已整理 [统一接口契约草案](contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.2.0-draft`（2026-12-01 M2日期窗口与确认截止修订），待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
+-已整理 [统一接口契约草案](../requirements/contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.1.0-draft`，待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
++已整理 [统一接口契约草案](../requirements/contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.2.0-draft`（2026-12-01 M2日期窗口与确认截止修订），待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
 
  ## 功能范围
 
@@ -87,7 +87,7 @@ M2日期窗口与确认截止摘要同步。
 +++ 任务后/backend/modules/m2/README.md
 @@ -2,6 +2,6 @@
 
- 需求详见 [M2 需求](../../../docs/requirements/M2-requirements.md)，答复以 [需求确认文件](../../../docs/requirements/requirements_confirm.md) 为权威。
+ 需求详见 [M2 需求](../../../docs/requirements/M2-requirements.md)，答复以 [需求确认文件](../../../docs/decisions/requirements_confirm.md) 为权威。
 
 -负责按教室授权的申请、两级隔离审批、超时、撤销和历史。创建采用滚动提前 2–336 小时、单次 1–8 小时和半小时边界；每级最多 24 小时且不晚于开始。待审不占用，终审向 D 请求整室占用，D 与本地记录均确认才批准。开始后不提供本人提前结束。停用时更新自身业务并请求 D 仅释放本申请。
 +负责按教室授权的申请、两级隔离审批、超时、撤销和历史。创建仅限受理日期后第3～7天（含两端），按Asia/Shanghai日期，不按小时；单次1–8小时和半小时边界。每级最多24小时，且终审和D占用确认必须严格早于使用日前一天22:00；确认中跨截止先安全清理再过期，迟到成功不补批。待审不占用，终审向 D 请求整室占用，D 与本地记录均确认才批准。开始后不提供本人提前结束。停用时更新自身业务并请求 D 仅释放本申请。
@@ -111,9 +111,9 @@ M2日期窗口与确认截止摘要同步。
  请按以下顺序阅读：
 
 @@ -12,6 +12,10 @@
- 6. [请求响应示例](examples/README.md)、[需求追踪](traceability.md)、[评审清单](review-checklist.md)、[静态验证记录](validation.md)。
+ 6. [请求响应示例](../requirements/examples/README.md)、[需求追踪](../requirements/traceability.md)、[评审清单](../requirements/review-checklist.md)、[静态验证记录](../requirements/validation.md)。
 
- [operation-catalog.json](operation-catalog.json) 为机器可读清单；operationId与OpenAPI及追踪表对应，不能用清单代替字段和时序协议。相对路径只说明逻辑模块边界，不代表同一主机/网关或已经确定四套服务。
+ [operation-catalog.json](../requirements/operation-catalog.json) 为机器可读清单；operationId与OpenAPI及追踪表对应，不能用清单代替字段和时序协议。相对路径只说明逻辑模块边界，不代表同一主机/网关或已经确定四套服务。
 +
 +## 2026-12-01修订兼容性
 +
@@ -133,8 +133,8 @@ M2日期窗口与确认截止摘要同步。
 @@ -1,6 +1,6 @@
  # 共同接口规范（草案）
 
--版本：0.1.0-draft；日期：2026-11-29。先读 [接口清单](interface-inventory.md) 和 [未决问题](open-questions.md)。业务规则来自 [需求确认文件](../docs/requirements/requirements_confirm.md) 及补充澄清；URL、字段、状态码、分页、版本控制均为本次技术提案，待提供方/调用方共同评审。尚无业务端点、数据库或集成运行证据。
-+版本：0.2.0-draft；日期：2026-12-01。先读 [接口清单](interface-inventory.md) 和 [未决问题](open-questions.md)。业务规则来自 [需求确认文件](../docs/requirements/requirements_confirm.md) 及补充澄清；URL、字段、状态码、分页、版本控制均为本次技术提案，待提供方/调用方共同评审。尚无业务端点、数据库或集成运行证据。
+-版本：0.1.0-draft；日期：2026-11-29。先读 [接口清单](../requirements/interface-inventory.md) 和 [未决问题](../requirements/open-questions.md)。业务规则来自 [需求确认文件](../docs/decisions/requirements_confirm.md) 及补充澄清；URL、字段、状态码、分页、版本控制均为本次技术提案，待提供方/调用方共同评审。尚无业务端点、数据库或集成运行证据。
++版本：0.2.0-draft；日期：2026-12-01。先读 [接口清单](../requirements/interface-inventory.md) 和 [未决问题](../requirements/open-questions.md)。业务规则来自 [需求确认文件](../docs/decisions/requirements_confirm.md) 及补充澄清；URL、字段、状态码、分页、版本控制均为本次技术提案，待提供方/调用方共同评审。尚无业务端点、数据库或集成运行证据。
 
  ## 1. 表达形式与唯一依据
 
@@ -158,9 +158,9 @@ M2日期窗口与确认截止摘要同步。
 
  ## 7. 范围与审查
 
- 健康接口继续遵守 [health.md](health.md)，包括原有未认证200/405/404行为，不被新业务错误结构覆盖。后台违约、审批超时、工单超时和通知恢复不暴露普通用户触发接口。M3同一管理员可具备两项权限但不能验收本人参与的维修；组合验收/安全确认仍分别保存事实。
+ 健康接口继续遵守 [health.md](../requirements/health.md)，包括原有未认证200/405/404行为，不被新业务错误结构覆盖。后台违约、审批超时、工单超时和通知恢复不暴露普通用户触发接口。M3同一管理员可具备两项权限但不能验收本人参与的维修；组合验收/安全确认仍分别保存事实。
 
- 契约只为后续实现提供输入。具体来源版本、关闭屏障、回调协议是待评审技术方案；未达成安全保证前保持对应能力未冻结，不能以mock显示成功替代。未答隐私、主数据、身份或通知政策回填 [未决问题](open-questions.md)，不要自行创建数据库、发布或编写业务实现。
+ 契约只为后续实现提供输入。具体来源版本、关闭屏障、回调协议是待评审技术方案；未达成安全保证前保持对应能力未冻结，不能以mock显示成功替代。未答隐私、主数据、身份或通知政策回填 [未决问题](../requirements/open-questions.md)，不要自行创建数据库、发布或编写业务实现。
 +
 +
 +## 8. 2026-12-01 M2草案兼容变化
@@ -1083,7 +1083,7 @@ M2日期窗口与确认截止摘要同步。
  校验区分结构与业务：09:16签到的请求结构合法，因服务端时间被拒；评分0的请求结构非法，requestSchemaExpectedValid=false；其余请求应通过结构校验。跨字段的审批阶段、角色、重叠、时区换算与幂等保证仍须真实实现后的行为测试。未决协议的示例只是待评审方案，不能作为已批准政策。
 +
 +
-+2026-12-01新增：[M2日期窗口边界](11-m2-calendar-window.json)（11个独立夹具）与 [M2终审及D确认截止](12-m2-confirmation-cutoff.json)（7次独立请求响应）。05整室审批场景改为11月27日申请11月30日；03冲突场景明确为异常/旧数据防护，不把正常日期错峰重新解释为会挤占个人预约。12中的原APPROVED晚到查询与未知清理后EXPIRED是不同夹具，不是同一记录先过期又复活。
++2026-12-01新增：[M2日期窗口边界](../requirements/11-m2-calendar-window.json)（11个独立夹具）与 [M2终审及D确认截止](../requirements/12-m2-confirmation-cutoff.json)（7次独立请求响应）。05整室审批场景改为11月27日申请11月30日；03冲突场景明确为异常/旧数据防护，不把正常日期错峰重新解释为会挤占个人预约。12中的原APPROVED晚到查询与未知清理后EXPIRED是不同夹具，不是同一记录先过期又复活。
 ```
 
 ### contracts/interface-inventory.md
@@ -1096,10 +1096,10 @@ M2日期窗口与确认截止摘要同步。
 @@ -1,6 +1,6 @@
  # 接口清单（先评审此清单，再读详细契约）
 
--版本：0.1.0-draft，2026-11-29；任务标识 CONTRACT-DRAFT-001（本草案标识，团队任务登记待补）。所有路径、operationId、分页/版本/鉴权载荷都是待共同评审的接口提案，不是已实现端点。需求依据为 [确认文件及补充澄清](../docs/requirements/requirements_confirm.md)，其次为 M1/M2/M3 和整合需求。相冲突的旧资源链路不沿用。
-+版本：0.2.0-draft，2026-12-01；任务标识 CONTRACT-DRAFT-001（本草案标识，团队任务登记待补）。所有路径、operationId、分页/版本/鉴权载荷都是待共同评审的接口提案，不是已实现端点。需求依据为 [确认文件及补充澄清](../docs/requirements/requirements_confirm.md)，其次为 M1/M2/M3 和整合需求。相冲突的旧资源链路不沿用。
+-版本：0.1.0-draft，2026-11-29；任务标识 CONTRACT-DRAFT-001（本草案标识，团队任务登记待补）。所有路径、operationId、分页/版本/鉴权载荷都是待共同评审的接口提案，不是已实现端点。需求依据为 [确认文件及补充澄清](../docs/decisions/requirements_confirm.md)，其次为 M1/M2/M3 和整合需求。相冲突的旧资源链路不沿用。
++版本：0.2.0-draft，2026-12-01；任务标识 CONTRACT-DRAFT-001（本草案标识，团队任务登记待补）。所有路径、operationId、分页/版本/鉴权载荷都是待共同评审的接口提案，不是已实现端点。需求依据为 [确认文件及补充澄清](../docs/decisions/requirements_confirm.md)，其次为 M1/M2/M3 和整合需求。相冲突的旧资源链路不沿用。
 
- 先读 [未决问题](open-questions.md)，再评审下表。`Uxx` 表示启用相关行为前必须解决的依赖，不表示可以默认放行。U01 认证及 U09 版本/部署为全体操作共同依赖，表中只列附加或重点依赖，完整标记见 OpenAPI。没有附加 U 标记也不表示接口已冻结；所有接口均待提供方/调用方人工评审。P1 仅保留交付范围，不能作为 P0 已交付能力。
+ 先读 [未决问题](../requirements/open-questions.md)，再评审下表。`Uxx` 表示启用相关行为前必须解决的依赖，不表示可以默认放行。U01 认证及 U09 版本/部署为全体操作共同依赖，表中只列附加或重点依赖，完整标记见 OpenAPI。没有附加 U 标记也不表示接口已冻结；所有接口均待提供方/调用方人工评审。P1 仅保留交付范围，不能作为 P0 已交付能力。
 
 ```
 
@@ -1561,8 +1561,8 @@ M2需求、Q05、T边界追踪及新示例入口。
 @@ -1,6 +1,6 @@
  # 需求—接口—协议—验收追踪
 
--版本0.1.0-draft；日期2026-11-29。状态均为草案待评审/待实现/待验证，没有代码位置、PR、运行证据或成员审查结论。提供方/调用方见 [接口清单](interface-inventory.md)。自动生成的交叉引用不是测试通过证据。
-+版本0.2.0-draft；日期2026-12-01。状态均为草案待评审/待实现/待验证，没有代码位置、PR、运行证据或成员审查结论。提供方/调用方见 [接口清单](interface-inventory.md)。自动生成的交叉引用不是测试通过证据。
+-版本0.1.0-draft；日期2026-11-29。状态均为草案待评审/待实现/待验证，没有代码位置、PR、运行证据或成员审查结论。提供方/调用方见 [接口清单](../requirements/interface-inventory.md)。自动生成的交叉引用不是测试通过证据。
++版本0.2.0-draft；日期2026-12-01。状态均为草案待评审/待实现/待验证，没有代码位置、PR、运行证据或成员审查结论。提供方/调用方见 [接口清单](../requirements/interface-inventory.md)。自动生成的交叉引用不是测试通过证据。
 
  ## 1. 业务需求逐项覆盖
 
@@ -1605,7 +1605,7 @@ M2需求、Q05、T边界追踪及新示例入口。
  - 后续实现中每项需求补充代码/PR/契约测试/真实集成证据；AI草案不替代人工验收。
 +
 +
-+2026-12-01新增边界证据为静态示例：[日期窗口](examples/11-m2-calendar-window.json)、[终审/D确认截止](examples/12-m2-confirmation-cutoff.json)。对应M2-T05/T16/T22及C02/C03/C09；示例通过不表示真实网络或业务已实现。新决定见 [ADR-0004](../docs/adr/0004-m2-calendar-booking-window.md)。
++2026-12-01新增边界证据为静态示例：[日期窗口](../requirements/examples/11-m2-calendar-window.json)、[终审/D确认截止](../requirements/examples/12-m2-confirmation-cutoff.json)。对应M2-T05/T16/T22及C02/C03/C09；示例通过不表示真实网络或业务已实现。新决定见 [ADR-0004](../docs/adr/0004-m2-calendar-booking-window.md)。
 ```
 
 ### contracts/validation.md
@@ -1621,7 +1621,7 @@ M2需求、Q05、T边界追踪及新示例入口。
 -日期：2026-11-29。本文件仅记录契约文档结构、引用和合成示例检查，不是业务、网络集成、并发、数据库或发布验收。
 +日期：2026-12-01（0.2.0-draft日期窗口及确认截止修订复核）。本文件仅记录契约文档结构、引用和合成示例检查，不是业务、网络集成、并发、数据库或发布验收。
 
- 校验脚本：[tools/validate_contracts.py](tools/validate_contracts.py)。工具依赖在临时目录，未加入项目依赖或锁文件：openapi-spec-validator 0.7.2、jsonschema 4.25.1；第三方来源为 Python 包索引分发的同名校验工具。协议规范依据 [OpenAPI 3.1.0](https://spec.openapis.org/oas/v3.1.0)。
+ 校验脚本：[tools/validate_contracts.py](../requirements/tools/validate_contracts.py)。工具依赖在临时目录，未加入项目依赖或锁文件：openapi-spec-validator 0.7.2、jsonschema 4.25.1；第三方来源为 Python 包索引分发的同名校验工具。协议规范依据 [OpenAPI 3.1.0](https://spec.openapis.org/oas/v3.1.0)。
 
  结果：通过。四份 OpenAPI 3.1 文档经 openapi-spec-validator 校验；所有本地 `$ref` 可解析，75 个 operationId 唯一且与清单一致。M1 的24条R/6条F、M2的23条R/6条F、M3的24条R/6条F均有接口/协议追踪。
 
@@ -1679,7 +1679,7 @@ M2需求、Q05、T边界追踪及新示例入口。
 
 +## 后续关联
 +
-+2026-12-01 的 M2 日期窗口及终审/D确认截止见 [ADR-0004](0004-m2-calendar-booking-window.md)。D资源唯一权威及本记录其他决定不变，历史正文不覆盖。
++2026-12-01 的 M2 日期窗口及终审/D确认截止见 [ADR-0004](../adr/0004-m2-calendar-booking-window.md)。D资源唯一权威及本记录其他决定不变，历史正文不覆盖。
 +
  ## 仍待完成
 
@@ -1699,7 +1699,7 @@ M2需求、Q05、T边界追踪及新示例入口。
 +- 日期：2026-12-01。
 +- 状态：用户已明确授权的需求/架构同步；相关提供方/调用方共同评审与签字记录待补。
 +- 决策来源：用户本次修改描述及随后明确确认“同时要求在个人预约开放前完成终审及D占用确认”。不伪造其他成员意见。
-+- 权威需求：[requirements_confirm.md](../requirements/requirements_confirm.md) 本日补充、M2-R06/R10/R11/R15/R16；资源边界仍遵守 [ADR-0003](0003-unified-resource-ownership.md)。
++- 权威需求：[requirements_confirm.md](requirements_confirm.md) 本日补充、M2-R06/R10/R11/R15/R16；资源边界仍遵守 [ADR-0003](../adr/0003-unified-resource-ownership.md)。
 +
 +## 背景与候选
 +
@@ -1746,9 +1746,9 @@ M2需求、Q05、T边界追踪及新示例入口。
 +++ 任务后/docs/adr/README.md
 @@ -4,4 +4,6 @@
 
- 当前：[0001 仓库组织与模块边界](0001-repository-boundaries.md)、[0002 Python 开发环境与基础 CI](0002-python-environment-and-ci.md)，均保留原评审状态；[0003 D 统一资源权威](0003-unified-resource-ownership.md) 按 2026-11-29 用户授权同步并替代 0001 的资源归属部分，正式共同评审记录待补。历史正文保留，新 ADR 与旧记录互链。
+ 当前：[0001 仓库组织与模块边界](../adr/0001-repository-boundaries.md)、[0002 Python 开发环境与基础 CI](../adr/0002-python-environment-and-ci.md)，均保留原评审状态；[0003 D 统一资源权威](../adr/0003-unified-resource-ownership.md) 按 2026-11-29 用户授权同步并替代 0001 的资源归属部分，正式共同评审记录待补。历史正文保留，新 ADR 与旧记录互链。
 
-+新增：[0004 M2日期窗口与个人开放前确认](0004-m2-calendar-booking-window.md)，按2026-12-01用户明确授权同步，正式共同评审记录待补；不覆盖0001–0003历史决定。
++新增：[0004 M2日期窗口与个人开放前确认](../adr/0004-m2-calendar-booking-window.md)，按2026-12-01用户明确授权同步，正式共同评审记录待补；不覆盖0001–0003历史决定。
 +
  下一批：D 归属（均衡/契约/故障责任/一致过程）、网络与部署拓扑、数据所有权/隔离、状态一致性/补偿、工具版本、环境与发布回滚；插件技术在主线成熟后讨论。
 ```
@@ -1763,8 +1763,8 @@ M2需求、Q05、T边界追踪及新示例入口。
 @@ -1,6 +1,6 @@
  # 数据所有权与一致性
 
--同步日期：2026-11-29。依据：[需求确认文件](../requirements/requirements_confirm.md)、本次用户授权与 [ADR-0003](../adr/0003-unified-resource-ownership.md)。保留工作区已将资源占用所有者改为 D 的修改，并同步其他职责。这里只说明逻辑事实归属，不创建 Schema、迁移或接口；正式人工评审和验收记录待补。
-+同步日期：2026-12-01。依据：[需求确认文件](../requirements/requirements_confirm.md)、本次用户授权与 [ADR-0003](../adr/0003-unified-resource-ownership.md)。保留工作区已将资源占用所有者改为 D 的修改，并同步其他职责。这里只说明逻辑事实归属，不创建 Schema、迁移或接口；正式人工评审和验收记录待补。
+-同步日期：2026-11-29。依据：[需求确认文件](requirements_confirm.md)、本次用户授权与 [ADR-0003](../adr/0003-unified-resource-ownership.md)。保留工作区已将资源占用所有者改为 D 的修改，并同步其他职责。这里只说明逻辑事实归属，不创建 Schema、迁移或接口；正式人工评审和验收记录待补。
++同步日期：2026-12-01。依据：[需求确认文件](requirements_confirm.md)、本次用户授权与 [ADR-0003](../adr/0003-unified-resource-ownership.md)。保留工作区已将资源占用所有者改为 D 的修改，并同步其他职责。这里只说明逻辑事实归属，不创建 Schema、迁移或接口；正式人工评审和验收记录待补。
 
  ## 1. 权威归属矩阵
 
@@ -1793,8 +1793,8 @@ M2需求、Q05、T边界追踪及新示例入口。
 @@ -1,6 +1,6 @@
  # 模块边界与业务交互
 
--同步日期：2026-11-29。依据：[需求确认文件](../requirements/requirements_confirm.md)及用户本次明确的同步授权；变更见 [ADR-0003](../adr/0003-unified-resource-ownership.md)。本文描述需求边界，不表示业务、接口或部署已经实现。正式共同评审与具体契约记录仍待补。
-+同步日期：2026-12-01。依据：[需求确认文件](../requirements/requirements_confirm.md)及用户本次明确的同步授权；变更见 [ADR-0003](../adr/0003-unified-resource-ownership.md)。本文描述需求边界，不表示业务、接口或部署已经实现。正式共同评审与具体契约记录仍待补。
+-同步日期：2026-11-29。依据：[需求确认文件](requirements_confirm.md)及用户本次明确的同步授权；变更见 [ADR-0003](../adr/0003-unified-resource-ownership.md)。本文描述需求边界，不表示业务、接口或部署已经实现。正式共同评审与具体契约记录仍待补。
++同步日期：2026-12-01。依据：[需求确认文件](requirements_confirm.md)及用户本次明确的同步授权；变更见 [ADR-0003](../adr/0003-unified-resource-ownership.md)。本文描述需求边界，不表示业务、接口或部署已经实现。正式共同评审与具体契约记录仍待补。
 
  ## 1. 当前边界
 
@@ -2039,11 +2039,11 @@ M2日期窗口、终审/过期、Q05、冲突风险与来源版本同步。
 
 @@ -13,7 +13,7 @@
  | G | [AGENTS.md](../../AGENTS.md) §1–4、§8–9 | 按用户明确授权同步 D 边界，其他工程/人工评审约束保持 |
- | P | [根 README](../../README.md)、[初始需求追踪](README.md) | 仓库现状与课程要求索引；不是完整批准基线，本文未重新逐页核验任务书 PDF |
- | S1 | [M1 V0.5](M1-requirements.md) | 原文状态为需求评审稿，保留 M1-R01–R24、M1-F01–F06 |
--| S2 | [M2 V0.1](M2-requirements.md) | 需求评审/开发输入稿，保留 M2-R01–R23、M2-F01–F06、M2-T01–T33；业务参数按确认文件同步，具体角色映射/字段与接口仍待评审 |
-+| S2 | [M2 V0.2](M2-requirements.md) | 需求评审/开发输入稿，保留 M2-R01–R23、M2-F01–F06、M2-T01–T33；业务参数按确认文件同步，具体角色映射/字段与接口仍待评审 |
- | S3 | [M3 V0.2](M3-requirements.md) | 当前为需求评审稿，保留 M3-R01–R24、M3-F01–F06 和 M3-T01–T53；业务参数按填写答复同步，具体契约及正式共同评审记录仍待补 |
+ | P | [根 README](../../README.md)、[初始需求追踪](../requirements/README.md) | 仓库现状与课程要求索引；不是完整批准基线，本文未重新逐页核验任务书 PDF |
+ | S1 | [M1 V0.5](../requirements/M1-requirements.md) | 原文状态为需求评审稿，保留 M1-R01–R24、M1-F01–F06 |
+-| S2 | [M2 V0.1](../requirements/M2-requirements.md) | 需求评审/开发输入稿，保留 M2-R01–R23、M2-F01–F06、M2-T01–T33；业务参数按确认文件同步，具体角色映射/字段与接口仍待评审 |
++| S2 | [M2 V0.2](../requirements/M2-requirements.md) | 需求评审/开发输入稿，保留 M2-R01–R23、M2-F01–F06、M2-T01–T33；业务参数按确认文件同步，具体角色映射/字段与接口仍待评审 |
+ | S3 | [M3 V0.2](../requirements/M3-requirements.md) | 当前为需求评审稿，保留 M3-R01–R24、M3-F01–F06 和 M3-T01–T53；业务参数按填写答复同步，具体契约及正式共同评审记录仍待补 |
  | A | [ADR-0001](../adr/0001-repository-boundaries.md)、[ADR-0002](../adr/0002-python-environment-and-ci.md) | 保留原评审状态；资源归属由 ADR-0003 及本次用户授权同步，正式共同评审记录待补 |
 
 @@ -317,9 +317,9 @@
@@ -2116,13 +2116,13 @@ M2日期窗口、终审/过期、Q05、冲突风险与来源版本同步。
 
 ```
 
-### docs/requirements/requirements_confirm.md
+### docs/decisions/requirements_confirm.md
 
 新增12月1日权威补充，替换Q05旧窗口与审批截止答复。
 
 ```diff
---- 任务前/docs/requirements/requirements_confirm.md
-+++ 任务后/docs/requirements/requirements_confirm.md
+--- 任务前/docs/decisions/requirements_confirm.md
++++ 任务后/docs/decisions/requirements_confirm.md
 @@ -14,6 +14,18 @@
  - 本次授权解决文档同步口径，不伪造全组签字、课程要求变更批准、接口冻结或运行验收。动态码安全细节、通知具体渠道、人工介入阈值、主数据变更的共同结论、隐私留存等未答事项继续保留。
 

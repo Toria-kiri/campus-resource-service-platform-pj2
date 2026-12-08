@@ -1,6 +1,6 @@
 # 统一运行配置与启动
 
-本目录只提供技术启动工具，不访问其他模块内部业务代码或数据库。先按[INIT-003](../../docs/requirements/INIT-003-common-foundation.md)显式迁移及初始化D。
+本目录只提供技术启动工具，不访问其他模块内部业务代码或数据库。先按[INIT-003](../../docs/tasks/INIT-003-common-foundation.md)显式迁移及初始化D。
 
 ```text
 uv run --locked python -m backend.runtime d --env-file .env.development

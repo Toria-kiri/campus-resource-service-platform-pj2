@@ -1,6 +1,6 @@
 # 模块边界与网络交互
 
-当前依据：[2026-12-04决定](../requirements/decisions-2026-12-04.md)、[ADR-0005](../adr/0005-public-layer-and-business-baseline.md)。全部业务尚未实现。
+当前依据：[2026-12-04决定](../decisions/decisions-2026-12-04.md)、[ADR-0005](../adr/0005-public-layer-and-business-baseline.md)。全部业务尚未实现。
 
 | 模块 | 负责的业务 | 主要实现的D公共能力 |
 | --- | --- | --- |
@@ -26,4 +26,4 @@
 
 M1签到[start-15分钟,start+15分钟)，09:15即截止；提前15和后10复查后发邮件，超时取消后通知。默认上限4小时管理员可调、无日额度。维修09:12生效而09:17才收到时，M1按可信历史撤销误记违约；不扩展到未实现的一般系统故障自动认定。
 
-M2保留受理日期后第3～7天、每级min(24小时,使用日前一天22:00)，终审落库和D确认严格早于最终截止；待审不占用。M3安全判断/验收不由M1决定。所有接口主要实现方详见[清单](../../contracts/interface-inventory.md)，任务依赖见[开发计划](../requirements/development-plan.md)。
+M2保留受理日期后第3～7天、每级min(24小时,使用日前一天22:00)，终审落库和D确认严格早于最终截止；待审不占用。M3安全判断/验收不由M1决定。所有接口主要实现方详见[清单](../../contracts/interface-inventory.md)，任务依赖见[开发计划](../tasks/development-plan.md)。
