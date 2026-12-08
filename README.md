@@ -2,7 +2,7 @@
 
 六人协作的《软件过程管理与工程伦理》课程实践项目（PJ）。以自习座位预约为核心，连接校园空间申请与物业维护，提升资源利用率，并形成可审查的人机协作、测试、发布和伦理实践证据。
 
-需求依据：[课程任务书及附件 1](docs/requirements/Pj-任务书.pdf)（2026-10-08，共 6 页）。课程重视规划、验证与可交付过程；自然语言业务代理是附加项，不替代主功能和工程化要求。
+需求依据：[课程任务书及附件 1](docs/reference/Pj-任务书.pdf)（2026-10-08，共 6 页）。课程重视规划、验证与可交付过程；自然语言业务代理是附加项，不替代主功能和工程化要求。
 
 ## 开始开发先读
 
@@ -12,9 +12,11 @@
 
 ## 当前状态
 
-2026-12-08 INIT-003分支已增加D独立SQLite资料库、版本迁移、显式演示初始化及网络health/ready；详见[共同基础](docs/requirements/INIT-003-common-foundation.md)。尚未提供D业务查询/身份/占用/邮件。以下M3进展保留，不能再将全仓库描述成无数据库实现。
+D-DATA 本轮增加 D03～D05 的真实 SQLite 查询和接口处理；M2 身份尚未实现，正式入口拒绝未核实身份。可按[查询检查说明](docs/tasks/D-DATA-query.md)亲自通过 HTTP 检查九室、450 席和插座筛选；该隔离检查仅身份使用测试替身，不代表真实登录联调完成。REPAIR 用途筛选仍需明确含义，未擅自决定。
 
-已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，其 M103/M202 数据暂以契约替身验证。预约、审批及 D 业务仍待实现。验证证据见 [INIT-002 任务记录](docs/requirements/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
+2026-12-08 INIT-003分支已增加D独立SQLite资料库、版本迁移、显式演示初始化及网络health/ready；详见[共同基础](docs/tasks/INIT-003-common-foundation.md)。尚未提供D业务查询/身份/占用/邮件。以下M3进展保留，不能再将全仓库描述成无数据库实现。
+
+已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，其 M103/M202 数据暂以契约替身验证。预约、审批及 D 业务仍待实现。验证证据见 [INIT-002 任务记录](docs/tasks/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
 
 
 已整理 [统一接口契约草案](contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.4.0-draft`（2026-12-04业务决定及公共分工同步），待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
@@ -29,7 +31,7 @@
 | M3 物业报修工单 | 故障上报、派单、维修中、超时升级、完工验收与评价、维修下架写回 |
 | D 公共层 | RBAC、主数据、统一资源占用/限制与原子冲突裁决、可用性查询、通知、操作审计 |
 
-当前业务见[2026-12-04决定与课程对照](docs/requirements/decisions-2026-12-04.md)：九间校管公共室全校学生可约，无院系限制；管理员可立即启停并取消受影响预约不计个人违约。默认开放07:00～22:00可改，M1默认4小时上限可改且只影响新预约；09:15即09:00预约签到截止。邮件单渠道、发送前复查；历史再约和管理员教室座位预约查询本期完成，无人数统计。一般故障免责/人工更正延期，可信维修历史晚到自动撤销误记本期保留。新增注销教室座位等课程管理延期但最终交付前补齐；演示数据不是真实学校信息。
+当前业务见[2026-12-04决定与课程对照](docs/decisions/decisions-2026-12-04.md)：九间校管公共室全校学生可约，无院系限制；管理员可立即启停并取消受影响预约不计个人违约。默认开放07:00～22:00可改，M1默认4小时上限可改且只影响新预约；09:15即09:00预约签到截止。邮件单渠道、发送前复查；历史再约和管理员教室座位预约查询本期完成，无人数统计。一般故障免责/人工更正延期，可信维修历史晚到自动撤销误记本期保留。新增注销教室座位等课程管理延期但最终交付前补齐；演示数据不是真实学校信息。
 
 ## 技术与架构
 
@@ -54,7 +56,7 @@ uv run --locked python -m backend.runtime d --env-file .env.development
 
 访问D的`http://127.0.0.1:8000/health`只检查进程，`/ready`只检查D资料库及迁移；缺库/迁移返回503且不自动建库。迁移完整但未导入演示数据也可ready，不代表业务可用。所有服务启动均不会自动迁移或导入D演示数据，production拒绝本期维护命令。
 
-演示初始化应有九室450席180插座，重复执行不覆盖已有配置；失败整批回滚。开发测试及生产路径分开，SQLite必须本地持久磁盘，不放网络共享盘。更多变量、错误和原入口兼容说明见[运行配置](backend/runtime/README.md)，测试证据见[INIT-003](docs/requirements/INIT-003-common-foundation.md)。下面的原有入口可继续使用，原健康语义不变。
+演示初始化应有九室450席180插座，重复执行不覆盖已有配置；失败整批回滚。开发测试及生产路径分开，SQLite必须本地持久磁盘，不放网络共享盘。更多变量、错误和原入口兼容说明见[运行配置](backend/runtime/README.md)，测试证据见[INIT-003](docs/tasks/INIT-003-common-foundation.md)。下面的原有入口可继续使用，原健康语义不变。
 
 以下命令均在仓库根目录执行。Windows PowerShell 与 Ubuntu shell 使用相同的 uv 命令，无需激活虚拟环境或设置 `PYTHONPATH`。
 
@@ -101,7 +103,7 @@ uv run --locked uvicorn backend.modules.m3.main:app --reload --port 8003
 
 采用 Monorepo，前后端分离，后端按 M1/M2/M3/D 组织。模块目录不等于已经确定的微服务。跨模块业务通过公开网络 API 交互，禁止访问其他模块内部服务或数据表，以支持任务书要求的真实网络调用演示。进程数量、路由/网关、数据库物理隔离及一致性方案待 ADR 确认。
 
-按 [需求确认文件](docs/requirements/requirements_confirm.md) 和 2026-11-29 同步授权，D 是资源占用、限制、冲突裁决与可用性的唯一权威；M1/M2/M3 保存各自业务状态、历史和操作恢复记录，只能向 D 提出资源操作请求。M1 全面取消每日累计额度。变更见 [ADR-0003](docs/adr/0003-unified-resource-ownership.md)，正式共同评审记录待补，D主要实现分工见ADR-0005。
+按 [需求确认文件](docs/decisions/requirements_confirm.md) 和 2026-11-29 同步授权，D 是资源占用、限制、冲突裁决与可用性的唯一权威；M1/M2/M3 保存各自业务状态、历史和操作恢复记录，只能向 D 提出资源操作请求。M1 全面取消每日累计额度。变更见 [ADR-0003](docs/adr/0003-unified-resource-ownership.md)，正式共同评审记录待补，D主要实现分工见ADR-0005。
 
 | 链路 | 要求 |
 | --- | --- |
@@ -141,8 +143,14 @@ uv run --locked uvicorn backend.modules.m3.main:app --reload --port 8003
 ├── plugins/README.md
 └── docs/
     ├── requirements/
-    │   ├── Pj-任务书.pdf
-    │   └── README.md
+    │   ├── README.md
+    │   ├── integrated-requirements.md
+    │   └── D/M1/M2/M3-requirements.md
+    ├── tasks/                  # 开发计划、任务记录及手动检查
+    ├── acceptance/             # 验收清单与课程追踪
+    ├── decisions/              # 业务决定及确认记录
+    ├── reference/Pj-任务书.pdf
+    ├── archive/                # 历史答复快照
     ├── adr/
     │   ├── README.md
     │   └── 0001-repository-boundaries.md
@@ -159,7 +167,7 @@ uv run --locked uvicorn backend.modules.m3.main:app --reload --port 8003
 | ops | 后续容器、环境模板、华为云基础设施/部署脚本与发布回滚记录 |
 | .github | Windows/Ubuntu 基础 CI；PR 模板和平台保护设置仍待完善 |
 | plugins | 独立插件包及安装、配置、调用、构建/部署约定 |
-| docs/requirements、adr、ethics | 需求验收追踪、架构决策、持续伦理分析与证据 |
+| docs | [分类目录](docs/README.md)：requirements仅放总体与模块需求；tasks记录实现过程，acceptance存验收资料，decisions存业务决定，其余为参考、历史、架构和伦理资料 |
 
 ## 协作与版本管理
 
@@ -732,4 +740,4 @@ uv run --locked pytest
 
 ## 2026-12-04 公共层分工与任务
 
-M1主要实现D空间座位/启停/配置/统一资源/动态码；M2身份角色权限和邮箱；M3邮件通知及审计。公共功能只实现一份，经HTTP调用，不直接引用内部代码或表。[D规格](docs/requirements/D-requirements.md)、[ADR-0005](docs/adr/0005-public-layer-and-business-baseline.md)、[开发任务](docs/requirements/development-plan.md)、[验收](docs/requirements/acceptance-2026-12-04.md)。main已有M3业务；INIT-003新增D基础库及初始化工具，不代表管理查询、身份、资源占用或邮件已完成。组内审核和AI人工验收仍需真实记录。
+M1主要实现D空间座位/启停/配置/统一资源/动态码；M2身份角色权限和邮箱；M3邮件通知及审计。公共功能只实现一份，经HTTP调用，不直接引用内部代码或表。[D规格](docs/requirements/D-requirements.md)、[ADR-0005](docs/adr/0005-public-layer-and-business-baseline.md)、[开发任务](docs/tasks/development-plan.md)、[验收](docs/acceptance/acceptance-2026-12-04.md)。main已有M3业务；INIT-003新增D基础库及初始化工具，不代表管理查询、身份、资源占用或邮件已完成。组内审核和AI人工验收仍需真实记录。

@@ -5835,5 +5835,5 @@
   "x-status": "DRAFT",
   "x-owner-module": "D",
   "x-deployment": "未选进程/网关/主机；路径为逻辑API边界",
-  "x-source-of-truth": "../../docs/requirements/requirements_confirm.md"
+  "x-source-of-truth": "../../docs/decisions/requirements_confirm.md"
 }

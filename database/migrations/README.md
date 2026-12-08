@@ -28,4 +28,4 @@
 
 保留m3_001_intake～m3_006_overdue_scan.sql、原文件路径和版本记录，仍由`python -m backend.modules.m3.store`管理，见[M3说明](../../backend/modules/m3/README.md)。D工具不会代跑M3迁移，D测试不代表M3旧数据升级验收。
 
-本期不创建M1/M2业务迁移或数据库。运行和验证见[INIT-003](../../docs/requirements/INIT-003-common-foundation.md)。
+本期不创建M1/M2业务迁移或数据库。运行和验证见[INIT-003](../../docs/tasks/INIT-003-common-foundation.md)。

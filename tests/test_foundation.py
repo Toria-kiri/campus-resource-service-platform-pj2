@@ -278,7 +278,8 @@ def test_real_http_entry_and_process_failure(configured, tmp_path):
                 migrate(configured)
                 seed(configured)
                 assert client.get("/ready").status_code == 200
-                assert client.get("/api/v1/d/rooms").status_code == 404
+                # Query routes exist now; missing identity must still be rejected.
+                assert client.get("/api/v1/d/rooms").status_code == 401
         finally:
             process.terminate()
             process.wait(timeout=10)

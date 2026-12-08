@@ -6,77 +6,77 @@
 
 | 需求 | 含义 | 接口operationId | 验收依据 |
 | --- | --- | --- | --- |
-| D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-02 | 见对应模块规格 | D03, D04, D05, D42, D43 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-03 | 见对应模块规格 | D19, D20, D21, D39 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-R03 | 见对应模块规格 | D10, D11, D12, D42 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
-| D-R07 | 见对应模块规格 | D40, D41 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-06 | 见对应模块规格 | M113 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-F01 | 选择自习教室 | D03, D04, M101 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-F02 | 选择座位 | D05, M102 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-F03 | 可视化时间轴 | D06, M103 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-F04 | 选择时间段 | M103, M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-F05 | 我的预约 | M105, M106 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-F06 | 违约查询 | M110, M111, M116 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R01 | 用户登录 | M101 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R02 | 无人工审批 | M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R03 | 个人预约隐私 | M105, M106 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R04 | 开放时间 | M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R05 | 预约开放窗口 | M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R06 | 单次预约时长 | M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R07 | 时间粒度 | M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R08 | 无每日累计额度，保留用户重叠限制 | D07, M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R09 | 预约冲突 | D07, M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R10 | 自动创建预约与未知结果恢复 | D07, D08, M104, M112 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R11 | 开始前取消 | D09, M107 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R12 | 动态教室码签到与时间窗口 | D17, D35, M108 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R13 | 签到后提前结束 | D09, M109 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R14 | 未签到违约 | D09, D18, M104, M110, M111 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R15 | 月度违约限制及清理已有预约 | D09, M104, M110, M111, M116, M117 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R16 | 自动完成 | D08, M105, M106 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R17 | M2 整室占用 | D07, M103, M208 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R18 | M3 普通维修 | D15, M103, M114 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R19 | M3 整室停用 | D10, M114 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R20 | 紧急维修冲突处理 | D09, D18, M114 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R21 | 停用恢复与多来源限制 | D06, D12, M114 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R22 | 延迟、重复与乱序通知 | D31, M111, M114, M115, M117 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R23 | 操作与错误处理 | M112, M115 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R24 | 后台任务与提醒 | D18, D19, M112 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R25 | 见对应模块规格 | M104, M105 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R26 | 见对应模块规格 | M113 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R27 | 见对应模块规格 | D40, D41, M104 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R28 | 见对应模块规格 | D42, D43, M114 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R29 | 见对应模块规格 | D18, D19, M112 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
-| M1-R30 | 见对应模块规格 | D31, M108, M114 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
-| M2-F01 | 选择教室 | D03, M201 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-F02 | 查询时段可用性 | D06, M202 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-F03 | 提交申请 | M203 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-F04 | 我的申请 | M204, M205 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-F05 | 审批工作台 | M207 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-F06 | 申请撤销 | M206 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R01 | 登录与可信身份 | M201 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R02 | 角色门槛 | M207 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R03 | 审批隔离 | M208 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R04 | 数据可见性 | M204, M205 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R05 | 时间标准与区间 | M203 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R06 | 申请日期窗口（2026-12-01补充确认） | M203 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R07 | 申请前资格校验 | D04, M202, M203 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R08 | 幂等提交 | M203 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R09 | 一级审批 | M208 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R10 | 二级审批与最终占用 | M208 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R11 | 两级审批超时自动撤销（Q05 答复） | M208 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R12 | 申请人主动撤销 | M206 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R13 | 正常结束 | D08, M204, M205 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R14 | 拒绝、撤销与来源隔离 | D09, M206 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R15 | 向 D 请求整室占用，M1 查询展示 | D07 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R16 | 与 M1 既有预约冲突 | D07 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R17 | M3 计划施工与普通维修 | D10, D15, M202 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R18 | M3 紧急停用、系统取消与恢复 | D09, D31, M210, M211 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R19 | 可追溯与错误处理 | D08, M209, M210, M211 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R20 | 原子状态流转 | M208 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R21 | 后台作业 | D13, D14, M209 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R22 | 错误与隐私 | D20, M205 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-R23 | 工程交付要求 | M203, M208, M210 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-02 | 见对应模块规格 | D03, D04, D05, D42, D43 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-03 | 见对应模块规格 | D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-R03 | 见对应模块规格 | D10, D11, D12, D42 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| D-R07 | 见对应模块规格 | D40, D41 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-06 | 见对应模块规格 | M113 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-F01 | 选择自习教室 | D03, D04, M101 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-F02 | 选择座位 | D05, M102 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-F03 | 可视化时间轴 | D06, M103 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-F04 | 选择时间段 | M103, M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-F05 | 我的预约 | M105, M106 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-F06 | 违约查询 | M110, M111, M116 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R01 | 用户登录 | M101 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R02 | 无人工审批 | M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R03 | 个人预约隐私 | M105, M106 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R04 | 开放时间 | M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R05 | 预约开放窗口 | M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R06 | 单次预约时长 | M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R07 | 时间粒度 | M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R08 | 无每日累计额度，保留用户重叠限制 | D07, M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R09 | 预约冲突 | D07, M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R10 | 自动创建预约与未知结果恢复 | D07, D08, M104, M112 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R11 | 开始前取消 | D09, M107 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R12 | 动态教室码签到与时间窗口 | D17, D35, M108 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R13 | 签到后提前结束 | D09, M109 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R14 | 未签到违约 | D09, D18, M104, M110, M111 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R15 | 月度违约限制及清理已有预约 | D09, M104, M110, M111, M116, M117 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R16 | 自动完成 | D08, M105, M106 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R17 | M2 整室占用 | D07, M103, M208 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R18 | M3 普通维修 | D15, M103, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R19 | M3 整室停用 | D10, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R20 | 紧急维修冲突处理 | D09, D18, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R21 | 停用恢复与多来源限制 | D06, D12, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R22 | 延迟、重复与乱序通知 | D31, M111, M114, M115, M117 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R23 | 操作与错误处理 | M112, M115 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R24 | 后台任务与提醒 | D18, D19, M112 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R25 | 见对应模块规格 | M104, M105 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R26 | 见对应模块规格 | M113 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R27 | 见对应模块规格 | D40, D41, M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R28 | 见对应模块规格 | D42, D43, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R29 | 见对应模块规格 | D18, D19, M112 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| M1-R30 | 见对应模块规格 | D31, M108, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| M2-F01 | 选择教室 | D03, M201 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-F02 | 查询时段可用性 | D06, M202 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-F03 | 提交申请 | M203 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-F04 | 我的申请 | M204, M205 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-F05 | 审批工作台 | M207 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-F06 | 申请撤销 | M206 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R01 | 登录与可信身份 | M201 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R02 | 角色门槛 | M207 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R03 | 审批隔离 | M208 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R04 | 数据可见性 | M204, M205 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R05 | 时间标准与区间 | M203 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R06 | 申请日期窗口（2026-12-01补充确认） | M203 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R07 | 申请前资格校验 | D04, M202, M203 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R08 | 幂等提交 | M203 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R09 | 一级审批 | M208 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R10 | 二级审批与最终占用 | M208 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R11 | 两级审批超时自动撤销（Q05 答复） | M208 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R12 | 申请人主动撤销 | M206 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R13 | 正常结束 | D08, M204, M205 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R14 | 拒绝、撤销与来源隔离 | D09, M206 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R15 | 向 D 请求整室占用，M1 查询展示 | D07 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R16 | 与 M1 既有预约冲突 | D07 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R17 | M3 计划施工与普通维修 | D10, D15, M202 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R18 | M3 紧急停用、系统取消与恢复 | D09, D31, M210, M211 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R19 | 可追溯与错误处理 | D08, M209, M210, M211 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R20 | 原子状态流转 | M208 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R21 | 后台作业 | D13, D14, M209 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R22 | 错误与隐私 | D20, M205 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-R23 | 工程交付要求 | M203, M208, M210 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M3-F01 | 故障上报 | D03, M301, M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F02 | 我的报修 | M303, M304 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F03 | 调度工作台 | D01, M304–M307, M309 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
@@ -107,29 +107,29 @@
 | M3-R22 | 部分失败与可恢复性 | D13, D14, D30, M317, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R23 | 操作与错误处理 | D13, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R24 | 后台任务与审计 | D20, M305, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| Q01 | 见对应模块规格 | D01, D06, D07, D10 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q02 | 见对应模块规格 | D17, D18, D35, M108 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q03 | 见对应模块规格 | D10 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q05 | 见对应模块规格 | D02 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q07 | 见对应模块规格 | D02 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q08 | 见对应模块规格 | D10 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q10 | 见对应模块规格 | D13, D30 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q11 | 见对应模块规格 | D09, D11, D12, D13, D14 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q12 | 见对应模块规格 | D06 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q14 | 见对应模块规格 | D18, D19, D21 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| Q15 | 见对应模块规格 | D07, D08, D13, D14, M104, M112 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| S03 | 见对应模块规格 | D01, D02, D28, D29 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| S04 | 见对应模块规格 | M103 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| U01 | 见对应模块规格 | D32, D33, D34 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| U02 | 见对应模块规格 | D35 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| U03 | 见对应模块规格 | D39 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| U07 | 见对应模块规格 | M116, M117 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-R01 | 见对应模块规格 | D06 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
-| D-R02 | 见对应模块规格 | D07, D08, D09 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
-| D-R04 | 见对应模块规格 | D08, D09, D13, D14 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
-| D-R05 | 见对应模块规格 | D15, D16, D30, D31 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
-| D-R06 | 见对应模块规格 | D17, D35 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
-| D-R08 | 见对应模块规格 | D32, D39 | [本次验收](../docs/requirements/acceptance-2026-12-04.md)及对应模块规格 |
+| Q01 | 见对应模块规格 | D01, D06, D07, D10 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q02 | 见对应模块规格 | D17, D18, D35, M108 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q03 | 见对应模块规格 | D10 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q05 | 见对应模块规格 | D02 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q07 | 见对应模块规格 | D02 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q08 | 见对应模块规格 | D10 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q10 | 见对应模块规格 | D13, D30 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q11 | 见对应模块规格 | D09, D11, D12, D13, D14 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q12 | 见对应模块规格 | D06 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q14 | 见对应模块规格 | D18, D19, D21 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| Q15 | 见对应模块规格 | D07, D08, D13, D14, M104, M112 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| S03 | 见对应模块规格 | D01, D02, D28, D29 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| S04 | 见对应模块规格 | M103 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| U01 | 见对应模块规格 | D32, D33, D34 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| U02 | 见对应模块规格 | D35 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| U03 | 见对应模块规格 | D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| U07 | 见对应模块规格 | M116, M117 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-R01 | 见对应模块规格 | D06 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| D-R02 | 见对应模块规格 | D07, D08, D09 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| D-R04 | 见对应模块规格 | D08, D09, D13, D14 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| D-R05 | 见对应模块规格 | D15, D16, D30, D31 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| D-R06 | 见对应模块规格 | D17, D35 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| D-R08 | 见对应模块规格 | D32, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
 
 ## 编号和阶段历史
 

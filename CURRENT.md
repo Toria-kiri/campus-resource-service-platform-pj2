@@ -25,6 +25,7 @@
 | --- | --- |
 | CURRENT.md | 当前共同规则摘要、分工、阅读入口 |
 | [requirements](docs/requirements/README.md) | 详细业务、范围、验收及课程要求对照 |
+| [docs目录](docs/README.md) | 需求、任务记录、独立验收、业务决定、参考资料和历史归档的分类入口 |
 | [contracts](contracts/README.md) | 网络接口的参数、返回、错误、权限及调用约定 |
 | [ADR](docs/adr/README.md) | 重要方案为什么这样决定，替代哪个旧决定 |
 | CHANGELOG.md | 规则和接口怎样变化、依据和合并记录 |
@@ -67,7 +68,7 @@ INIT-003版本原则：旧数据库通过新增版本化SQL及代码清单向前
 
 ## 5. 已明确的业务摘要
 
-完整来源：[2026-12-04决定与课程对照](docs/requirements/decisions-2026-12-04.md)、[需求确认入口](docs/requirements/requirements_confirm.md)。本节不增加或调整业务政策。
+完整来源：[2026-12-04决定与课程对照](docs/decisions/decisions-2026-12-04.md)、[需求确认入口](docs/decisions/requirements_confirm.md)。本节不增加或调整业务政策。
 
 | 范围 | 规则 |
 | --- | --- |
@@ -90,12 +91,14 @@ INIT-003版本原则：旧数据库通过新增版本化SQL及代码清单向前
 
 ## 6. 当前实现与验证入口
 
+D-DATA 本轮已准备 D03～D05 SQLite 查询、分页和插座筛选，正式入口仍等待 M2 身份接入，不能宣称受保护查询已完整可用。用户同意先预留身份接入位置；[查询任务及手动检查](docs/tasks/D-DATA-query.md)区分真实数据库/网络与身份替身。以下 INIT-003 状态保留原阶段记录。
+
 本文件建立时仅健康入口。此后main已有M3业务、前端和六份SQLite迁移；INIT-003分支新增D资料数据库、显式迁移/演示初始化、配置及health/ready。D业务查询、身份、资源占用、邮件仍未实现，M1/M2业务仍待开发。ready只证明基础结构可用，不证明数据已导入或业务联调成功；M3已有D替身测试不等于真实D联通。
 
-- [INIT-003共同基础及验证](docs/requirements/INIT-003-common-foundation.md)、[统一启动配置](backend/runtime/README.md)。
+- [INIT-003共同基础及验证](docs/tasks/INIT-003-common-foundation.md)、[统一启动配置](backend/runtime/README.md)。
 
-- [开发任务与依赖](docs/requirements/development-plan.md)。
-- [验收清单](docs/requirements/acceptance-2026-12-04.md)。
+- [开发任务与依赖](docs/tasks/development-plan.md)。
+- [验收清单](docs/acceptance/acceptance-2026-12-04.md)。
 - [契约验证记录](contracts/validation.md)及[测试说明](tests/README.md)。
 
 实现进展改变时更新本节状态并附真实证据；无需把普通局部代码改动写成业务变更。

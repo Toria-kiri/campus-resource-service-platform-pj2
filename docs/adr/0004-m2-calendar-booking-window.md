@@ -3,7 +3,7 @@
 - 日期：2026-12-01。
 - 状态：用户已明确授权的需求/架构同步；相关提供方/调用方共同评审与签字记录待补。
 - 决策来源：用户本次修改描述及随后明确确认“同时要求在个人预约开放前完成终审及D占用确认”。不伪造其他成员意见。
-- 权威需求：[requirements_confirm.md](../requirements/requirements_confirm.md) 本日补充、M2-R06/R10/R11/R15/R16；资源边界仍遵守 [ADR-0003](0003-unified-resource-ownership.md)。
+- 权威需求：[requirements_confirm.md](../decisions/requirements_confirm.md) 本日补充、M2-R06/R10/R11/R15/R16；资源边界仍遵守 [ADR-0003](0003-unified-resource-ownership.md)。
 
 ## 背景与候选
 
