@@ -149,33 +149,32 @@ def test_scoped_grant_revocation_and_worker_directory(directory):
         "subjectId": uid,
         "expectedVersion": 0,
         "permissions": ["M2_APPLY", "M3_WORK"],
-        "roomIds": ["101"],
-        "reason": "授权101",
+        "roomIds": ["101", "202"],
+        "reason": "授权自习室101和可整室申请的202",
     }
     assert mutate(client, "PUT", d28, grant, "student", student).status_code == 403
     added = mutate(client, "PUT", d28, grant, "add", admin)
     assert added.status_code == 200
     assert mutate(client, "PUT", d28, grant, "add", admin).json() == added.json()
-    rooms = client.get(
-        "/api/v1/d/rooms?purpose=WHOLE_ROOM", headers=bearer(student)
-    ).json()
-    assert [room["roomId"] for room in rooms["items"]] == ["101"]
+    rooms = client.get("/api/v1/d/rooms?purpose=WHOLE_ROOM", headers=bearer(student))
+    assert rooms.status_code == 200
+    assert [room["roomId"] for room in rooms.json()["items"]] == ["202"]
 
     action = "M2_APPLY"
     check = {
         "delegation": {
             "actorId": uid,
-            "authorizationRef": reference(student, "M2", uid, action, "101"),
+            "authorizationRef": reference(student, "M2", uid, action, "202"),
         },
         "action": action,
-        "roomId": "101",
+        "roomId": "202",
     }
     d02 = "/service/v1/d/authorization-checks"
     assert mutate(client, "POST", d02, check, "ordinary", student).status_code == 401
     assert mutate(client, "POST", d02, check, "other", "fixture-m3").status_code == 403
     assert (
         mutate(
-            client, "POST", d02, {**check, "roomId": "102"}, "scope", "fixture-m2"
+            client, "POST", d02, {**check, "roomId": "203"}, "scope", "fixture-m2"
         ).status_code
         == 403
     )
@@ -190,7 +189,7 @@ def test_scoped_grant_revocation_and_worker_directory(directory):
         ]
         == uid
     )
-    assert client.get(workers + "102", headers=bearer("fixture-m3")).status_code == 403
+    assert client.get(workers + "202", headers=bearer("fixture-m3")).status_code == 403
     assert (
         mutate(
             client,
@@ -207,6 +206,12 @@ def test_scoped_grant_revocation_and_worker_directory(directory):
             "allowed"
         ]
         is False
+    )
+    assert (
+        client.get(
+            "/api/v1/d/rooms?purpose=WHOLE_ROOM", headers=bearer(student)
+        ).status_code
+        == 403
     )
 
 

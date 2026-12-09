@@ -22,7 +22,13 @@ from backend.runtime.config import (
     listen_address,
     load_env_file,
 )
-from database.migrate import CodeVersionTooOld, MigrationError, check_ready, migrate
+from database.migrate import (
+    D_MIGRATIONS,
+    CodeVersionTooOld,
+    MigrationError,
+    check_ready,
+    migrate,
+)
 from database.seed_demo import DEMO, seed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -304,7 +310,7 @@ def test_corrupt_or_unopenable_database(configured, tmp_path):
 def test_concurrent_migration_and_real_constraints(configured):
     with ThreadPoolExecutor(max_workers=2) as executor:
         outcomes = list(executor.map(migrate, [configured, configured]))
-    assert sorted(map(len, outcomes)) == [0, 1]
+    assert sorted(outcomes, key=len) == [[], list(D_MIGRATIONS)]
     seed(configured)
     with closing(sqlite3.connect(configured)) as db:
         db.execute("PRAGMA foreign_keys=ON")
