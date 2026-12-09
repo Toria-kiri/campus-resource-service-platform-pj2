@@ -11,7 +11,7 @@ from . import identity, rbac
 from .query_api import failure
 
 RequiredText = Annotated[str, StringConstraints(min_length=1)]
-Key = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)]
+Key = Annotated[str, Header(alias="Idempotency-Key", min_length=1)]
 router = APIRouter()
 
 

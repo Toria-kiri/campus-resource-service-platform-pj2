@@ -57,10 +57,11 @@ def login(client, *, key="login-1", number="demo-1", password=DEMO_PASSWORD):
 
 def test_registration_login_context_and_logout(identity_client):
     client, database = identity_client
-    account = register(client)
+    register_key = "request-" + "a" * 256
+    account = register(client, key=register_key)
     assert account.status_code == 201
     user_id = account.json()["userId"]
-    assert register(client).json() == account.json()
+    assert register(client, key=register_key).json() == account.json()
     signed_in = login(client)
     assert signed_in.status_code == 200
     assert signed_in.headers["cache-control"] == "no-store"
