@@ -2,7 +2,9 @@
 
 模块内部测试位于 [tests/test_queries.py](tests/test_queries.py)，覆盖查询、分页、筛选和错误处理。独立进程网络检查位于根目录 [tests/test_d_queries_http.py](../../../tests/test_d_queries_http.py)，迁移验证保留在根目录 tests。两类测试由现有 pytest 配置自动发现，不需要分别安装环境。
 
-D-DATA 已准备 D03 教室列表、D04 详情、D05 座位列表的 SQLite 查询与 HTTP 路由。分页及插座筛选见[查询任务与 PowerShell 检查](../../../docs/tasks/D-DATA-query.md)。M2 身份能力未实现，正式入口缺凭据 401，带凭据但无法核实 503；隔离检查入口仅身份使用替身，不作为正式联调证据。REPAIR 用途含义待确认，不擅自返回全部教室。下文“没有实现查询”为 INIT-003 当时状态。
+D-DATA 提供 D03～D05 SQLite 查询及分页，并已接入 D-ID 的 UserBearer。范围内可读，未经验证的凭据返回 401。分页及插座筛选见[查询任务与 PowerShell 检查](../../../docs/tasks/D-DATA-query.md)。
+
+[D-ID 实现状态和账号初始化](../../../docs/tasks/D-ID.md)记录注册、登录、退出、角色、权限、邮箱和维修人员目录，以及 D02 的委托验证。D03～D05 的服务查询范围、REPAIR 用途、M3 旧 Cookie/CSRF 适配与 D20/D21 联调待确认。下文 INIT-003 为历史阶段。
 
 当前负责：公共层：M1主要实现资料/资源/配置/码，M2身份权限，M3邮件审计。主要实现组不改变D数据所有权，全部跨模块公开HTTP网络调用，不能导入内部服务或跨表。
 

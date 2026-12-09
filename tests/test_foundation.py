@@ -41,7 +41,7 @@ def configured(monkeypatch, tmp_path):
 
 def test_migrations_seed_and_preserve_changes(configured):
     path = configured
-    assert migrate(path) == ["d_001_foundation.sql"]
+    assert migrate(path) == ["d_001_foundation.sql", "d_002_identity.sql"]
     assert migrate(path) == []
     check_ready(path)
     seed(path)
@@ -86,11 +86,17 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_seats",
             "d_room_opening_windows",
             "d_reservation_policy",
+            "d_identity_accounts",
+            "d_identity_sessions",
+            "d_identity_roles",
+            "d_identity_assignments",
+            "d_identity_grants",
+            "d_identity_changes",
         }
 
 
 def test_existing_version_upgrade_and_failed_ddl_rollback(configured, tmp_path):
-    migrate(configured)
+    migrate(configured, names=("d_001_foundation.sql",))
     folder = tmp_path / "scripts"
     folder.mkdir()
     original = ROOT / "database/migrations/d_001_foundation.sql"
@@ -370,9 +376,10 @@ def test_new_code_upgrades_old_database_and_seed_handles_new_columns(
         db.commit()
     directory = tmp_path / "new-code"
     directory.mkdir()
-    original = ROOT / "database/migrations/d_001_foundation.sql"
-    (directory / original.name).write_bytes(original.read_bytes())
-    second = "d_002_test_compatible.sql"
+    previous = migrations.D_MIGRATIONS
+    for filename in previous:
+        (directory / filename).write_bytes((migrations.MIGRATIONS / filename).read_bytes())
+    second = "d_003_test_compatible.sql"
     (directory / second).write_text(
         "ALTER TABLE d_rooms ADD COLUMN extra TEXT DEFAULT 'new';"
         "ALTER TABLE d_seats ADD COLUMN extra TEXT DEFAULT 'new';"
@@ -380,7 +387,7 @@ def test_new_code_upgrades_old_database_and_seed_handles_new_columns(
         "ALTER TABLE d_reservation_policy ADD COLUMN extra TEXT DEFAULT 'new';",
         encoding="utf-8",
     )
-    names = (original.name, second)
+    names = (*previous, second)
     monkeypatch.setattr(migrations, "D_MIGRATIONS", names)
     monkeypatch.setattr(migrations, "MIGRATIONS", directory)
     # This represents code which knows v2, not a downgrade or fixed-v1 database.
@@ -402,7 +409,7 @@ def test_new_code_upgrades_old_database_and_seed_handles_new_columns(
         ).fetchone() == (3, "new")
         assert db.execute(
             "SELECT count(*) FROM d_foundation_migrations"
-        ).fetchone() == (2,)
+        ).fetchone() == (len(names),)
 
 
 def test_unknown_newer_version_rejected_without_changing_database(configured):

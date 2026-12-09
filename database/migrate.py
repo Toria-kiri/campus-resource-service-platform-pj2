@@ -10,7 +10,7 @@ from pathlib import Path
 from backend.runtime.config import ConfigurationError, Settings, load_env_file
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
-D_MIGRATIONS = ("d_001_foundation.sql",)
+D_MIGRATIONS = ("d_001_foundation.sql", "d_002_identity.sql")
 
 
 class MigrationError(ValueError):
@@ -107,6 +107,8 @@ def check_ready(path: Path):
             "SELECT seat_id,has_socket FROM d_seats LIMIT 0",
             "SELECT start_time,end_time FROM d_room_opening_windows LIMIT 0",
             "SELECT max_hours,version FROM d_reservation_policy LIMIT 0",
+            "SELECT user_id,password_hash FROM d_identity_accounts LIMIT 0",
+            "SELECT token_hash,expires_at FROM d_identity_sessions LIMIT 0",
         ):
             db.execute(query)
 
