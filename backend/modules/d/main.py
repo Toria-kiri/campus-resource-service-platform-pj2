@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from backend.modules.d.delegation_api import router as delegation_router
 from backend.modules.d.identity_api import install_identity
 from backend.modules.d.query_api import install_queries
 from backend.modules.d.rbac_api import router as rbac_router
@@ -23,6 +24,7 @@ app = FastAPI(title="D Foundation", lifespan=lifespan)
 install_queries(app)
 install_identity(app)
 app.include_router(rbac_router)
+app.include_router(delegation_router)
 
 
 @app.get("/health")

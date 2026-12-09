@@ -164,3 +164,45 @@ def test_real_http_with_isolated_identity_substitute_and_formal_denial():
                 client.get("/api/v1/d/rooms", headers={"Authorization": ""}).status_code
                 == 401
             )
+
+
+def test_identity_lifecycle_through_formal_d_http():
+    parent = ROOT / "tmp/d-query-sandbox"
+    parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=parent) as temp:
+        directory = Path(temp)
+        database = directory / "db.sqlite3"
+        migrate(database)
+        seed(database)
+        password = secrets.token_urlsafe(24)
+        with server(directory, database, sandbox=False) as client:
+            prefix = "/api/v1/d"
+            account = client.post(
+                prefix + "/accounts/students",
+                headers={"Authorization": "", "Idempotency-Key": "register-network"},
+                json={
+                    "studentNumber": "network-demo",
+                    "email": "network@example.test",
+                    "password": password,
+                },
+            )
+            assert account.status_code == 201
+            login = client.post(
+                prefix + "/sessions",
+                headers={"Authorization": "", "Idempotency-Key": "login-network"},
+                json={"account": "network-demo", "password": password},
+            )
+            assert login.status_code == 200
+            access = {"Authorization": "Bearer " + login.json()["accessToken"]}
+            context = client.get(prefix + "/context", headers=access)
+            assert context.status_code == 200
+            assert context.json()["userId"] == account.json()["userId"]
+            assert len(context.json()["roomScopes"]) == 9
+            assert (
+                client.post(
+                    prefix + "/sessions/logout",
+                    headers=access | {"Idempotency-Key": "logout-network"},
+                ).status_code
+                == 200
+            )
+            assert client.get(prefix + "/context", headers=access).status_code == 401

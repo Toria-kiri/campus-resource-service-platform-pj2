@@ -14,6 +14,7 @@ D_MIGRATIONS = (
     "d_001_foundation.sql",
     "d_002_identity.sql",
     "d_003_identity_authorization.sql",
+    "d_004_identity_delegation.sql",
 )
 
 
@@ -119,6 +120,8 @@ def check_ready(path: Path):
         if "d_003_identity_authorization.sql" in D_MIGRATIONS:
             db.execute("SELECT role_id,permissions FROM d_id_roles LIMIT 0")
             db.execute("SELECT grant_id,rooms FROM d_id_grants LIMIT 0")
+        if "d_004_identity_delegation.sql" in D_MIGRATIONS:
+            db.execute("SELECT ref_digest,session_digest FROM d_id_delegations LIMIT 0")
 
 
 def maintenance_settings(args):

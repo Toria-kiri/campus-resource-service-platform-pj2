@@ -100,6 +100,8 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_id_grants",
             "d_id_commands",
             "d_id_audit_pending",
+            "d_id_delegations",
+            "d_id_service_checks",
         }
 
 

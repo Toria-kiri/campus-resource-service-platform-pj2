@@ -118,6 +118,7 @@ def test_identity_migration_preserves_existing_foundation(tmp_path):
     assert migrate(database) == [
         "d_002_identity.sql",
         "d_003_identity_authorization.sql",
+        "d_004_identity_delegation.sql",
     ]
     assert migrate(database) == []
     with closing(sqlite3.connect(database)) as connection:
@@ -328,3 +329,101 @@ def test_limited_identity_admin_cannot_delegate_beyond_permissions(identity_clie
         ).status_code
         == 403
     )
+
+
+def test_service_delegation_is_actor_module_action_room_and_session_bound(
+    identity_client, monkeypatch
+):
+    from backend.modules.d.delegation import issue_reference
+
+    client, database = identity_client
+    monkeypatch.setenv("D_M1_SERVICE_TOKEN", "a" * 32)
+    monkeypatch.setenv("D_M2_SERVICE_TOKEN", "b" * 32)
+    monkeypatch.setenv("D_M3_SERVICE_TOKEN", "c" * 32)
+    admin = provision(
+        database,
+        "approver",
+        "approver@example.test",
+        DEMO_PASSWORD,
+        "合成身份管理员",
+        identity_admin=True,
+    )
+    target = register(client).json()["userId"]
+    admin_token = login(client, number="approver").json()["accessToken"]
+    user_token = login(client).json()["accessToken"]
+    target_grant = {
+        "expectedVersion": 0,
+        "subjectId": target,
+        "permissions": ["M2_APPROVE_L1"],
+        "roomIds": ["101"],
+        "reason": "验证点位限定",
+    }
+    grant_path = PREFIX + "/grants/delegation-101"
+    assert (
+        client.put(
+            grant_path, headers=headers("grant", admin_token), json=target_grant
+        ).status_code
+        == 200
+    )
+    reference = issue_reference(database, user_token, "M2", "M2_APPROVE_L1", "101")
+    body = {
+        "delegation": {"actorId": target, "authorizationRef": reference},
+        "action": "M2_APPROVE_L1",
+        "roomId": "101",
+    }
+
+    def verify(payload, key="check", token="b" * 32):
+        return client.post(
+            "/service/v1/d/authorization-checks",
+            headers=headers(key, token),
+            json=payload,
+        )
+
+    allowed = verify(body)
+    assert allowed.status_code == 200 and allowed.json()["allowed"] is True
+    assert verify(body).json() == allowed.json()
+    assert verify(body, token=user_token).status_code == 401
+    assert verify(body, token="c" * 32).status_code == 403
+    assert verify(body | {"roomId": "102"}).status_code == 403
+    assert verify(body | {"action": "M2_APPROVE_L2"}).status_code == 403
+    assert (
+        verify(
+            body | {"delegation": {"actorId": admin, "authorizationRef": reference}}
+        ).status_code
+        == 403
+    )
+    other = issue_reference(database, user_token, "M2", "M2_APPROVE_L1", "101")
+    assert (
+        verify(
+            body | {"delegation": {"actorId": target, "authorizationRef": other}}
+        ).status_code
+        == 409
+    )
+
+    assert (
+        client.put(
+            grant_path,
+            headers=headers("revoke", admin_token),
+            json=target_grant | {"permissions": [], "expectedVersion": 1},
+        ).status_code
+        == 200
+    )
+    denied = verify(body)
+    assert denied.status_code == 200 and denied.json()["allowed"] is False
+    assert (
+        denied.json()["authorizationVersion"] != allowed.json()["authorizationVersion"]
+    )
+    assert (
+        client.post(
+            PREFIX + "/sessions/logout", headers=headers("logout", user_token)
+        ).status_code
+        == 200
+    )
+    assert verify(body).status_code == 403
+
+    # A trusted M3 service is still not proof of an authorized human dispatcher.
+    workers = "/service/v1/d/maintenance-workers?roomId=101"
+    assert client.get(workers, headers=headers("workers", "b" * 32)).status_code == 403
+    worker_denial = client.get(workers, headers=headers("workers", "c" * 32))
+    assert worker_denial.status_code == 503
+    assert worker_denial.json()["code"] == "DISPATCH_AUTHORIZATION_UNAVAILABLE"
