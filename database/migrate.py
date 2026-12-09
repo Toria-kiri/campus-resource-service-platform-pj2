@@ -10,7 +10,7 @@ from pathlib import Path
 from backend.runtime.config import ConfigurationError, Settings, load_env_file
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
-D_MIGRATIONS = ("d_001_foundation.sql",)
+D_MIGRATIONS = ("d_001_foundation.sql", "d_002_identity.sql")
 
 
 class MigrationError(ValueError):
@@ -109,6 +109,9 @@ def check_ready(path: Path):
             "SELECT max_hours,version FROM d_reservation_policy LIMIT 0",
         ):
             db.execute(query)
+        if "d_002_identity.sql" in D_MIGRATIONS:
+            db.execute("SELECT user_id,password_hash FROM d_id_users LIMIT 0")
+            db.execute("SELECT token_digest,expires_at FROM d_id_sessions LIMIT 0")
 
 
 def maintenance_settings(args):
