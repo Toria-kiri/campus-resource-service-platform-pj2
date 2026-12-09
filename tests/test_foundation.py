@@ -22,7 +22,13 @@ from backend.runtime.config import (
     listen_address,
     load_env_file,
 )
-from database.migrate import CodeVersionTooOld, MigrationError, check_ready, migrate
+from database.migrate import (
+    D_MIGRATIONS,
+    CodeVersionTooOld,
+    MigrationError,
+    check_ready,
+    migrate,
+)
 from database.seed_demo import DEMO, seed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +47,7 @@ def configured(monkeypatch, tmp_path):
 
 def test_migrations_seed_and_preserve_changes(configured):
     path = configured
-    assert migrate(path) == ["d_001_foundation.sql"]
+    assert migrate(path) == list(D_MIGRATIONS)
     assert migrate(path) == []
     check_ready(path)
     seed(path)
@@ -86,11 +92,21 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_seats",
             "d_room_opening_windows",
             "d_reservation_policy",
+            "d_id_users",
+            "d_id_sessions",
+            "d_id_roles",
+            "d_id_role_assignments",
+            "d_id_user_roles",
+            "d_id_grants",
+            "d_id_commands",
+            "d_id_audit_pending",
+            "d_id_delegations",
+            "d_id_service_checks",
         }
 
 
 def test_existing_version_upgrade_and_failed_ddl_rollback(configured, tmp_path):
-    migrate(configured)
+    migrate(configured, names=("d_001_foundation.sql",))
     folder = tmp_path / "scripts"
     folder.mkdir()
     original = ROOT / "database/migrations/d_001_foundation.sql"
@@ -298,7 +314,7 @@ def test_corrupt_or_unopenable_database(configured, tmp_path):
 def test_concurrent_migration_and_real_constraints(configured):
     with ThreadPoolExecutor(max_workers=2) as executor:
         outcomes = list(executor.map(migrate, [configured, configured]))
-    assert sorted(map(len, outcomes)) == [0, 1]
+    assert sorted(outcomes) == [[], list(D_MIGRATIONS)]
     seed(configured)
     with closing(sqlite3.connect(configured)) as db:
         db.execute("PRAGMA foreign_keys=ON")
@@ -362,8 +378,11 @@ def test_new_code_upgrades_old_database_and_seed_handles_new_columns(
 ):
     import database.migrate as migrations
 
-    migrate(configured)
-    seed(configured)
+    old_names = ("d_001_foundation.sql",)
+    migrate(configured, names=old_names)
+    with monkeypatch.context() as old_code:
+        old_code.setattr(migrations, "D_MIGRATIONS", old_names)
+        seed(configured)
     with closing(sqlite3.connect(configured)) as db:
         db.execute("UPDATE d_rooms SET name='keep-me',disabled=1 WHERE room_id='101'")
         db.execute("UPDATE d_reservation_policy SET max_hours=3")
