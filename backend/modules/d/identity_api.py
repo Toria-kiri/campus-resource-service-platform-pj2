@@ -2,8 +2,8 @@
 
 import hmac
 import os
-from email.headerregistry import Address
 from email.errors import HeaderParseError
+from email.headerregistry import Address
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, Query, Request
@@ -124,14 +124,20 @@ def context(request: Request):
 @router.post("/service/v1/d/authorization-checks", operation_id="D02")
 def authorization(request: Request, body: AuthorizationCheck, key: Key):
     return identity.authorize(
-        db_path(request), service(request), body.delegation.actorId,
-        body.action, body.roomId, body.delegation.authorizationRef,
+        db_path(request),
+        service(request),
+        body.delegation.actorId,
+        body.action,
+        body.roomId,
+        body.delegation.authorizationRef,
     )
 
 
 @router.get("/service/v1/d/maintenance-workers", operation_id="D29")
 def maintenance_workers(
-    request: Request, roomId: RoomId, page: Annotated[int, Query(ge=1)] = 1,
+    request: Request,
+    roomId: RoomId,
+    page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     if service(request) != "M3":
@@ -151,15 +157,22 @@ def maintenance_workers(
             ORDER BY a.user_id"""
         ).fetchall()
         eligible = [
-            {"workerId": row["user_id"], "displayName": row["display_name"], "eligible": True}
-            for row in candidates if identity.access_for(db, row).allows("M3_WORK", roomId)
+            {
+                "workerId": row["user_id"],
+                "displayName": row["display_name"],
+                "eligible": True,
+            }
+            for row in candidates
+            if identity.access_for(db, row).allows("M3_WORK", roomId)
         ]
-    return page_value(eligible[offset(page, size):], page, size)
+    return page_value(eligible[offset(page, size) :], page, size)
 
 
 @router.post("/api/v1/d/accounts/students", status_code=201, operation_id="D32")
 def register(request: Request, body: Registration, key: Key):
-    return identity.register(db_path(request), key, body.studentNumber, body.password, body.email)
+    return identity.register(
+        db_path(request), key, body.studentNumber, body.password, body.email
+    )
 
 
 @router.post("/api/v1/d/sessions", operation_id="D33")
@@ -186,7 +199,8 @@ def permissions(request: Request):
 
 @router.get("/api/v1/d/roles", operation_id="D45")
 def roles(
-    request: Request, page: Annotated[int, Query(ge=1)] = 1,
+    request: Request,
+    page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     with identity.transaction(db_path(request)) as db:
@@ -204,14 +218,21 @@ def user_roles(request: Request, userId: NonEmpty):
         identity.require_admin(db, bearer(request))
         result = identity.assignment(db, userId)
         if result["version"] == 0:
-            raise identity.IdentityError(404, "ROLE_ASSIGNMENT_NOT_FOUND", "该账号尚无角色分配")
+            raise identity.IdentityError(
+                404, "ROLE_ASSIGNMENT_NOT_FOUND", "该账号尚无角色分配"
+            )
         return result
 
 
 @router.put("/api/v1/d/roles/{roleId}", operation_id="D46")
 def put_role(request: Request, roleId: NonEmpty, body: Role, key: Key):
     return identity.modify(
-        db_path(request), bearer(request), key, "role", roleId, body.model_dump(),
+        db_path(request),
+        bearer(request),
+        key,
+        "role",
+        roleId,
+        body.model_dump(),
         identity.change_role,
     )
 
@@ -219,7 +240,12 @@ def put_role(request: Request, roleId: NonEmpty, body: Role, key: Key):
 @router.put("/api/v1/d/users/{userId}/roles", operation_id="D48")
 def put_assignment(request: Request, userId: NonEmpty, body: Assignment, key: Key):
     return identity.modify(
-        db_path(request), bearer(request), key, "assignment", userId, body.model_dump(),
+        db_path(request),
+        bearer(request),
+        key,
+        "assignment",
+        userId,
+        body.model_dump(),
         identity.change_assignment,
     )
 
@@ -227,7 +253,12 @@ def put_assignment(request: Request, userId: NonEmpty, body: Assignment, key: Ke
 @router.put("/api/v1/d/grants/{grantId}", operation_id="D28")
 def put_grant(request: Request, grantId: NonEmpty, body: Grant, key: Key):
     return identity.modify(
-        db_path(request), bearer(request), key, "grant", grantId, body.model_dump(),
+        db_path(request),
+        bearer(request),
+        key,
+        "grant",
+        grantId,
+        body.model_dump(),
         identity.change_grant,
     )
 
@@ -235,6 +266,11 @@ def put_grant(request: Request, grantId: NonEmpty, body: Grant, key: Key):
 @router.patch("/api/v1/d/users/{userId}/email", operation_id="D39")
 def put_email(request: Request, userId: NonEmpty, body: Email, key: Key):
     return identity.modify(
-        db_path(request), bearer(request), key, "email", userId, body.model_dump(),
+        db_path(request),
+        bearer(request),
+        key,
+        "email",
+        userId,
+        body.model_dump(),
         identity.change_email,
     )

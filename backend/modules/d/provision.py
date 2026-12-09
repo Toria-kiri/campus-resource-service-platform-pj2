@@ -12,7 +12,9 @@ from .identity_api import checked_email
 
 
 def main():
-    parser = argparse.ArgumentParser(description="在隔离开发或测试数据库创建工作人员账号")
+    parser = argparse.ArgumentParser(
+        description="在隔离开发或测试数据库创建工作人员账号"
+    )
     parser.add_argument("--env-file", type=Path)
     parser.add_argument("--account", required=True)
     parser.add_argument("--name", required=True)
@@ -29,7 +31,11 @@ def main():
         if not password or password != getpass("再次输入密码："):
             raise ValueError("密码为空或两次输入不同")
         user_id = provision_staff(
-            settings.d_database, args.account, password, email, args.name,
+            settings.d_database,
+            args.account,
+            password,
+            email,
+            args.name,
             administrator=args.identity_admin,
         )
     except (IdentityError, ValueError, OSError, sqlite3.Error):

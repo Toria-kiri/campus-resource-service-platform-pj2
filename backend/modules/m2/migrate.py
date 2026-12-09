@@ -15,7 +15,9 @@ def database_path(settings=None):
     settings = settings or Settings.load()
     path = configured_path(os.environ.get("M2_DB_PATH", "tmp/m2/db.sqlite3"))
     other = [
-        configured_path(os.environ.get(f"{name}_DB_PATH", f"tmp/{name.lower()}/db.sqlite3"))
+        configured_path(
+            os.environ.get(f"{name}_DB_PATH", f"tmp/{name.lower()}/db.sqlite3")
+        )
         for name in ("M1", "M3")
     ]
     if path in [settings.d_database, *other] or path.is_dir():

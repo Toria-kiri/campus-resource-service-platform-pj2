@@ -191,9 +191,7 @@ def test_identity_substitute_denials_and_real_identity_rejects_unknown_token(cli
         client.get("/api/v1/d/rooms", headers={"Authorization": ""}).status_code == 401
     )
     r = client.get("/api/v1/d/rooms")
-    assert (
-        r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED"
-    )
+    assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED"
 
 
 def test_database_failure_no_implicit_writes_and_pending_repair(client, database):

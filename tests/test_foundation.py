@@ -378,7 +378,9 @@ def test_new_code_upgrades_old_database_and_seed_handles_new_columns(
     directory.mkdir()
     previous = migrations.D_MIGRATIONS
     for filename in previous:
-        (directory / filename).write_bytes((migrations.MIGRATIONS / filename).read_bytes())
+        (directory / filename).write_bytes(
+            (migrations.MIGRATIONS / filename).read_bytes()
+        )
     second = "d_003_test_compatible.sql"
     (directory / second).write_text(
         "ALTER TABLE d_rooms ADD COLUMN extra TEXT DEFAULT 'new';"

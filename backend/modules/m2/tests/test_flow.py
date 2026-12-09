@@ -43,7 +43,10 @@ class M2FlowTest(unittest.TestCase):
         self.addCleanup(now.stop)
         self.directory = AvailableDirectory()
         self.person = {"userId": "student", "permissions": ["M2_APPLY"]}
-        self.l1 = {"userId": "reviewer-1", "permissions": ["M2_APPROVE_L1", "M2_APPROVE_L2"]}
+        self.l1 = {
+            "userId": "reviewer-1",
+            "permissions": ["M2_APPROVE_L1", "M2_APPROVE_L2"],
+        }
         self.l2 = {"userId": "reviewer-2", "permissions": ["M2_APPROVE_L2"]}
         self.body = {
             "roomId": "101",
@@ -58,9 +61,17 @@ class M2FlowTest(unittest.TestCase):
 
     def decide(self, app, actor, *, stage=1, decision="APPROVE", key="decision"):
         return flow.decide(
-            self.db, self.directory, actor, app["applicationId"], key,
-            {"stage": stage, "expectedVersion": app["version"], "decision": decision,
-             "comment": "" if decision == "APPROVE" else "理由明确"},
+            self.db,
+            self.directory,
+            actor,
+            app["applicationId"],
+            key,
+            {
+                "stage": stage,
+                "expectedVersion": app["version"],
+                "decision": decision,
+                "comment": "" if decision == "APPROVE" else "理由明确",
+            },
         )
 
     def confirming(self):
@@ -73,9 +84,14 @@ class M2FlowTest(unittest.TestCase):
 
     def claim(self, value):
         return {
-            "claimId": "fixture-claim", "source": flow.source(value),
-            "kind": "WHOLE_ROOM", "roomId": "101", "plannedStartAt": value["startAt"],
-            "plannedEndAt": value["endAt"], "status": "ESTABLISHED", "revision": 1,
+            "claimId": "fixture-claim",
+            "source": flow.source(value),
+            "kind": "WHOLE_ROOM",
+            "roomId": "101",
+            "plannedStartAt": value["startAt"],
+            "plannedEndAt": value["endAt"],
+            "status": "ESTABLISHED",
+            "revision": 1,
             "confirmedAt": self.clock.isoformat(),
         }
 
@@ -88,8 +104,13 @@ class M2FlowTest(unittest.TestCase):
         with self.assertRaisesRegex(rules.RuleError, "第3至第7天"):
             self.create("new-request")
         with self.assertRaisesRegex(rules.RuleError, "不能更改"):
-            flow.create(self.db, self.directory, self.person, "create",
-                        dict(self.body, participantCount=21))
+            flow.create(
+                self.db,
+                self.directory,
+                self.person,
+                "create",
+                dict(self.body, participantCount=21),
+            )
 
     def test_approval_isolation_expiry_and_withdraw(self):
         first = self.create()
@@ -101,7 +122,10 @@ class M2FlowTest(unittest.TestCase):
             self.decide(next_stage, self.l1, stage=2, key="both")
         self.assertEqual(both.exception.status, 403)
         withdraw, _ = flow.withdraw(
-            self.db, self.person, next_stage["applicationId"], "withdraw",
+            self.db,
+            self.person,
+            next_stage["applicationId"],
+            "withdraw",
             {"expectedVersion": next_stage["version"]},
         )
         self.assertEqual(withdraw["status"], "WITHDRAWN")
@@ -111,7 +135,9 @@ class M2FlowTest(unittest.TestCase):
             self.decide(pending, self.l1, key="expired")
         store.sweep(self.db, self.clock)
         with store.transaction(self.db) as db:
-            self.assertEqual(store.get(db, pending["applicationId"])["status"], "EXPIRED")
+            self.assertEqual(
+                store.get(db, pending["applicationId"])["status"], "EXPIRED"
+            )
 
     def test_confirmed_both_sides_before_cutoff(self):
         value, operation = self.confirming()
@@ -119,8 +145,14 @@ class M2FlowTest(unittest.TestCase):
         with store.transaction(self.db) as db:
             approved = store.get(db, value["applicationId"])
             self.assertEqual(approved["status"], "APPROVED")
-            self.assertLess(rules.local(approved["approvedAt"]), rules.local(approved["finalizeBefore"]))
-            self.assertEqual(store.get_request(db, operation["request_id"])["operation_status"], "SUCCEEDED")
+            self.assertLess(
+                rules.local(approved["approvedAt"]),
+                rules.local(approved["finalizeBefore"]),
+            )
+            self.assertEqual(
+                store.get_request(db, operation["request_id"])["operation_status"],
+                "SUCCEEDED",
+            )
 
     def test_late_confirmation_needs_resource_fence_before_expiry(self):
         value, operation = self.confirming()
@@ -131,7 +163,9 @@ class M2FlowTest(unittest.TestCase):
             jobs.advance_create(self.db, self.directory, operation, value, {})
             close.assert_called_once()
         with store.transaction(self.db) as db:
-            self.assertEqual(store.get(db, value["applicationId"])["status"], "CONFIRMING")
+            self.assertEqual(
+                store.get(db, value["applicationId"])["status"], "CONFIRMING"
+            )
         with patch.object(jobs, "close", return_value=True):
             jobs.advance_create(self.db, self.directory, operation, value, {})
         with store.transaction(self.db) as db:
@@ -146,7 +180,9 @@ class M2FlowTest(unittest.TestCase):
                 self.create()
         self.assertEqual(error.exception.status, 503)
         with store.transaction(self.db) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM m2_applications").fetchone()[0], 0)
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM m2_applications").fetchone()[0], 0
+            )
 
     def test_m2_migration_refuses_d_database(self):
         from database.migrate import migrate

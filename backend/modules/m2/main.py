@@ -21,7 +21,9 @@ async def lifespan(app):
         stop = Event()
         worker = None
         if app.state.database is not None:
-            worker = Thread(target=jobs.run, args=(app.state.database, http, stop, app.state.wake))
+            worker = Thread(
+                target=jobs.run, args=(app.state.database, http, stop, app.state.wake)
+            )
             worker.start()
         try:
             yield

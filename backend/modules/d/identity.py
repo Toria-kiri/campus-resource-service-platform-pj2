@@ -112,7 +112,16 @@ def register(path, key, student_number, password, email):
             """INSERT INTO d_identity_accounts(
             user_id,account,student_number,display_name,password_hash,email,
             registered_email,registration_key) VALUES (?,?,?,?,?,?,?,?)""",
-            (user_id, student_number, student_number, student_number, encoded, email, email, key),
+            (
+                user_id,
+                student_number,
+                student_number,
+                student_number,
+                encoded,
+                email,
+                email,
+                key,
+            ),
         )
         return {"userId": user_id, "studentNumber": student_number, "email": email}
 
@@ -120,7 +129,8 @@ def register(path, key, student_number, password, email):
 def login(path, key, account, password):
     with transaction(path) as db:
         row = db.execute(
-            "SELECT user_id,password_hash FROM d_identity_accounts WHERE account=?", (account,)
+            "SELECT user_id,password_hash FROM d_identity_accounts WHERE account=?",
+            (account,),
         ).fetchone()
     if row is None:
         # Do comparable work for an unknown account without exposing its existence.
@@ -148,7 +158,15 @@ def login(path, key, account, password):
                 "INSERT INTO d_identity_sessions "
                 "(token_hash,user_id,request_key,nonce,proof_key,issued_at,expires_at) "
                 "VALUES (?,?,?,?,?,?,?)",
-                (digest(token), user_id, key, nonce, proof_key(token).hex(), now, expires),
+                (
+                    digest(token),
+                    user_id,
+                    key,
+                    nonce,
+                    proof_key(token).hex(),
+                    now,
+                    expires,
+                ),
             )
     if existing:
         token = derive(password, bytes.fromhex(nonce))
@@ -187,7 +205,9 @@ def logout(path, token, key):
 
 
 def public_rooms(db):
-    return frozenset(row[0] for row in db.execute("SELECT room_id FROM d_rooms WHERE archived=0"))
+    return frozenset(
+        row[0] for row in db.execute("SELECT room_id FROM d_rooms WHERE archived=0")
+    )
 
 
 @dataclass(frozen=True)
@@ -244,8 +264,11 @@ def authorize(path, module, actor, action, room, reference):
     version, separator, remainder = reference.partition(".")
     selector, separator2, proof = remainder.partition(".")
     if (
-        version != "v1" or not separator or not separator2
-        or len(selector) != 64 or len(proof) != 64
+        version != "v1"
+        or not separator
+        or not separator2
+        or len(selector) != 64
+        or len(proof) != 64
         or not action.startswith(module + "_")
         or action not in PERMISSIONS
     ):
@@ -257,17 +280,23 @@ def authorize(path, module, actor, action, room, reference):
             (selector,),
         ).fetchone()
         if (
-            row is None or row["user_id"] != actor or row["logout_key"] is not None
+            row is None
+            or row["user_id"] != actor
+            or row["logout_key"] is not None
             or row["expires_at"] <= int(time.time())
             or not hmac.compare_digest(
                 proof.encode(),
-                signature(bytes.fromhex(row["proof_key"]), module, actor, action, room).encode(),
+                signature(
+                    bytes.fromhex(row["proof_key"]), module, actor, action, room
+                ).encode(),
             )
         ):
             raise forbidden()
         principal = access_for(db, row)
         allowed = principal.allows(action, room)
-        scope = {name: sorted(rooms) for name, rooms in principal.permission_rooms.items()}
+        scope = {
+            name: sorted(rooms) for name, rooms in principal.permission_rooms.items()
+        }
         return {
             "allowed": allowed,
             "reasonCode": "ALLOWED" if allowed else "FORBIDDEN",
@@ -275,15 +304,22 @@ def authorize(path, module, actor, action, room, reference):
         }
 
 
-def provision_staff(path, account, password, email, display_name, *, administrator=False):
+def provision_staff(
+    path, account, password, email, display_name, *, administrator=False
+):
     encoded = password_hash(password)
     user_id = uuid4().hex
     with transaction(path, write=True) as db:
-        if db.execute("SELECT 1 FROM d_identity_accounts WHERE account=?", (account,)).fetchone():
-            raise conflict()
-        if administrator and db.execute(
-            "SELECT 1 FROM d_identity_accounts WHERE identity_admin=1"
+        if db.execute(
+            "SELECT 1 FROM d_identity_accounts WHERE account=?", (account,)
         ).fetchone():
+            raise conflict()
+        if (
+            administrator
+            and db.execute(
+                "SELECT 1 FROM d_identity_accounts WHERE identity_admin=1"
+            ).fetchone()
+        ):
             raise conflict()
         db.execute(
             """INSERT INTO d_identity_accounts(
@@ -311,7 +347,9 @@ def require_account(db, user_id):
 
 def checked_permissions(values):
     if len(set(values)) != len(values) or not set(values) <= PERMISSIONS.keys():
-        raise IdentityError(422, "INVALID_PERMISSION", "权限须来自当前权限目录且不得重复")
+        raise IdentityError(
+            422, "INVALID_PERMISSION", "权限须来自当前权限目录且不得重复"
+        )
 
 
 def expect(previous, expected):
@@ -339,7 +377,13 @@ def modify(path, token, key, action, target, fields, change):
         db.execute(
             """INSERT INTO d_identity_changes(actor_id,action,target_id,request_key,input_digest,
             before_value,after_value,reason) VALUES (?,?,?,?,?,?,?,?)""",
-            (*scope, fingerprint, encode(before), encode(after), fields.get("reason", "维护通知邮箱")),
+            (
+                *scope,
+                fingerprint,
+                encode(before),
+                encode(after),
+                fields.get("reason", "维护通知邮箱"),
+            ),
         )
         return after
 
@@ -355,7 +399,9 @@ def role_value(row):
 
 def change_role(db, role_id, data):
     checked_permissions(data["permissions"])
-    previous = db.execute("SELECT * FROM d_identity_roles WHERE role_id=?", (role_id,)).fetchone()
+    previous = db.execute(
+        "SELECT * FROM d_identity_roles WHERE role_id=?", (role_id,)
+    ).fetchone()
     expect(previous, data["expectedVersion"])
     version = data["expectedVersion"] + 1
     db.execute(
@@ -365,14 +411,18 @@ def change_role(db, role_id, data):
         (role_id, data["name"], encode(data["permissions"]), version),
     )
     return (role_value(previous) if previous else None), {
-        "roleId": role_id, "name": data["name"], "permissions": data["permissions"], "version": version
+        "roleId": role_id,
+        "name": data["name"],
+        "permissions": data["permissions"],
+        "version": version,
     }
 
 
 def assignment(db, user_id):
     require_account(db, user_id)
     row = db.execute(
-        "SELECT role_ids,version FROM d_identity_assignments WHERE user_id=?", (user_id,)
+        "SELECT role_ids,version FROM d_identity_assignments WHERE user_id=?",
+        (user_id,),
     ).fetchone()
     return {
         "subjectId": user_id,
@@ -388,7 +438,9 @@ def change_assignment(db, user_id, data):
     expect(before, data["expectedVersion"])
     role_ids = data["roleIds"]
     for role_id in role_ids:
-        if not db.execute("SELECT 1 FROM d_identity_roles WHERE role_id=?", (role_id,)).fetchone():
+        if not db.execute(
+            "SELECT 1 FROM d_identity_roles WHERE role_id=?", (role_id,)
+        ).fetchone():
             raise IdentityError(422, "INVALID_ROLE", "角色不存在")
     version = before["version"] + 1
     db.execute(
@@ -430,8 +482,11 @@ def change_grant(db, grant_id, data):
         (grant_id, subject, encode(data["permissions"]), encode(rooms), version),
     )
     return (grant_value(previous) if previous else None), {
-        "grantId": grant_id, "subjectId": subject, "permissions": data["permissions"],
-        "roomIds": rooms, "version": version,
+        "grantId": grant_id,
+        "subjectId": subject,
+        "permissions": data["permissions"],
+        "roomIds": rooms,
+        "version": version,
     }
 
 

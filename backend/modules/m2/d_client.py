@@ -59,7 +59,8 @@ class Directory:
     def context(self):
         result = self.user_read("context")
         if (
-            not isinstance(result.get("userId"), str) or not result["userId"]
+            not isinstance(result.get("userId"), str)
+            or not result["userId"]
             or not isinstance(result.get("permissions"), list)
             or not isinstance(result.get("roomScopes"), list)
         ):
@@ -69,17 +70,24 @@ class Directory:
     def delegation(self, actor, permission, room):
         return {
             "actorId": actor,
-            "authorizationRef": reference(self.user_token, "M2", actor, permission, room),
+            "authorizationRef": reference(
+                self.user_token, "M2", actor, permission, room
+            ),
         }
 
     def allows(self, person, permission, room):
         if permission not in person["permissions"] or room not in person["roomScopes"]:
             return False
         response = self.call(
-            "POST", "/service/v1/d/authorization-checks",
-            service=True, key=uuid4().hex,
-            json={"delegation": self.delegation(person["userId"], permission, room),
-                  "action": permission, "roomId": room},
+            "POST",
+            "/service/v1/d/authorization-checks",
+            service=True,
+            key=uuid4().hex,
+            json={
+                "delegation": self.delegation(person["userId"], permission, room),
+                "action": permission,
+                "roomId": room,
+            },
         )
         if response.status_code == 403:
             return False

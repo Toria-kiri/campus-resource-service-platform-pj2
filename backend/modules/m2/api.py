@@ -27,8 +27,16 @@ RoomId = Literal["101", "102", "103", "201", "202", "203", "301", "302", "303"]
 Page = Annotated[int, Query(ge=1)]
 Size = Annotated[int, Query(ge=1, le=100)]
 Status = Literal[
-    "PENDING_L1", "PENDING_L2", "CONFIRMING", "APPROVED", "REJECTED", "EXPIRED",
-    "WITHDRAWN", "CONFLICT_FAILED", "COMPLETED", "SYSTEM_CANCELLED",
+    "PENDING_L1",
+    "PENDING_L2",
+    "CONFIRMING",
+    "APPROVED",
+    "REJECTED",
+    "EXPIRED",
+    "WITHDRAWN",
+    "CONFLICT_FAILED",
+    "COMPLETED",
+    "SYSTEM_CANCELLED",
 ]
 
 
@@ -40,7 +48,9 @@ class Application(Input):
     roomId: RoomId
     startAt: NonEmpty
     endAt: NonEmpty
-    purpose: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=200)]
+    purpose: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=5, max_length=200)
+    ]
     participantCount: int = Field(ge=1)
 
 
@@ -51,7 +61,9 @@ class Version(Input):
 class Decision(Version):
     stage: Literal[1, 2]
     decision: Literal["APPROVE", "REJECT"]
-    comment: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    comment: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=200)
+    ] = ""
 
     @model_validator(mode="after")
     def rejection_reason(self):
@@ -138,10 +150,12 @@ def response_for(value, operation, response, request):
 
 def page_result(rows, page, size):
     offset = (page - 1) * size
-    subset = rows[offset:offset + size + 1]
+    subset = rows[offset : offset + size + 1]
     return {
         "items": [store.public(value) for value in subset[:size]],
-        "page": page, "size": size, "hasMore": len(subset) > size,
+        "page": page,
+        "size": size,
+        "hasMore": len(subset) > size,
     }
 
 
@@ -164,7 +178,9 @@ def list_applications(db, *, owner=None, rooms=None, start=None, end=None, state
         params.append(end.isoformat())
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
     rows = db.execute(
-        "SELECT snapshot FROM m2_applications" + where + " ORDER BY use_date DESC,application_id",
+        "SELECT snapshot FROM m2_applications"
+        + where
+        + " ORDER BY use_date DESC,application_id",
         params,
     )
     return [json.loads(row["snapshot"]) for row in rows]
@@ -192,17 +208,26 @@ def availability(user: User, roomId: RoomId, startAt: str, endAt: str):
 @router.post("/api/v1/m2/applications", status_code=201, operation_id="M203")
 def create(request: Request, user: User, body: Application, key: Key):
     directory, person = user
-    return store.public(flow.create(get_path(request), directory, person, key, body.model_dump()))
+    return store.public(
+        flow.create(get_path(request), directory, person, key, body.model_dump())
+    )
 
 
 @router.get("/api/v1/m2/applications/my", operation_id="M204")
 def my_applications(
-    request: Request, user: User, dateFrom: date | None = None, dateTo: date | None = None,
-    status: Status | None = None, page: Page = 1, size: Size = 20,
+    request: Request,
+    user: User,
+    dateFrom: date | None = None,
+    dateTo: date | None = None,
+    status: Status | None = None,
+    page: Page = 1,
+    size: Size = 20,
 ):
     _, person = user
     with store.transaction(get_path(request)) as db:
-        rows = list_applications(db, owner=person["userId"], start=dateFrom, end=dateTo, state=status)
+        rows = list_applications(
+            db, owner=person["userId"], start=dateFrom, end=dateTo, state=status
+        )
     return page_result(rows, page, size)
 
 
@@ -213,7 +238,8 @@ def detail(request: Request, user: User, applicationId: NonEmpty):
         value = store.get(db, applicationId)
         pending = db.execute(
             """SELECT * FROM m2_requests WHERE application_id=? AND resource_command IS NOT NULL
-            ORDER BY updated_at DESC LIMIT 1""", (applicationId,),
+            ORDER BY updated_at DESC LIMIT 1""",
+            (applicationId,),
         ).fetchone()
     if not flow.can_view(directory, person, value):
         raise rules.RuleError(404, "NOT_FOUND", "申请不存在或不可见")
@@ -224,24 +250,39 @@ def detail(request: Request, user: User, applicationId: NonEmpty):
 
 
 @router.post("/api/v1/m2/applications/{applicationId}/withdraw", operation_id="M206")
-def withdraw(request: Request, response: Response, user: User, applicationId: str,
-             body: Version, key: Key):
+def withdraw(
+    request: Request,
+    response: Response,
+    user: User,
+    applicationId: str,
+    body: Version,
+    key: Key,
+):
     _, person = user
-    result = flow.withdraw(get_path(request), person, applicationId, key, body.model_dump())
+    result = flow.withdraw(
+        get_path(request), person, applicationId, key, body.model_dump()
+    )
     return response_for(*result, response, request)
 
 
 @router.get("/api/v1/m2/approvals/tasks", operation_id="M207")
 def tasks(
-    request: Request, user: User, stage: Annotated[int | None, Query(ge=1, le=2)] = None,
+    request: Request,
+    user: User,
+    stage: Annotated[int | None, Query(ge=1, le=2)] = None,
     view: Literal["PENDING", "PROCESSED"] = "PENDING",
-    roomId: RoomId | None = None, dateFrom: date | None = None, dateTo: date | None = None,
-    page: Page = 1, size: Size = 20,
+    roomId: RoomId | None = None,
+    dateFrom: date | None = None,
+    dateTo: date | None = None,
+    page: Page = 1,
+    size: Size = 20,
 ):
     directory, person = user
     granted = {
         level: {
-            room for room in person["roomScopes"] if (roomId is None or room == roomId)
+            room
+            for room in person["roomScopes"]
+            if (roomId is None or room == roomId)
             and directory.allows(person, f"M2_APPROVE_L{level}", room)
         }
         for level in ((stage,) if stage else (1, 2))
@@ -251,20 +292,28 @@ def tasks(
         raise rules.RuleError(403, "FORBIDDEN", "没有该级或该教室审批权限")
     with store.transaction(get_path(request)) as db:
         rows = list_applications(
-            db, rooms=rooms, start=dateFrom, end=dateTo,
+            db,
+            rooms=rooms,
+            start=dateFrom,
+            end=dateTo,
         )
     actor = person["userId"]
     if view == "PENDING":
         rows = [
-            v for v in rows if v["roomId"] in granted.get(v["currentStage"], ())
-            and v["applicantId"] != actor and not any(
-                rec["reviewerId"] == actor for rec in v["approvalRecords"]
-            ) and rules.now() < rules.local(v["deadlineAt"])
+            v
+            for v in rows
+            if v["roomId"] in granted.get(v["currentStage"], ())
+            and v["applicantId"] != actor
+            and not any(rec["reviewerId"] == actor for rec in v["approvalRecords"])
+            and rules.now() < rules.local(v["deadlineAt"])
         ]
     else:
         rows = [
-            v for v in rows if any(
-                rec["reviewerId"] == actor and v["roomId"] in granted.get(rec["stage"], ())
+            v
+            for v in rows
+            if any(
+                rec["reviewerId"] == actor
+                and v["roomId"] in granted.get(rec["stage"], ())
                 for rec in v["approvalRecords"]
             )
         ]
@@ -272,10 +321,18 @@ def tasks(
 
 
 @router.post("/api/v1/m2/applications/{applicationId}/decisions", operation_id="M208")
-def decide(request: Request, response: Response, user: User, applicationId: str,
-           body: Decision, key: Key):
+def decide(
+    request: Request,
+    response: Response,
+    user: User,
+    applicationId: str,
+    body: Decision,
+    key: Key,
+):
     directory, person = user
-    result = flow.decide(get_path(request), directory, person, applicationId, key, body.model_dump())
+    result = flow.decide(
+        get_path(request), directory, person, applicationId, key, body.model_dump()
+    )
     return response_for(*result, response, request)
 
 
@@ -285,15 +342,20 @@ def operation(request: Request, user: User, requestId: NonEmpty):
     with store.transaction(get_path(request)) as db:
         row = store.get_request(db, requestId)
         value = store.get(db, row["application_id"])
-    if row["actor_id"] != person["userId"] and not flow.can_view(directory, person, value):
+    if row["actor_id"] != person["userId"] and not flow.can_view(
+        directory, person, value
+    ):
         raise rules.RuleError(404, "NOT_FOUND", "操作不存在或不可见")
     return store.operation(row)
 
 
 def event_value(row):
     return {
-        "eventId": row["event_id"], "module": "M2", "status": row["status"],
-        "receivedAt": row["received_at"], "updatedAt": row["updated_at"],
+        "eventId": row["event_id"],
+        "module": "M2",
+        "status": row["status"],
+        "receivedAt": row["received_at"],
+        "updatedAt": row["updated_at"],
     }
 
 
@@ -307,27 +369,37 @@ def accept_event(request: Request, response: Response, body: Restriction, key: K
             "SELECT event_id FROM m2_restriction_events WHERE request_key=?", (key,)
         ).fetchone()
         if previous and previous["event_id"] != body.eventId:
-            raise rules.RuleError(409, "IDEMPOTENCY_CONFLICT", "相同请求标识不可更换事件")
+            raise rules.RuleError(
+                409, "IDEMPOTENCY_CONFLICT", "相同请求标识不可更换事件"
+            )
         row = db.execute(
             "SELECT * FROM m2_restriction_events WHERE event_id=?", (body.eventId,)
         ).fetchone()
         if row:
             if row["snapshot"] != snapshot:
-                raise rules.RuleError(409, "IDEMPOTENCY_CONFLICT", "同一事件标识不可更改内容")
+                raise rules.RuleError(
+                    409, "IDEMPOTENCY_CONFLICT", "同一事件标识不可更改内容"
+                )
             result = event_value(row)
         else:
             db.execute(
                 """INSERT INTO m2_restriction_events(
                 event_id,request_key,snapshot,status,received_at,updated_at)
-                VALUES (?,?,?,'ACCEPTED',?,?)""", (body.eventId, key, snapshot, when, when),
+                VALUES (?,?,?,'ACCEPTED',?,?)""",
+                (body.eventId, key, snapshot, when, when),
             )
             result = {
-                "eventId": body.eventId, "module": "M2", "status": "ACCEPTED",
-                "receivedAt": when, "updatedAt": when,
+                "eventId": body.eventId,
+                "module": "M2",
+                "status": "ACCEPTED",
+                "receivedAt": when,
+                "updatedAt": when,
             }
     if result["status"] != "COMPLETED":
         response.status_code = 202
-        response.headers["Location"] = f"/service/v1/m2/restriction-events/{body.eventId}/receipt"
+        response.headers["Location"] = (
+            f"/service/v1/m2/restriction-events/{body.eventId}/receipt"
+        )
         request.app.state.wake.set()
     return result
 
@@ -371,7 +443,9 @@ def install(app: FastAPI):
         return reply(request, 422, "VALIDATION_ERROR", "申请、筛选或操作参数不正确")
 
     async def persistence_error(request, error):
-        return reply(request, 503, "DATABASE_UNAVAILABLE", "M2业务库不可用，请检查配置和迁移")
+        return reply(
+            request, 503, "DATABASE_UNAVAILABLE", "M2业务库不可用，请检查配置和迁移"
+        )
 
     for error_type in (OSError, sqlite3.Error, ConfigurationError, MigrationError):
         app.add_exception_handler(error_type, persistence_error)

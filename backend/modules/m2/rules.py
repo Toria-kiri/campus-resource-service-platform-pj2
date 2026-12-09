@@ -40,9 +40,13 @@ def interval(start_at, end_at):
         or not timedelta(hours=1) <= end - start <= timedelta(hours=8)
         or start.time() < time(7)
         or end.time() > time(22)
-        or any(t.minute not in (0, 30) or t.second or t.microsecond for t in (start, end))
+        or any(
+            t.minute not in (0, 30) or t.second or t.microsecond for t in (start, end)
+        )
     ):
-        raise RuleError(422, "INVALID_TIME", "须同日、整点或半点起止，07:00至22:00内使用1至8小时")
+        raise RuleError(
+            422, "INVALID_TIME", "须同日、整点或半点起止，07:00至22:00内使用1至8小时"
+        )
     return start, end
 
 
