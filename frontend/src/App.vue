@@ -7,11 +7,13 @@ import DispatchBoard from './m3/DispatchBoard.vue'
 import { request } from './m3/api'
 import type { Context } from './m3/dispatch'
 import OrderDetail from './m3/OrderDetail.vue'
+import RoomApproval from './m2/RoomApproval.vue'
 
 const hash = ref(location.hash)
 const submittedId = ref('')
 const route = computed(() => hash.value.split('?')[0])
 const isBooking = computed(() => route.value === '#/availability')
+const isRoomApproval = computed(() => route.value === '#/room-approval')
 const isList = computed(() => route.value === '#/my')
 const desk = computed(() => {
   const section = route.value.split('/')[1]
@@ -92,9 +94,10 @@ onUnmounted(() => {
       </a>
       <nav aria-label="校园服务导航">
         <a href="#/availability" :aria-current="isBooking ? 'page' : undefined">预约资源</a>
+        <a href="#/room-approval" :aria-current="isRoomApproval ? 'page' : undefined">整室申请</a>
         <a
           href="#/report"
-          :aria-current="!desk && !isBooking && !isList && !detail ? 'page' : undefined"
+          :aria-current="!desk && !isBooking && !isRoomApproval && !isList && !detail ? 'page' : undefined"
         >
           故障报修
         </a>
@@ -131,7 +134,7 @@ onUnmounted(() => {
       报修已提交。
       <button class="text-btn" @click="submittedId = ''">关闭</button>
     </p>
-    <div v-if="contextError && !isBooking" class="error" role="alert">
+    <div v-if="contextError && !isBooking && !isRoomApproval" class="error" role="alert">
       读取工作台权限失败。{{ contextError }}
       <button class="text-btn" @click="loadContext">重试</button>
     </div>
@@ -170,6 +173,7 @@ onUnmounted(() => {
     <OrderDetail v-else-if="detail" :key="detail" :id="detail" :can-report="canReport" />
     <OrdersList v-else-if="isList" :query="query" />
     <BookingAvailability v-else-if="isBooking" />
+    <RoomApproval v-else-if="isRoomApproval" />
     <ReportForm v-else @submitted="submittedId = $event" />
   </main>
 </template>

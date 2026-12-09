@@ -1,0 +1,276 @@
+"""Public D identity and scoped permission endpoints."""
+
+import hmac
+import os
+from email.errors import HeaderParseError
+from email.headerregistry import Address
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Header, Query, Request
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from . import identity
+from .queries import offset, page_value
+
+router = APIRouter()
+NonEmpty = Annotated[str, StringConstraints(min_length=1)]
+Key = Annotated[NonEmpty, Header(alias="Idempotency-Key")]
+RoomId = Literal["101", "102", "103", "201", "202", "203", "301", "302", "303"]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+def checked_email(value):
+    try:
+        addr = Address(addr_spec=value)
+        if not addr.username or not addr.domain or value != addr.addr_spec:
+            raise ValueError
+    except (ValueError, IndexError, HeaderParseError):
+        raise ValueError("邮箱格式不正确") from None
+    return value
+
+
+class Credentials(Input):
+    account: NonEmpty
+    password: NonEmpty
+
+
+class Registration(Input):
+    studentNumber: NonEmpty
+    email: str
+    password: NonEmpty
+
+    _email = field_validator("email")(checked_email)
+
+
+class Email(Input):
+    email: str
+    expectedVersion: int = Field(ge=1)
+
+    _email = field_validator("email")(checked_email)
+
+
+class Change(Input):
+    expectedVersion: int = Field(ge=0)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class Permissions(Change):
+    permissions: list[NonEmpty]
+
+
+class Role(Permissions):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class Grant(Permissions):
+    subjectId: NonEmpty
+    roomIds: list[NonEmpty]
+
+
+class Assignment(Change):
+    subjectId: NonEmpty
+    roleIds: list[NonEmpty]
+
+    @field_validator("roleIds")
+    @classmethod
+    def unique_roles(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("角色不能重复")
+        return value
+
+
+class Delegation(Input):
+    actorId: NonEmpty
+    authorizationRef: NonEmpty
+
+
+class AuthorizationCheck(Input):
+    delegation: Delegation
+    action: NonEmpty
+    roomId: RoomId
+
+
+def db_path(request):
+    return request.app.state.settings.d_database
+
+
+def bearer(request):
+    scheme, _, value = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not value or any(char.isspace() for char in value):
+        raise identity.unauthenticated()
+    return value
+
+
+def service(request):
+    token = bearer(request).encode()
+    modules = []
+    for name in ("M1", "M2", "M3"):
+        configured = os.environ.get(f"{name}_D_SERVICE_TOKEN")
+        if configured and hmac.compare_digest(token, configured.encode()):
+            modules.append(name)
+    if len(modules) != 1:
+        raise identity.unauthenticated()
+    return modules[0]
+
+
+@router.get("/api/v1/d/context", operation_id="D01")
+def context(request: Request):
+    return identity.access(db_path(request), bearer(request)).context()
+
+
+@router.post("/service/v1/d/authorization-checks", operation_id="D02")
+def authorization(request: Request, body: AuthorizationCheck, key: Key):
+    return identity.authorize(
+        db_path(request),
+        service(request),
+        body.delegation.actorId,
+        body.action,
+        body.roomId,
+        body.delegation.authorizationRef,
+    )
+
+
+@router.get("/service/v1/d/maintenance-workers", operation_id="D29")
+def maintenance_workers(
+    request: Request,
+    roomId: RoomId,
+    page: Annotated[int, Query(ge=1)] = 1,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    if service(request) != "M3":
+        raise identity.forbidden()
+    # The caller checks its dispatcher's delegation through D02. This
+    # endpoint has a separate service grant for the directory it may read.
+    room_scope = os.environ.get("D_M3_DISPATCH_ROOMS", "").split(",")
+    if roomId not in {room.strip() for room in room_scope}:
+        raise identity.forbidden()
+    with identity.transaction(db_path(request)) as db:
+        if roomId not in identity.public_rooms(db):
+            raise identity.IdentityError(404, "ROOM_NOT_FOUND", "教室不存在")
+        candidates = db.execute(
+            """SELECT a.* FROM d_identity_accounts a
+            WHERE a.user_id IN (SELECT user_id FROM d_identity_assignments
+              UNION SELECT user_id FROM d_identity_grants)
+            ORDER BY a.user_id"""
+        ).fetchall()
+        eligible = [
+            {
+                "workerId": row["user_id"],
+                "displayName": row["display_name"],
+                "eligible": True,
+            }
+            for row in candidates
+            if identity.access_for(db, row).allows("M3_WORK", roomId)
+        ]
+    return page_value(eligible[offset(page, size) :], page, size)
+
+
+@router.post("/api/v1/d/accounts/students", status_code=201, operation_id="D32")
+def register(request: Request, body: Registration, key: Key):
+    return identity.register(
+        db_path(request), key, body.studentNumber, body.password, body.email
+    )
+
+
+@router.post("/api/v1/d/sessions", operation_id="D33")
+def login(request: Request, body: Credentials, key: Key):
+    return identity.login(db_path(request), key, body.account, body.password)
+
+
+@router.post("/api/v1/d/sessions/logout", operation_id="D34")
+def logout(request: Request, key: Key):
+    return identity.logout(db_path(request), bearer(request), key)
+
+
+@router.get("/api/v1/d/permissions", operation_id="D44")
+def permissions(request: Request):
+    with identity.transaction(db_path(request)) as db:
+        identity.require_admin(db, bearer(request))
+    return {
+        "items": [
+            {"permission": key, "description": text}
+            for key, text in sorted(identity.PERMISSIONS.items())
+        ]
+    }
+
+
+@router.get("/api/v1/d/roles", operation_id="D45")
+def roles(
+    request: Request,
+    page: Annotated[int, Query(ge=1)] = 1,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    with identity.transaction(db_path(request)) as db:
+        identity.require_admin(db, bearer(request))
+        rows = db.execute(
+            "SELECT * FROM d_identity_roles ORDER BY role_id LIMIT ? OFFSET ?",
+            (size + 1, offset(page, size)),
+        ).fetchall()
+        return page_value([identity.role_value(row) for row in rows], page, size)
+
+
+@router.get("/api/v1/d/users/{userId}/roles", operation_id="D47")
+def user_roles(request: Request, userId: NonEmpty):
+    with identity.transaction(db_path(request)) as db:
+        identity.require_admin(db, bearer(request))
+        result = identity.assignment(db, userId)
+        if result["version"] == 0:
+            raise identity.IdentityError(
+                404, "ROLE_ASSIGNMENT_NOT_FOUND", "该账号尚无角色分配"
+            )
+        return result
+
+
+@router.put("/api/v1/d/roles/{roleId}", operation_id="D46")
+def put_role(request: Request, roleId: NonEmpty, body: Role, key: Key):
+    return identity.modify(
+        db_path(request),
+        bearer(request),
+        key,
+        "role",
+        roleId,
+        body.model_dump(),
+        identity.change_role,
+    )
+
+
+@router.put("/api/v1/d/users/{userId}/roles", operation_id="D48")
+def put_assignment(request: Request, userId: NonEmpty, body: Assignment, key: Key):
+    return identity.modify(
+        db_path(request),
+        bearer(request),
+        key,
+        "assignment",
+        userId,
+        body.model_dump(),
+        identity.change_assignment,
+    )
+
+
+@router.put("/api/v1/d/grants/{grantId}", operation_id="D28")
+def put_grant(request: Request, grantId: NonEmpty, body: Grant, key: Key):
+    return identity.modify(
+        db_path(request),
+        bearer(request),
+        key,
+        "grant",
+        grantId,
+        body.model_dump(),
+        identity.change_grant,
+    )
+
+
+@router.patch("/api/v1/d/users/{userId}/email", operation_id="D39")
+def put_email(request: Request, userId: NonEmpty, body: Email, key: Key):
+    return identity.modify(
+        db_path(request),
+        bearer(request),
+        key,
+        "email",
+        userId,
+        body.model_dump(),
+        identity.change_email,
+    )

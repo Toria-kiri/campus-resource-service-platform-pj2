@@ -1,4 +1,4 @@
-"""D03-D05 transport and authorization boundary, pending M2 identity integration."""
+"""D03-D05 transport and authorization boundary."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -11,9 +11,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from backend.modules.d import queries
+from backend.modules.d.identity import access
+from backend.modules.d.identity_api import RoomId, bearer
 from database.migrate import CodeVersionTooOld, MigrationError
 
-RoomId = Literal["101", "102", "103", "201", "202", "203", "301", "302", "303"]
 Purpose = Literal["PERSONAL", "WHOLE_ROOM", "REPAIR"]
 Page = Annotated[int, Query(ge=1)]
 Size = Annotated[int, Query(ge=1, le=100)]
@@ -26,30 +27,28 @@ class QueryError(Exception):
 
 @dataclass(frozen=True)
 class QueryAccess:
-    """Already authorized resource scope; never constructed from client claims.
-
-    M2 integration must resolve operation/purpose permissions before returning it.
-    This does not implement authentication, roles or a permission-name policy.
-    """
+    """Already authorized resource scope; never constructed from client claims."""
 
     room_ids: frozenset[str]
 
 
 def query_access(request: Request) -> QueryAccess:
-    """Fail closed until the real identity owner supplies the reviewed adapter.
-
-    There is deliberately no environment token, anonymous mode or allow-all path.
-    Only tests override this dependency; presence of a Bearer is not authentication.
-    """
-    header = request.headers.get("authorization", "")
-    scheme, _, credential = header.partition(" ")
-    if scheme.lower() != "bearer" or not credential.strip():
-        raise QueryError(401, "UNAUTHENTICATED", "请提供有效登录凭据")
-    raise QueryError(
-        503,
-        "IDENTITY_DEPENDENCY_UNAVAILABLE",
-        "D身份与权限能力尚未接入，无法核实凭据及查询范围",
-    )
+    token = bearer(request)
+    principal = access(request.app.state.settings.d_database, token)
+    purpose = request.query_params.get("purpose")
+    if "roomId" in request.path_params or purpose is None:
+        rooms = principal.personal_rooms.union(*principal.permission_rooms.values())
+    elif purpose == "PERSONAL":
+        rooms = principal.personal_rooms
+    elif purpose == "WHOLE_ROOM":
+        rooms = principal.permission_rooms.get("M2_APPLY", ())
+    elif purpose == "REPAIR":
+        rooms = principal.permission_rooms.get("M3_REPORT", ())
+    else:
+        raise QueryError(422, "VALIDATION_ERROR", "用途参数不正确")
+    if not rooms:
+        raise QueryError(403, "FORBIDDEN", "没有该用途的教室查询权限")
+    return QueryAccess(frozenset(rooms))
 
 
 Access = Annotated[QueryAccess, Depends(query_access)]
@@ -168,7 +167,10 @@ async def query_error(request, error):
 
 async def validation_error(request, error):
     fields = [
-        {"field": str(e["loc"][-1]), "reason": "格式、类型或取值范围不正确"}
+        {
+            "field": "body" if e["type"] == "extra_forbidden" else str(e["loc"][-1]),
+            "reason": "格式、类型或取值范围不正确",
+        }
         for e in error.errors()
     ]
     return failure(request, 422, "VALIDATION_ERROR", "查询参数不正确", fields)
@@ -217,6 +219,8 @@ def install_queries(app):
         request.state.request_id = str(uuid4())
         response = await call_next(request)
         response.headers["X-Request-Id"] = request.state.request_id
+        if request.url.path == "/api/v1/d/sessions":
+            response.headers["Cache-Control"] = "no-store"
         if (
             request.url.path.startswith("/api/v1/d/")
             and response.headers.get("content-type") == "application/json"

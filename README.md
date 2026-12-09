@@ -12,6 +12,8 @@
 
 ## 当前状态
 
+czr 分支 [D-ID](docs/tasks/D-ID.md) 和 [M2-FLOW](docs/tasks/M2-FLOW.md)准备了 D 账号及授权、M2 整室申请审批、页面和独立 SQLite 迁移。任务记录说明实际检查和仍缺的 D 资源、邮件、审计联调。以下条目保留原阶段状态。
+
 D-DATA 本轮增加 D03～D05 的真实 SQLite 查询和接口处理；M2 身份尚未实现，正式入口拒绝未核实身份。可按[查询检查说明](docs/tasks/D-DATA-query.md)亲自通过 HTTP 检查九室、450 席和插座筛选；该隔离检查仅身份使用测试替身，不代表真实登录联调完成。REPAIR 用途筛选仍需明确含义，未擅自决定。
 
 2026-12-08 INIT-003分支已增加D独立SQLite资料库、版本迁移、显式演示初始化及网络health/ready；详见[共同基础](docs/tasks/INIT-003-common-foundation.md)。尚未提供D业务查询/身份/占用/邮件。以下M3进展保留，不能再将全仓库描述成无数据库实现。

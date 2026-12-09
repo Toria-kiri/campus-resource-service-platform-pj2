@@ -156,10 +156,7 @@ def test_real_http_with_isolated_identity_substitute_and_formal_denial():
             )
         with server(directory, database, sandbox=False) as client:
             r = client.get("/api/v1/d/rooms")
-            assert (
-                r.status_code == 503
-                and r.json()["code"] == "IDENTITY_DEPENDENCY_UNAVAILABLE"
-            )
+            assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED"
             assert (
                 client.get("/api/v1/d/rooms", headers={"Authorization": ""}).status_code
                 == 401
