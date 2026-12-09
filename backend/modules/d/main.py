@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from backend.modules.d.identity_api import install_identity
 from backend.modules.d.query_api import install_queries
+from backend.modules.d.rbac_api import router as rbac_router
 from backend.runtime.config import Settings
 from database.migrate import CodeVersionTooOld, MigrationError, check_ready
 
@@ -21,6 +22,7 @@ async def lifespan(app):
 app = FastAPI(title="D Foundation", lifespan=lifespan)
 install_queries(app)
 install_identity(app)
+app.include_router(rbac_router)
 
 
 @app.get("/health")

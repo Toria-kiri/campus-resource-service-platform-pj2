@@ -22,7 +22,13 @@ from backend.runtime.config import (
     listen_address,
     load_env_file,
 )
-from database.migrate import CodeVersionTooOld, MigrationError, check_ready, migrate
+from database.migrate import (
+    D_MIGRATIONS,
+    CodeVersionTooOld,
+    MigrationError,
+    check_ready,
+    migrate,
+)
 from database.seed_demo import DEMO, seed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +47,7 @@ def configured(monkeypatch, tmp_path):
 
 def test_migrations_seed_and_preserve_changes(configured):
     path = configured
-    assert migrate(path) == ["d_001_foundation.sql", "d_002_identity.sql"]
+    assert migrate(path) == list(D_MIGRATIONS)
     assert migrate(path) == []
     check_ready(path)
     seed(path)
@@ -88,6 +94,12 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_reservation_policy",
             "d_id_users",
             "d_id_sessions",
+            "d_id_roles",
+            "d_id_role_assignments",
+            "d_id_user_roles",
+            "d_id_grants",
+            "d_id_commands",
+            "d_id_audit_pending",
         }
 
 
@@ -300,7 +312,7 @@ def test_corrupt_or_unopenable_database(configured, tmp_path):
 def test_concurrent_migration_and_real_constraints(configured):
     with ThreadPoolExecutor(max_workers=2) as executor:
         outcomes = list(executor.map(migrate, [configured, configured]))
-    assert sorted(outcomes) == [[], ["d_001_foundation.sql", "d_002_identity.sql"]]
+    assert sorted(outcomes) == [[], list(D_MIGRATIONS)]
     seed(configured)
     with closing(sqlite3.connect(configured)) as db:
         db.execute("PRAGMA foreign_keys=ON")

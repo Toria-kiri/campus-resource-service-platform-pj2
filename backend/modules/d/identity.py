@@ -162,21 +162,3 @@ def logout(path, token, key):
                 (key, session["token_digest"]),
             )
     return {"loggedOut": True}
-
-
-def context(path, token):
-    with identity_db(path) as db:
-        session = read_session(db, token)
-        user = db.execute(
-            "SELECT student_number FROM d_id_users WHERE user_id=?",
-            (session["user_id"],),
-        ).fetchone()
-        rooms = (
-            [
-                row["room_id"]
-                for row in db.execute("SELECT room_id FROM d_rooms ORDER BY room_id")
-            ]
-            if user["student_number"] is not None
-            else []
-        )
-    return {"userId": session["user_id"], "permissions": [], "roomScopes": rooms}

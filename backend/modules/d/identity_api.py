@@ -5,9 +5,9 @@ from email.headerregistry import Address
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Request, Response
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 
-from . import identity
+from . import identity, rbac
 from .query_api import failure
 
 RequiredText = Annotated[str, StringConstraints(min_length=1)]
@@ -19,21 +19,23 @@ class Body(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+def validate_email(value):
+    try:
+        address = Address(addr_spec=value)
+        if not address.username or not address.domain or address.addr_spec != value:
+            raise ValueError
+    except (ValueError, IndexError, HeaderParseError) as error:
+        raise ValueError("邮件地址格式不正确") from error
+    return value
+
+
+Email = Annotated[RequiredText, AfterValidator(validate_email)]
+
+
 class Register(Body):
     studentNumber: RequiredText
-    email: RequiredText
+    email: Email
     password: RequiredText
-
-    @field_validator("email")
-    @classmethod
-    def valid_email(cls, value):
-        try:
-            address = Address(addr_spec=value)
-            if not address.username or not address.domain or address.addr_spec != value:
-                raise ValueError
-        except (ValueError, IndexError, HeaderParseError) as error:
-            raise ValueError("邮件地址格式不正确") from error
-        return value
 
 
 class Login(Body):
@@ -73,7 +75,7 @@ def logout(request: Request, key: Key):
 @router.get("/api/v1/d/context", operation_id="D01")
 def context(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return identity.context(path(request), bearer(request))
+    return rbac.context(path(request), bearer(request))
 
 
 async def identity_error(request, error):
