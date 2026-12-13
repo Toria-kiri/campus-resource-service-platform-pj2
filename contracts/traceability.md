@@ -6,7 +6,7 @@
 
 | 需求 | 含义 | 接口operationId | 验收依据 |
 | --- | --- | --- | --- |
-| D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48, D49 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-02 | 见对应模块规格 | D03, D04, D05, D42, D43 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-03 | 见对应模块规格 | D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-R03 | 见对应模块规格 | D10, D11, D12, D42 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
@@ -52,7 +52,7 @@
 | M2-F02 | 查询时段可用性 | D06, M202 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M2-F03 | 提交申请 | M203 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M2-F04 | 我的申请 | M204, M205 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M2-F05 | 审批工作台 | M207 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M2-F05 | 审批工作台 | M205, M207, D49 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M2-F06 | 申请撤销 | M206 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M2-R01 | 登录与可信身份 | M201 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M2-R02 | 角色门槛 | M207 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |

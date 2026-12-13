@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import ResourcePeriods from '../booking/ResourcePeriods.vue'
 import type { Availability } from '../booking/availability'
-import { call, filters, isoWindow, RequestError } from './api'
+import { call, filters, isoWindow, readWithServerTime, RequestError } from './api'
+import {
+  bookingDates, durationMinutes, finalConfirmationDeadline, validateBookingWindow,
+  validateParticipantCount, type Room,
+} from './booking'
 
 type Page<T> = { items: T[]; hasMore: boolean }
 type Context = { permissions: string[] }
-type Room = { roomId: string; name: string; building: string; effectiveCapacity: number }
 type Operation = { requestId: string; status: string; error?: { message: string } }
 type Application = {
   applicationId: string
+  applicantStudentNumber?: string
   roomId: string
   startAt: string
   endAt: string
@@ -34,6 +38,23 @@ const section = ref<'apply' | 'mine' | 'review'>('mine')
 const booking = reactive({ roomId: '', date: '', start: '09:00', end: '10:00', purpose: '', count: 1 })
 const query = reactive({ dateFrom: '', dateTo: '', status: '', stage: 1, view: 'PENDING', roomId: '' })
 const roomList = ref<Room[]>([])
+const building = ref('')
+const campusNow = ref(Date.now())
+let timeReference: { server: number; observed: number } | undefined
+let clockTimer: ReturnType<typeof setInterval> | undefined
+function refreshCampusTime() {
+  campusNow.value = timeReference
+    ? timeReference.server + (performance.now() - timeReference.observed)
+    : Date.now()
+}
+function syncCampusTime(serverTime: number) {
+  if (Number.isFinite(serverTime)) {
+    timeReference = { server: serverTime, observed: performance.now() }
+  }
+  refreshCampusTime()
+}
+onMounted(() => { clockTimer = setInterval(refreshCampusTime, 1000) })
+onUnmounted(() => clearInterval(clockTimer))
 const snapshot = ref<Availability>()
 const items = ref<Application[]>([])
 const selected = ref<Application>()
@@ -47,15 +68,43 @@ const error = ref('')
 const actionKeys = new Map<string, string>()
 const mayApply = computed(() => context.value?.permissions.includes('M2_APPLY'))
 const reviewerStages = computed(() => [1, 2].filter(i => context.value?.permissions.includes('M2_APPROVE_L' + i)))
-const room = computed(() => roomList.value.find(r => r.roomId === booking.roomId))
+const buildings = computed(() => [...new Set(roomList.value.map(r => r.building))].sort())
+const visibleRooms = computed(() => roomList.value.filter(r => !building.value || r.building === building.value))
+const room = computed(() => visibleRooms.value.find(r => r.roomId === booking.roomId))
+const dates = computed(() => bookingDates(campusNow.value))
+const cutoff = computed(() => finalConfirmationDeadline(booking.date))
+const duration = computed(() => durationMinutes(booking.start, booking.end))
+const durationLabel = computed(() => {
+  if (!(duration.value > 0)) return '—'
+  const hours = Math.floor(duration.value / 60)
+  const remainder = duration.value % 60
+  return (hours ? hours + ' 小时' : '') + (remainder ? ' ' + remainder + ' 分钟' : '')
+})
+const bookingError = computed(() => validateBookingWindow(room.value, booking.date, booking.start, booking.end, dates.value))
+const participantError = computed(() => validateParticipantCount(room.value, booking.count))
+watch(visibleRooms, rooms => {
+  if (!rooms.some(r => r.roomId === booking.roomId)) {
+    booking.roomId = rooms.find(r => !r.disabled && !r.archived)?.roomId || rooms[0]?.roomId || ''
+  }
+})
+watch(() => dates.value[0], () => {
+  if (!dates.value.includes(booking.date)) booking.date = dates.value[0]
+})
+watch(() => [booking.roomId, booking.date, booking.start, booking.end], () => {
+  snapshot.value = undefined
+})
 const statuses: Record<string, string> = {
   PENDING_L1: '待一级审批', PENDING_L2: '待二级审批', CONFIRMING: '最终确认中', APPROVED: '已批准',
   REJECTED: '已驳回', EXPIRED: '已过期', WITHDRAWN: '已撤销', CONFLICT_FAILED: '占用冲突',
   COMPLETED: '已完成', SYSTEM_CANCELLED: '因停用取消',
 }
+const mayDecide = computed(() => selected.value && section.value === 'review' &&
+  selected.value.currentStage === query.stage && query.view === 'PENDING' && !pending.value &&
+  selected.value.deadlineAt && campusNow.value < Date.parse(selected.value.deadlineAt))
 const canWithdraw = computed(() => selected.value && !pending.value && (
-  selected.value.status.startsWith('PENDING') ||
-  (selected.value.status === 'APPROVED' && Date.now() < Date.parse(selected.value.startAt))
+  (selected.value.status.startsWith('PENDING') &&
+    selected.value.deadlineAt && campusNow.value < Date.parse(selected.value.deadlineAt)) ||
+  (selected.value.status === 'APPROVED' && campusNow.value < Date.parse(selected.value.startAt))
 ))
 function displayTime(value: string) {
   return new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
@@ -112,6 +161,11 @@ async function logout() {
   selected.value = undefined
   pending.value = undefined
   snapshot.value = undefined
+  roomList.value = []
+  building.value = ''
+  booking.purpose = ''
+  booking.count = 1
+  comment.value = ''
 }
 async function switchTo(target: typeof section.value) {
   section.value = target
@@ -119,8 +173,11 @@ async function switchTo(target: typeof section.value) {
   pending.value = undefined
   items.value = []
   if (target === 'apply') {
-    roomList.value = (await call<Page<Room>>(root + '/rooms?size=100', token.value)).items
-    booking.roomId = roomList.value[0]?.roomId || ''
+    roomList.value = []
+    const result = await readWithServerTime<Page<Room>>(root + '/rooms?size=100', token.value)
+    syncCampusTime(result.serverTime)
+    roomList.value = result.data.items
+    if (!dates.value.includes(booking.date)) booking.date = dates.value[0]
   } else await load(1)
 }
 async function load(next: number) {
@@ -129,10 +186,11 @@ async function load(next: number) {
   const args = mine ? { ...criteria, status: query.status } :
     { ...criteria, stage: query.stage, view: query.view, roomId: query.roomId }
   const path = mine ? '/applications/my' : '/approvals/tasks'
-  const result = await call<Page<Application>>(root + path + filters(args as Record<string, string | number>), token.value)
+  const result = await readWithServerTime<Page<Application>>(root + path + filters(args), token.value)
+  syncCampusTime(result.serverTime)
   page.value = next
-  items.value = result.items
-  more.value = result.hasMore
+  items.value = result.data.items
+  more.value = result.data.hasMore
 }
 async function open(id: string) {
   const result = await call<Application>(root + '/applications/' + encodeURIComponent(id), token.value)
@@ -140,12 +198,18 @@ async function open(id: string) {
   pending.value = result.resourceOperation
 }
 async function preview() {
+  refreshCampusTime()
+  if (bookingError.value) throw new Error(bookingError.value)
   snapshot.value = undefined
   snapshot.value = await call<Availability>(root + '/availability' + filters({
     roomId: booking.roomId, ...isoWindow(booking.date, booking.start, booking.end),
   }), token.value)
 }
 async function apply() {
+  refreshCampusTime()
+  if (bookingError.value || participantError.value) {
+    throw new Error(bookingError.value || participantError.value)
+  }
   const value = await write<Application>(root + '/applications', {
     roomId: booking.roomId, ...isoWindow(booking.date, booking.start, booking.end),
     purpose: booking.purpose, participantCount: booking.count,
@@ -159,8 +223,13 @@ async function apply() {
 }
 async function decide(action: 'withdraw' | 'APPROVE' | 'REJECT') {
   if (!selected.value) return
-  if (action === 'withdraw' && !window.confirm('撤销后无法恢复原申请。确定撤销？')) return
   const value = selected.value
+  if (action === 'withdraw') {
+    const consequence = value.status === 'APPROVED'
+      ? '确认释放本申请的整室占用后，撤销才会完成。'
+      : '撤销将立即终止审批。'
+    if (!window.confirm(consequence + '原申请无法恢复。确定撤销？')) return
+  }
   const path = root + '/applications/' + encodeURIComponent(value.applicationId)
   const body = { expectedVersion: value.version }
   let result: Application | Operation
@@ -214,18 +283,48 @@ async function refreshOperation() {
         <button v-if="reviewerStages.length" :disabled="busy" @click="run(() => switchTo('review'))">审批工作台</button>
         <button :disabled="busy" @click="run(logout)">退出</button>
       </div>
-      <form v-if="section === 'apply'" @submit.prevent="run(apply)" @change="snapshot = undefined">
-        <label>教室 <select v-model="booking.roomId" required><option v-for="r in roomList" :key="r.roomId" :value="r.roomId">{{ r.building }} · {{ r.name }}</option></select></label>
-        <label>使用日期 <input v-model="booking.date" type="date" required></label>
+      <form v-if="section === 'apply'" @submit.prevent="run(apply)">
+        <div class="m2-field">
+          <label for="m2-building">楼宇</label>
+          <select id="m2-building" v-model="building">
+            <option value="">全部楼宇</option>
+            <option v-for="name in buildings" :key="name" :value="name">{{ name }}</option>
+          </select>
+        </div>
+        <div class="m2-field">
+          <label for="m2-room">教室</label>
+          <select id="m2-room" v-model="booking.roomId" required>
+            <option v-if="!visibleRooms.length" value="">没有可显示的教室</option>
+            <option v-for="r in visibleRooms" :key="r.roomId" :value="r.roomId">
+              {{ r.building }} · {{ r.name }}（{{ r.roomId }}）
+            </option>
+          </select>
+        </div>
+        <dl v-if="room" class="m2-room">
+          <div><dt>有效容量</dt><dd>{{ room.effectiveCapacity }} 人</dd></div>
+          <div><dt>开放时间</dt><dd>{{ room.openingWindows.map(w => w.start + '–' + w.end).join('、') || '暂无' }}</dd></div>
+          <div><dt>教室状态</dt><dd>{{ room.archived || room.disabled ? '当前不可申请' : '可提交申请，时段需查询' }}</dd></div>
+        </dl>
+        <div class="m2-field">
+          <label for="m2-date">使用日期（北京时间）</label>
+          <select id="m2-date" v-model="booking.date" required>
+            <option v-for="day in dates" :key="day" :value="day">{{ day }}</option>
+          </select>
+        </div>
         <label>开始时间 <input v-model="booking.start" type="time" step="1800" min="07:00" max="21:00" required></label>
         <label>结束时间 <input v-model="booking.end" type="time" step="1800" min="08:00" max="22:00" required></label>
-        <p>可申请今天之后第 3 至第 7 天。每次 1 至 8 小时，待审期间不占用教室。</p>
+        <p class="m2-guidance">申请时长：{{ durationLabel }}。每次可申请 1 至 8 小时。</p>
+        <p v-if="cutoff" class="m2-guidance">须在 {{ cutoff }} 前完成终审及占用确认。待审期间不占用教室。</p>
         <label>用途 <textarea v-model.trim="booking.purpose" required minlength="5" maxlength="200"></textarea></label>
         <label>预计人数 <input v-model.number="booking.count" type="number" min="1" :max="room?.effectiveCapacity" required></label>
-        <button type="button" :disabled="busy || !booking.roomId || !booking.date" @click="run(preview)">查询可用时段</button>
-        <button :disabled="busy || !booking.roomId">提交申请</button>
+        <p v-if="room && (bookingError || participantError)" class="m2-guidance">{{ bookingError || participantError }}</p>
+        <button type="button" :disabled="busy || !!bookingError" @click="run(preview)">查询可用时段</button>
+        <button :disabled="busy || !!bookingError || !!participantError">提交申请</button>
       </form>
-      <ResourcePeriods v-if="section === 'apply' && snapshot" :snapshot="snapshot" />
+      <template v-if="section === 'apply' && snapshot">
+        <p>这是查询时的可用性，终审还会重新核实。</p>
+        <ResourcePeriods :snapshot="snapshot" />
+      </template>
       <template v-if="section !== 'apply'">
         <form @submit.prevent="run(() => load(1))">
           <template v-if="section === 'review'">
@@ -241,8 +340,11 @@ async function refreshOperation() {
         <p v-if="!items.length">当前没有符合条件的申请。</p>
         <ul v-else class="m2-items">
           <li v-for="item in items" :key="item.applicationId">
-            <button :disabled="busy" @click="run(() => open(item.applicationId))">{{ item.roomId }} · {{ displayTime(item.startAt) }} · {{ statuses[item.status] }}</button>
+            <button :disabled="busy" @click="run(() => open(item.applicationId))">{{ item.roomId }} 教室 · {{ statuses[item.status] }}</button>
             <span>{{ item.purpose }} · {{ item.participantCount }} 人</span>
+            <small>计划时段：{{ displayTime(item.startAt) }} 至 {{ displayTime(item.endAt) }}</small>
+            <small>提交时间：{{ displayTime(item.submittedAt) }}</small>
+            <small v-if="section === 'review'">申请人学号：{{ item.applicantStudentNumber ?? '暂不可用' }}</small>
             <small v-if="item.deadlineAt">第 {{ item.currentStage }} 级截止 {{ displayTime(item.deadlineAt) }}</small>
           </li>
         </ul>
@@ -254,6 +356,7 @@ async function refreshOperation() {
         <p>{{ displayTime(selected.startAt) }} 至 {{ displayTime(selected.endAt) }}</p>
         <p>用途 {{ selected.purpose }} · 预计 {{ selected.participantCount }} 人</p>
         <p>提交时间 {{ displayTime(selected.submittedAt) }}</p>
+        <p v-if="section === 'review'">申请人学号：{{ selected.applicantStudentNumber ?? '暂不可用' }}</p>
         <p v-if="selected.deadlineAt">第 {{ selected.currentStage }} 级截止 {{ displayTime(selected.deadlineAt) }}</p>
         <p v-if="selected.cancelReason">{{ selected.cancelReason }}</p>
         <ul v-if="selected.approvalRecords.length">
@@ -263,10 +366,10 @@ async function refreshOperation() {
         </ul>
         <button v-if="pending" :disabled="busy" @click="run(refreshOperation)">查询操作进度</button>
         <button v-if="section === 'mine' && canWithdraw" :disabled="busy" @click="run(() => decide('withdraw'))">撤销申请</button>
-        <div v-if="section === 'review' && selected.currentStage === query.stage && query.view === 'PENDING' && !pending">
+        <div v-if="mayDecide">
           <label>审批意见 <textarea v-model.trim="comment" maxlength="200"></textarea></label>
           <button :disabled="busy" @click="run(() => decide('APPROVE'))">通过</button>
-          <button :disabled="busy || comment.length &lt; 2" @click="run(() => decide('REJECT'))">驳回</button>
+          <button :disabled="busy || 2 > [...comment].length" @click="run(() => decide('REJECT'))">驳回</button>
         </div>
       </section>
     </template>
@@ -276,7 +379,11 @@ async function refreshOperation() {
 <style scoped>
 .m2-controls { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
 form { display: grid; gap: .6rem; max-width: 38rem; }
-label { display: grid; gap: .2rem; }
+label, .m2-field { display: grid; gap: .2rem; }
+.m2-room, .m2-guidance { margin-block: 0; }
+.m2-room div { display: flex; flex-wrap: wrap; gap: .4rem; }
+.m2-room dt { font-weight: 600; }
+.m2-room dd { margin: 0; }
 .m2-items li { margin-block: .45rem; }
 .m2-items span, .m2-items small { display: block; }
 .m2-detail { margin-top: 1rem; border-top: 1px solid #dce4d9; padding-top: .75rem; }

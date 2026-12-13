@@ -98,6 +98,59 @@ class Directory:
             raise unavailable()
         return allowed
 
+    def applicant_student_numbers(self, person, approvals):
+        items = []
+        actor = person["userId"]
+        for value, stage in approvals:
+            action = f"M2_APPROVE_L{stage}"
+            room, applicant = value["roomId"], value["applicantId"]
+            items.append(
+                {
+                    "applicantId": applicant,
+                    "action": action,
+                    "roomId": room,
+                    "delegation": {
+                        "actorId": actor,
+                        "authorizationRef": reference(
+                            self.user_token,
+                            "M2",
+                            actor,
+                            action,
+                            room,
+                            applicant_id=applicant,
+                        ),
+                    },
+                }
+            )
+        try:
+            response = self.call(
+                "POST",
+                "/service/v1/d/applicant-student-numbers",
+                service=True,
+                key=uuid4().hex,
+                json={"items": items},
+            )
+            if response.status_code != 200:
+                return []
+            result = object_value(response).get("items")
+        except RuleError:
+            # A secondary identity read must not make an entire approval page unavailable.
+            return []
+        if not isinstance(result, list) or len(result) != len(items):
+            return []
+        numbers = []
+        for request, match in zip(items, result, strict=True):
+            if (
+                not isinstance(match, dict)
+                or match.get("applicantId") != request["applicantId"]
+            ):
+                return []
+            number = match.get("studentNumber")
+            if number is not None and (not isinstance(number, str) or not number):
+                return []
+            numbers.append(number)
+        return numbers
+
     def room(self, room_id):
         result = self.user_read(f"rooms/{quote(room_id, safe='')}")
         if (

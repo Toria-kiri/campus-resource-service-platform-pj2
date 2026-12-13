@@ -7,13 +7,13 @@ export class RequestError extends Error {
   }
 }
 
-export async function call<T>(
+async function request<T>(
   path: string,
   token = '',
   method = 'GET',
   body?: object,
   key?: string,
-): Promise<T> {
+): Promise<{ data: T; serverTime: number }> {
   const headers = new Headers()
   if (token) headers.set('Authorization', 'Bearer ' + token)
   if (key) headers.set('Idempotency-Key', key)
@@ -26,7 +26,17 @@ export async function call<T>(
   if (!response.ok || !data) {
     throw new RequestError(data?.message || '服务暂不可用，请稍后重试', response.status)
   }
-  return data as T
+  return { data: data as T, serverTime: Date.parse(response.headers.get('Date') ?? '') }
+}
+
+export async function call<T>(
+  path: string, token = '', method = 'GET', body?: object, key?: string,
+): Promise<T> {
+  return (await request<T>(path, token, method, body, key)).data
+}
+
+export function readWithServerTime<T>(path: string, token: string) {
+  return request<T>(path, token)
 }
 
 export function isoWindow(day: string, start: string, end: string) {

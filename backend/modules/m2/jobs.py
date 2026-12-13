@@ -112,19 +112,22 @@ def save_candidate(path, row, value, claim):
             or has_pending_restriction(db, current)
         ):
             return
+        approved_at = rules.now()
+        if approved_at >= cutoff:
+            return
         current["claimId"] = claim["claimId"]
         current["claimRevision"] = claim["revision"]
-        current["approvedAt"] = observed.isoformat()
+        current["approvedAt"] = approved_at.isoformat()
         store.transition(
             db,
             current,
             "APPROVED",
             row["actor_id"],
             "APPROVED",
-            observed,
+            approved_at,
             notice="APPROVAL_RESULT",
         )
-        store.finish(db, row, "SUCCEEDED", observed)
+        store.finish(db, row, "SUCCEEDED", approved_at)
 
 
 def has_pending_restriction(db, value):
@@ -358,7 +361,9 @@ def advance_event(path, directory, row):
         f"/service/v1/d/restriction-events/{quote(event_id, safe='')}",
         service=True,
     )
-    if response.status_code != 200 or object_value(response) != event:
+    if response.status_code != 200 or rules.restriction_facts(
+        object_value(response)
+    ) != rules.restriction_facts(event):
         return
     completed = True
     if event["eventType"] == "ESTABLISHED" and event.get("scope", "ROOM") == "ROOM":

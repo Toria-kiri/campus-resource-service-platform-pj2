@@ -5816,6 +5816,151 @@
         "x-implementation-owner": "M2",
         "x-business-decision": "CONFIRMED_2026_12_04"
       }
+    },
+    "/service/v1/d/applicant-student-numbers": {
+      "post": {
+        "operationId": "D49",
+        "summary": "查询 M2 审批所需的申请人学号",
+        "description": "M2 先按真实申请确认审批可见性，再发送记录中的申请人 ID。D 复核与申请人、教室、权限和服务绑定的委托，只返回学号；未知账号或无学号返回 null。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "D-01",
+          "M2-F05"
+        ],
+        "x-permission": "受信 M2 服务及具备对应教室和级别审批权限的在会话用户",
+        "x-phase": "P0",
+        "x-review-blockers": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "按请求顺序返回每项学号。无学号或账号不存在时返回 null。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/ApplicantStudentNumberResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/ApplicantStudentNumberBatch"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "受信 M2 服务及具备对应教室和级别审批权限的在会话用户",
+          "M2 已按申请事实校验当前待办或本人已处理；学号授权引用绑定申请人 ID，不能使用 D02 的通用引用。"
+        ],
+        "x-state-effects": [
+          "只读账号资料。再次请求重新鉴权，任何一项未获授权则整批拒绝。"
+        ],
+        "x-implementation-owner": "M2",
+        "x-business-decision": "M2_OWNER_REQUESTED_PENDING_JOINT_REVIEW"
+      }
     }
   },
   "components": {

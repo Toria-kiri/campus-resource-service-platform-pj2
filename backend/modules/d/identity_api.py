@@ -6,7 +6,7 @@ from email.errors import HeaderParseError
 from email.headerregistry import Address
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, Query, Request
+from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from . import identity
@@ -93,6 +93,17 @@ class AuthorizationCheck(Input):
     roomId: RoomId
 
 
+class ApplicantStudentNumberQuery(Input):
+    applicantId: NonEmpty
+    delegation: Delegation
+    action: Literal["M2_APPROVE_L1", "M2_APPROVE_L2"]
+    roomId: RoomId
+
+
+class ApplicantStudentNumberBatch(Input):
+    items: list[ApplicantStudentNumberQuery] = Field(min_length=1, max_length=100)
+
+
 def db_path(request):
     return request.app.state.settings.d_database
 
@@ -130,6 +141,18 @@ def authorization(request: Request, body: AuthorizationCheck, key: Key):
         body.action,
         body.roomId,
         body.delegation.authorizationRef,
+    )
+
+
+@router.post("/service/v1/d/applicant-student-numbers", operation_id="D49")
+def applicant_student_numbers(
+    request: Request, response: Response, body: ApplicantStudentNumberBatch, key: Key
+):
+    if service(request) != "M2":
+        raise identity.forbidden()
+    response.headers["Cache-Control"] = "no-store"
+    return identity.applicant_student_numbers(
+        db_path(request), body.model_dump()["items"]
     )
 
 
