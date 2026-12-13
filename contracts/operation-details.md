@@ -43,6 +43,7 @@
 | D46 | M2 | 身份权限管理员，不得越权授予 | 新增或修改角色权限。执行身份、权限和输入校验；保留重要操作记录。 | RoleChange → Role |
 | D47 | M2 | 身份权限管理员 | 查询用户角色分配。执行身份、权限和输入校验；保留重要操作记录。 | 无JSON体 → UserRoles |
 | D48 | M2 | 身份权限管理员，不得越权授予 | 分配用户角色。执行身份、权限和输入校验；保留重要操作记录。 | RoleAssignment → UserRoles |
+| D49 | M2 | 受信 M2 服务及对应教室、审批级别的委托 | M2 核对真实申请和可见性；D 重新核实当前权限、教室及所绑定的申请人，只返回学号。 | ApplicantStudentNumberBatch → ApplicantStudentNumberResults |
 | M101 | M1 | 登录及对应用途权限 | 代理D查询，固定用途 PERSONAL。 | 无JSON体 → RoomPage |
 | M102 | M1 | 有权访问对应教室 | 查询座位与插座。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → SeatPage |
 | M103 | M1 | 有权访问教室；不含他人身份 | 查看脱敏座位时间轴。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Availability |
@@ -64,9 +65,9 @@
 | M202 | M2 | 整室申请范围 | 查询整室可用性快照。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Availability |
 | M203 | M2 | M2申请资格 | 首次受理时按Asia/Shanghai日期：使用日期为受理日期后第3～7天（含），不比较提交时分；同日1–8小时、半小时起止；不建立占用。持久保存submittedAt/submittedDate/useDate/finalizeBefore。 | ApplicationCreate → Application |
 | M204 | M2 | 本人 | 查询本人申请历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → ApplicationPage |
-| M205 | M2 | 本人或对应审批范围 | 查看申请及审批历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Application |
+| M205 | M2 | 本人或对应审批范围 | 查看申请及审批历史。学号仅对符合该申请待办或本人已处理条件的现有审批人可见。 | 无JSON体 → ApprovalApplication |
 | M206 | M2 | 本人待审或已批准但未开始 | 合法阶段撤销申请。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | VersionCommand → Application |
-| M207 | M2 | 对应审批权限及教室范围 | 查询本级待办和本人已处理。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → ApplicationPage |
+| M207 | M2 | 对应审批权限及教室范围 | 查询本级待办和本人已处理。过滤与分页完成后，批量向 D 查询当前页可见申请的学号。 | 无JSON体 → ApprovalApplicationPage |
 | M208 | M2 | 当前级；禁止自审/同人两级；now<deadline | 日期窗只首次创建校验；本级截止=min(进入本级+24小时,使用日前一天22:00)。终审D确认与M2批准落库都须严格早于finalizeBefore；确认中跨截止先核实/安全清理再过期，迟到成功不补批，既有APPROVED查询除外。 | Decision → Application |
 | M209 | M2 | 原操作者或申请归属及审批范围 | 查询本人或有权审批的操作。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Operation |
 | M210 | M2 | 仅D服务且指定本模块接收 | 受理D停用/解除协调事件。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | RestrictionEvent → EventReceipt |

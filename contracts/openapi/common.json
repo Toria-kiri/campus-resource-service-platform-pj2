@@ -2327,6 +2327,14 @@
         "additionalProperties": false
       },
       "Application": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ApplicationFields"
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "ApplicationFields": {
         "type": "object",
         "properties": {
           "applicationId": {
@@ -2442,7 +2450,6 @@
           "finalizeBefore",
           "approvedAt"
         ],
-        "additionalProperties": false,
         "description": "用途及审批身份仅本人和授权审批者可见，不能传公共时间轴。 日期依据由后端持久化，finalizeBefore为使用日前一天22:00；M2和D均在此前成功才批准；未知跨截止只清理，不补批。",
         "allOf": [
           {
@@ -2465,6 +2472,22 @@
             }
           }
         ]
+      },
+      "ApprovalApplication": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ApplicationFields"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "applicantStudentNumber": {
+            "type": "string",
+            "minLength": 1,
+            "description": "仅当前有权审批该申请或有权查看本人已处理记录的审批人可见。无学号或查询不可用时省略。"
+          }
+        },
+        "unevaluatedProperties": false
       },
       "WorkOrderCreate": {
         "type": "object",
@@ -3325,6 +3348,37 @@
         "additionalProperties": false,
         "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
       },
+      "ApprovalApplicationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalApplication"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "分页规格为草案技术提案；授权过滤后分页，不用total泄露其他范围数量。"
+      },
       "WorkOrderPage": {
         "type": "object",
         "properties": {
@@ -3898,6 +3952,83 @@
         ],
         "additionalProperties": false,
         "description": ""
+      },
+      "ApplicantStudentNumberBatch": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "applicantId": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "delegation": {
+                  "$ref": "#/components/schemas/Delegation"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "M2_APPROVE_L1",
+                    "M2_APPROVE_L2"
+                  ]
+                },
+                "roomId": {
+                  "$ref": "#/components/schemas/RoomId"
+                }
+              },
+              "required": [
+                "applicantId",
+                "delegation",
+                "action",
+                "roomId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ApplicantStudentNumberResults": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "applicantId": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "studentNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "applicantId",
+                "studentNumber"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "按请求顺序逐项返回；不包含姓名、登录账号或邮箱。"
       }
     }
   },

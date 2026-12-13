@@ -173,6 +173,17 @@ class M2FlowTest(unittest.TestCase):
             self.assertEqual(finished["status"], "EXPIRED")
             self.assertIsNone(finished["approvedAt"])
 
+    def test_durable_candidate_cannot_publish_after_waiting_for_final_write(self):
+        value, operation = self.confirming()
+        cutoff = rules.local(value["finalizeBefore"])
+        before = cutoff - timedelta(seconds=1)
+        with patch.object(rules, "now", side_effect=[before, before, cutoff]):
+            jobs.save_candidate(self.db, operation, value, self.claim(value))
+        with store.transaction(self.db) as db:
+            current = store.get(db, value["applicationId"])
+            self.assertEqual(current["status"], "CONFIRMING")
+            self.assertIsNone(current["approvedAt"])
+
     def test_d_unavailable_does_not_create_application(self):
         failure = rules.RuleError(503, "D_UNAVAILABLE", "暂时无法查询")
         with patch.object(self.directory, "availability", side_effect=failure):

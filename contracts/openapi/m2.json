@@ -641,7 +641,7 @@
       "get": {
         "operationId": "M205",
         "summary": "查看申请及审批历史",
-        "description": "查看申请及审批历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "description": "查看申请及审批历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅有权审批该申请的当前审批人或取得相应权限的本人已处理记录可见申请人学号；其他视图不返回该字段。",
         "tags": [
           "M2"
         ],
@@ -682,7 +682,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "./common.json#/components/schemas/Application"
+                  "$ref": "./common.json#/components/schemas/ApprovalApplication"
                 }
               }
             }
@@ -948,7 +948,7 @@
       "get": {
         "operationId": "M207",
         "summary": "查询本级待办和本人已处理",
-        "description": "查询本级待办和本人已处理。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "description": "查询本级待办和本人已处理。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅有权审批该申请的当前审批人或取得相应权限的本人已处理记录可见申请人学号；其他视图不返回该字段。",
         "tags": [
           "M2"
         ],
@@ -1044,7 +1044,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "./common.json#/components/schemas/ApplicationPage"
+                  "$ref": "./common.json#/components/schemas/ApprovalApplicationPage"
                 }
               }
             }

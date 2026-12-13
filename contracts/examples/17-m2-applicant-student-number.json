@@ -1,0 +1,40 @@
+{
+  "scenario": "M2 审批人学号只读查询，值为合成结构示例。",
+  "steps": [
+    {
+      "operationId": "D49",
+      "request": {
+        "method": "POST",
+        "path": "/service/v1/d/applicant-student-numbers",
+        "headers": {
+          "Authorization": "Bearer <synthetic-m2-service>",
+          "Idempotency-Key": "demo-d49-read"
+        },
+        "body": {
+          "items": [
+            {
+              "applicantId": "demo-applicant",
+              "roomId": "202",
+              "action": "M2_APPROVE_L1",
+              "delegation": {
+                "actorId": "demo-reviewer",
+                "authorizationRef": "<synthetic-applicant-bound-proof>"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "applicantId": "demo-applicant",
+              "studentNumber": "demo-student-01"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

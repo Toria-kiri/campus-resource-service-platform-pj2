@@ -159,6 +159,35 @@ def page_result(rows, page, size):
     }
 
 
+def review_stage(value, actor, *, processed):
+    if value["applicantId"] == actor:
+        return None
+    reviewed = next(
+        (
+            record["stage"]
+            for record in value["approvalRecords"]
+            if record["reviewerId"] == actor
+        ),
+        None,
+    )
+    if processed:
+        return reviewed
+    if reviewed is not None or value["status"] not in rules.PENDING.values():
+        return None
+    if rules.now() >= rules.local(value["deadlineAt"]):
+        return None
+    return value["currentStage"]
+
+
+def add_applicant_student_numbers(directory, person, approvals, items):
+    if not approvals:
+        return
+    numbers = directory.applicant_student_numbers(person, approvals)
+    for item, number in zip(items, numbers):
+        if number is not None:
+            item["applicantStudentNumber"] = number
+
+
 def list_applications(db, *, owner=None, rooms=None, start=None, end=None, state=None):
     if start and end and start > end:
         raise rules.RuleError(422, "INVALID_DATE_RANGE", "开始日期不能晚于结束日期")
@@ -246,6 +275,12 @@ def detail(request: Request, user: User, applicationId: NonEmpty):
     result = store.public(value)
     if pending:
         result["resourceOperation"] = store.operation(pending)
+    actor = person["userId"]
+    stage = review_stage(value, actor, processed=False) or review_stage(
+        value, actor, processed=True
+    )
+    if stage is not None:
+        add_applicant_student_numbers(directory, person, [(value, stage)], [result])
     return result
 
 
@@ -298,26 +333,17 @@ def tasks(
             end=dateTo,
         )
     actor = person["userId"]
-    if view == "PENDING":
-        rows = [
-            v
-            for v in rows
-            if v["roomId"] in granted.get(v["currentStage"], ())
-            and v["applicantId"] != actor
-            and not any(rec["reviewerId"] == actor for rec in v["approvalRecords"])
-            and rules.now() < rules.local(v["deadlineAt"])
-        ]
-    else:
-        rows = [
-            v
-            for v in rows
-            if any(
-                rec["reviewerId"] == actor
-                and v["roomId"] in granted.get(rec["stage"], ())
-                for rec in v["approvalRecords"]
-            )
-        ]
-    return page_result(rows, page, size)
+    matched = []
+    for value in rows:
+        level = review_stage(value, actor, processed=view == "PROCESSED")
+        if level is not None and value["roomId"] in granted.get(level, ()):
+            matched.append((value, level))
+    result = page_result([value for value, _ in matched], page, size)
+    offset = (page - 1) * size
+    add_applicant_student_numbers(
+        directory, person, matched[offset : offset + size], result["items"]
+    )
+    return result
 
 
 @router.post("/api/v1/m2/applications/{applicationId}/decisions", operation_id="M208")
@@ -363,7 +389,7 @@ def event_value(row):
 def accept_event(request: Request, response: Response, body: Restriction, key: Key):
     server(request)
     when = rules.now().isoformat()
-    snapshot = store.encode(body.model_dump(exclude_unset=True))
+    snapshot = rules.restriction_facts(body.model_dump(exclude_unset=True))
     with store.transaction(get_path(request), write=True) as db:
         previous = db.execute(
             "SELECT event_id FROM m2_restriction_events WHERE request_key=?", (key,)
@@ -376,7 +402,7 @@ def accept_event(request: Request, response: Response, body: Restriction, key: K
             "SELECT * FROM m2_restriction_events WHERE event_id=?", (body.eventId,)
         ).fetchone()
         if row:
-            if row["snapshot"] != snapshot:
+            if rules.restriction_facts(json.loads(row["snapshot"])) != snapshot:
                 raise rules.RuleError(
                     409, "IDEMPOTENCY_CONFLICT", "同一事件标识不可更改内容"
                 )
@@ -386,7 +412,7 @@ def accept_event(request: Request, response: Response, body: Restriction, key: K
                 """INSERT INTO m2_restriction_events(
                 event_id,request_key,snapshot,status,received_at,updated_at)
                 VALUES (?,?,?,'ACCEPTED',?,?)""",
-                (body.eventId, key, snapshot, when, when),
+                (body.eventId, key, store.encode(snapshot), when, when),
             )
             result = {
                 "eventId": body.eventId,

@@ -52,12 +52,17 @@ for module in ("d", "m1", "m2", "m3"):
             assert not any(
                 p["name"] == "X-CSRF-Token" for p in operation["parameters"]
             ), oid
-            assert operation["x-business-decision"] == "CONFIRMED_2026_12_04"
+            business_decision = (
+                "M2_OWNER_REQUESTED_PENDING_JOINT_REVIEW"
+                if oid == "D49"
+                else "CONFIRMED_2026_12_04"
+            )
+            assert operation["x-business-decision"] == business_decision
             assert operation["x-implementation-owner"] in {"M1", "M2", "M3"}
             if module != "d":
                 assert operation["x-implementation-owner"] == module.upper()
             else:
-                identity_ids = {1, 2, 28, 29, 32, 33, 34, 39, 44, 45, 46, 47, 48}
+                identity_ids = {1, 2, 28, 29, 32, 33, 34, 39, 44, 45, 46, 47, 48, 49}
                 number = int(oid[1:])
                 owner = (
                     "M2"

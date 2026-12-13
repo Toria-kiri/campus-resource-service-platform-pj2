@@ -74,6 +74,11 @@ def check_room(room, start, end, count):
         raise RuleError(409, "ROOM_CLOSED", "申请时段超出教室实际开放时间")
 
 
+def restriction_facts(value):
+    """Compare optional whole-room fields consistently across delivery and lookup."""
+    return {"scope": "ROOM", "seatId": None, **value}
+
+
 def check_decision(value, actor, command, clock):
     if actor == value["applicantId"] or any(
         record["reviewerId"] == actor for record in value["approvalRecords"]

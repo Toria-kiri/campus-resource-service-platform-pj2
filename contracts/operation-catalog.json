@@ -920,6 +920,27 @@
     "async_": false
   },
   {
+    "module": "D",
+    "id": "D49",
+    "method": "post",
+    "path": "/service/v1/d/applicant-student-numbers",
+    "title": "查询 M2 审批所需的申请人学号",
+    "requirements": [
+      "D-01",
+      "M2-F05"
+    ],
+    "permission": "受信 M2 服务及具备对应教室和级别审批权限的在会话用户",
+    "body": "ApplicantStudentNumberBatch",
+    "result": "ApplicantStudentNumberResults",
+    "audience": "SERVICE",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "M2 先按真实申请确认审批可见性，再发送记录中的申请人 ID。D 复核与申请人、教室、权限和服务绑定的委托，只返回学号；未知账号或无学号返回 null。",
+    "async_": false
+  },
+  {
     "module": "M1",
     "id": "M101",
     "method": "get",
@@ -1461,13 +1482,13 @@
     ],
     "permission": "本人或对应审批范围",
     "body": null,
-    "result": "Application",
+    "result": "ApprovalApplication",
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
     "implementationOwner": "M2",
     "query": [],
-    "notes": "查看申请及审批历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "notes": "查看申请及审批历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 学号仅限有权审批申请的当前审批人或有权查看本人已处理记录的审批人。",
     "async_": false
   },
   {
@@ -1504,7 +1525,7 @@
     ],
     "permission": "对应审批权限及教室范围",
     "body": null,
-    "result": "ApplicationPage",
+    "result": "ApprovalApplicationPage",
     "audience": "USER",
     "blockers": [],
     "phase": "P0",
@@ -1518,7 +1539,7 @@
       "page",
       "size"
     ],
-    "notes": "查询本级待办和本人已处理。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "notes": "查询本级待办和本人已处理。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 学号仅限有权审批申请的当前审批人或有权查看本人已处理记录的审批人。",
     "async_": false
   },
   {

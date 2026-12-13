@@ -260,7 +260,7 @@ def access(path, token):
         return access_for(db, session(db, token))
 
 
-def authorize(path, module, actor, action, room, reference):
+def delegated_access(db, module, actor, action, room, reference, *, applicant_id=None):
     version, separator, remainder = reference.partition(".")
     selector, separator2, proof = remainder.partition(".")
     if (
@@ -273,26 +273,35 @@ def authorize(path, module, actor, action, room, reference):
         or action not in PERMISSIONS
     ):
         raise forbidden()
+    row = db.execute(
+        """SELECT a.*,s.proof_key,s.expires_at,s.logout_key FROM d_identity_sessions s
+        JOIN d_identity_accounts a ON a.user_id=s.user_id WHERE s.token_hash=?""",
+        (selector,),
+    ).fetchone()
+    if (
+        row is None
+        or row["user_id"] != actor
+        or row["logout_key"] is not None
+        or row["expires_at"] <= int(time.time())
+        or not hmac.compare_digest(
+            proof.encode(),
+            signature(
+                bytes.fromhex(row["proof_key"]),
+                module,
+                actor,
+                action,
+                room,
+                applicant_id=applicant_id,
+            ).encode(),
+        )
+    ):
+        raise forbidden()
+    return access_for(db, row)
+
+
+def authorize(path, module, actor, action, room, reference):
     with transaction(path) as db:
-        row = db.execute(
-            """SELECT a.*,s.proof_key,s.expires_at,s.logout_key FROM d_identity_sessions s
-            JOIN d_identity_accounts a ON a.user_id=s.user_id WHERE s.token_hash=?""",
-            (selector,),
-        ).fetchone()
-        if (
-            row is None
-            or row["user_id"] != actor
-            or row["logout_key"] is not None
-            or row["expires_at"] <= int(time.time())
-            or not hmac.compare_digest(
-                proof.encode(),
-                signature(
-                    bytes.fromhex(row["proof_key"]), module, actor, action, room
-                ).encode(),
-            )
-        ):
-            raise forbidden()
-        principal = access_for(db, row)
+        principal = delegated_access(db, module, actor, action, room, reference)
         allowed = principal.allows(action, room)
         scope = {
             name: sorted(rooms) for name, rooms in principal.permission_rooms.items()
@@ -302,6 +311,45 @@ def authorize(path, module, actor, action, room, reference):
             "reasonCode": "ALLOWED" if allowed else "FORBIDDEN",
             "authorizationVersion": digest(encode([actor, scope])),
         }
+
+
+def applicant_student_numbers(path, items):
+    with transaction(path) as db:
+        for item in items:
+            applicant = item["applicantId"]
+            delegation = item["delegation"]
+            principal = delegated_access(
+                db,
+                "M2",
+                delegation["actorId"],
+                item["action"],
+                item["roomId"],
+                delegation["authorizationRef"],
+                applicant_id=applicant,
+            )
+            if principal.user_id == applicant or not principal.allows(
+                item["action"], item["roomId"]
+            ):
+                raise forbidden()
+        # M2 has checked each application and supplies its recorded applicant ID.
+        # Read only the single account field after all delegated checks pass.
+        applicants = sorted({item["applicantId"] for item in items})
+        placeholders = ",".join("?" for _ in applicants)
+        numbers = dict(
+            db.execute(
+                f"SELECT user_id,student_number FROM d_identity_accounts WHERE user_id IN ({placeholders})",
+                applicants,
+            )
+        )
+    return {
+        "items": [
+            {
+                "applicantId": item["applicantId"],
+                "studentNumber": numbers.get(item["applicantId"]),
+            }
+            for item in items
+        ]
+    }
 
 
 def provision_staff(
