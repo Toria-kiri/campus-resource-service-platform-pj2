@@ -9,8 +9,8 @@ from fastapi.responses import JSONResponse
 from backend.modules.d.config_api import router as config_router
 from backend.modules.d.identity import IdentityError
 from backend.modules.d.identity_api import router as identity_router
-from backend.modules.d.query_api import install_queries, query_error
 from backend.modules.d.occupancy_api import router as occupancy_router
+from backend.modules.d.query_api import install_queries, query_error
 from backend.runtime.config import Settings
 from database.migrate import CodeVersionTooOld, MigrationError, check_ready
 
