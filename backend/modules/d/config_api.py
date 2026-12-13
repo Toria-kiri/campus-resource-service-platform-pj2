@@ -131,6 +131,25 @@ def update_window(db, fields):
     start, end = w["start"], w["end"]
     if start >= end:
         raise identity.IdentityError(422, "INVALID_INTERVAL", "开放时间区间非法")
+    # The disposition of existing bookings that would fall outside a shortened
+    # window has not been approved.  Protect them conservatively: leave the
+    # current configuration untouched and report a conflict to the administrator.
+    # Claims are D-owned occupancy facts; no M1/M2 tables are read here.
+    outside = db.execute(
+        """
+        SELECT 1 FROM d_claims
+        WHERE room_id=? AND status='ACTIVE'
+          AND (time(starts_at) < time(?) OR time(ends_at) > time(?))
+        LIMIT 1
+        """,
+        (rid, start, end),
+    ).fetchone()
+    if outside:
+        raise identity.IdentityError(
+            409,
+            "OPENING_WINDOW_CONFLICT",
+            "现有预约超出新的开放时间，处置政策尚未确定",
+        )
     room = db.execute("SELECT version FROM d_rooms WHERE room_id=?", (rid,)).fetchone()
     if room["version"] != fields["expectedVersion"]:
         raise identity.conflict()
