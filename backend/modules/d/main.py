@@ -10,6 +10,7 @@ from backend.modules.d.identity import IdentityError
 from backend.modules.d.identity_api import router as identity_router
 from backend.modules.d.query_api import install_queries, query_error
 from backend.modules.d.resource_api import router as resource_router
+from backend.modules.d.checkin_api import router as checkin_router
 from backend.runtime.config import Settings
 from database.migrate import CodeVersionTooOld, MigrationError, check_ready
 
@@ -25,6 +26,7 @@ install_queries(app)
 app.add_exception_handler(IdentityError, query_error)
 app.include_router(identity_router)
 app.include_router(resource_router)
+app.include_router(checkin_router)
 
 
 @app.get("/health")
