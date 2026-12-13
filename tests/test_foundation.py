@@ -47,7 +47,12 @@ def configured(monkeypatch, tmp_path):
 
 def test_migrations_seed_and_preserve_changes(configured):
     path = configured
-    assert migrate(path) == ["d_001_foundation.sql", "d_002_identity.sql"]
+    assert migrate(path) == [
+        "d_001_foundation.sql",
+        "d_002_identity.sql",
+        "d_003_configuration_audit.sql",
+        "d_004_occupancy.sql",
+    ]
     assert migrate(path) == []
     check_ready(path)
     seed(path)
@@ -98,6 +103,10 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_identity_assignments",
             "d_identity_grants",
             "d_identity_changes",
+            "d_configuration_changes",
+            "d_claims",
+            "d_claim_operations",
+            "d_restrictions",
         }
 
 
