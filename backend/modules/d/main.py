@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from backend.modules.d.identity import IdentityError
 from backend.modules.d.identity_api import router as identity_router
 from backend.modules.d.query_api import install_queries, query_error
+from backend.modules.d.config_api import router as config_router
 from backend.runtime.config import Settings
 from database.migrate import CodeVersionTooOld, MigrationError, check_ready
 
@@ -23,6 +24,7 @@ app = FastAPI(title="D Foundation", lifespan=lifespan)
 install_queries(app)
 app.add_exception_handler(IdentityError, query_error)
 app.include_router(identity_router)
+app.include_router(config_router)
 
 
 @app.get("/health")
