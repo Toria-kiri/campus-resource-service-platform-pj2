@@ -1,0 +1,56 @@
+"""Atomic, source-owned occupancy claims (D07-D09, D13-D14)."""
+import hashlib, json, uuid
+from datetime import datetime
+from typing import Any
+from fastapi import APIRouter, Body, Header, HTTPException, Path
+from . import identity
+
+router = APIRouter()
+
+def _digest(v): return hashlib.sha256(json.dumps(v, sort_keys=True, separators=(',',':')).encode()).hexdigest()
+def _iso(v):
+    try: return datetime.fromisoformat(v.replace('Z','+00:00')).isoformat()
+    except Exception: raise HTTPException(422, 'INVALID_INTERVAL')
+def _overlap(db, b):
+    q="SELECT 1 FROM d_claims WHERE status='ACTIVE' AND room_id=? AND starts_at<? AND ends_at>? AND (kind='WHOLE_ROOM' OR ?='WHOLE_ROOM' OR seat_id=?) LIMIT 1"
+    return db.execute(q,(b['roomId'],b['endsAt'],b['startsAt'],b['kind'],b.get('seatId'),b.get('seatId'))).fetchone()
+
+@router.post('/service/v1/d/claims', status_code=201, operation_id='D07')
+def create_claim(body: dict[str,Any]=Body(...), idempotency_key: str=Header(..., alias='Idempotency-Key')):
+    required=('sourceModule','sourceId','kind','roomId','startsAt','endsAt')
+    if any(k not in body for k in required) or body['kind'] not in ('PERSONAL','WHOLE_ROOM'): raise HTTPException(422,'INVALID_CLAIM')
+    body={**body,'startsAt':_iso(body['startsAt']),'endsAt':_iso(body['endsAt'])}; digest=_digest(body)
+    from backend.runtime.config import Settings
+    with identity.transaction(Settings.load().d_database, write=True) as db:
+        old=db.execute('SELECT * FROM d_claim_operations WHERE operation_key=?',(idempotency_key,)).fetchone()
+        if old:
+            if old['input_digest']!=digest: raise HTTPException(409,'IDEMPOTENCY_KEY_REUSED')
+            return json.loads(old['result'])
+        if body['startsAt']>=body['endsAt'] or _overlap(db,body): raise HTTPException(409,'RESOURCE_CONFLICT')
+        cid=str(uuid.uuid4()); result={'claimId':cid,**body,'status':'ACTIVE'}
+        db.execute('INSERT INTO d_claims(claim_id,source_module,source_id,kind,room_id,seat_id,starts_at,ends_at) VALUES(?,?,?,?,?,?,?,?)',(cid,body['sourceModule'],body['sourceId'],body['kind'],body['roomId'],body.get('seatId'),body['startsAt'],body['endsAt']))
+        db.execute('INSERT INTO d_claim_operations(operation_key,input_digest,claim_id,result) VALUES(?,?,?,?)',(idempotency_key,digest,cid,json.dumps(result)))
+        return result
+
+@router.get('/service/v1/d/claims/{claim_id}', operation_id='D08')
+def get_claim(claim_id: str=Path(...)):
+    from backend.runtime.config import Settings
+    with identity.transaction(Settings.load().d_database) as db:
+        row=db.execute('SELECT * FROM d_claims WHERE claim_id=?',(claim_id,)).fetchone()
+        if not row: raise HTTPException(404,'CLAIM_NOT_FOUND')
+        return dict(row)
+
+@router.post('/service/v1/d/claims/{claim_id}/release', operation_id='D09')
+def release_claim(claim_id: str, body: dict[str,Any]=Body(default={}), idempotency_key: str=Header(..., alias='Idempotency-Key')):
+    from backend.runtime.config import Settings
+    with identity.transaction(Settings.load().d_database, write=True) as db:
+        row=db.execute('SELECT * FROM d_claims WHERE claim_id=?',(claim_id,)).fetchone()
+        if not row: raise HTTPException(404,'CLAIM_NOT_FOUND')
+        if row['status']!='ACTIVE': return dict(row)
+        until=body.get('until')
+        if until:
+            until=_iso(until)
+            if until<=row['starts_at'] or until>=row['ends_at']: raise HTTPException(422,'INVALID截短')
+            db.execute('UPDATE d_claims SET ends_at=? WHERE claim_id=?',(until,claim_id))
+        else: db.execute("UPDATE d_claims SET status='RELEASED',released_at=CURRENT_TIMESTAMP WHERE claim_id=?",(claim_id,))
+        return dict(db.execute('SELECT * FROM d_claims WHERE claim_id=?',(claim_id,)).fetchone())
