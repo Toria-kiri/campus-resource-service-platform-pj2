@@ -126,7 +126,7 @@ def record(db, key, action, body, execute, target=None):
         (closed_request=? OR (closed_request IS NOT NULL AND resource_key=?))""",
         (module, key, source.resourceKey),
     ).fetchone()
-    if fence and (action == "D07" or fence["closed_request"] == key):
+    if fence and (action in {"D07", "D10", "D15"} or fence["closed_request"] == key):
         problem(409, "CREATION_CLOSED", "该创建请求或来源已经封存")
     if old:
         if old["digest"] != digest:
@@ -140,7 +140,8 @@ def record(db, key, action, body, execute, target=None):
         result = execute()
     except identity.IdentityError as error:
         # Only definitive pre-insert rejections are safe to commit.
-        if action != "D07" or error.code not in {
+        if action not in {"D07", "D10"} or error.code not in {
+            "PLAN_CONFLICT",
             "RESOURCE_CONFLICT",
             "APPROVAL_EXPIRED",
         }:
@@ -260,7 +261,7 @@ def check_room(db, b):
         """SELECT 1 FROM d_restrictions WHERE status='ACTIVE'
         AND (room_id=:room OR (room_id IS NULL AND seat_id=:seat))
         AND (seat_id IS NULL OR seat_id=:seat)
-        AND julianday(starts_at)<julianday(:end) AND julianday(ends_at)>julianday(:start)""",
+        AND julianday(starts_at)<julianday(:end) AND (ends_at='' OR julianday(ends_at)>julianday(:start))""",
         params,
     ).fetchone():
         conflict()
@@ -374,7 +375,7 @@ def release_claim(request: Request, claimId: str, body: Release, key: Key):
 
 @router.get("/operations/{requestId}", operation_id="D13")
 def get_operation(request: Request, requestId: str):
-    module = caller(request)
+    module = service(request)
     with identity.transaction(request.app.state.settings.d_database) as db:
         row = operation(db, module, requestId)
         if not row:
@@ -389,7 +390,9 @@ def get_operation(request: Request, requestId: str):
         value = dict(
             requestId=requestId,
             module="D",
-            operationType="D07" if cancelled else row["action"],
+            operationType=("CREATE" if module == "M3" else "D07")
+            if cancelled
+            else row["action"],
             source=source_of(row),
             status="CANCELLED" if cancelled else "SUCCEEDED",
             updatedAt=row["recorded_at"],
@@ -397,6 +400,10 @@ def get_operation(request: Request, requestId: str):
         )
         if "error" in result:
             value.update(status="FAILED", error=result["error"])
+        elif not cancelled and "restrictionId" in result:
+            value.update(resultId=result["restrictionId"], resultType="Restriction")
+        elif not cancelled and "noticeId" in result:
+            value.update(resultId=result["noticeId"], resultType="Notice")
         elif not cancelled:
             value.update(
                 resultId=result.get("claimId", result.get("creationRequestId")),
@@ -407,7 +414,9 @@ def get_operation(request: Request, requestId: str):
 
 @router.post("/operations/{requestId}/close", operation_id="D14")
 def close(request: Request, requestId: str, body: Close, key: Key):
-    module = caller(request, body.source)
+    module = service(request)
+    if module != body.source.module:
+        raise identity.forbidden()
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
 
         def seal():
@@ -428,7 +437,11 @@ def close(request: Request, requestId: str, body: Close, key: Key):
             ).fetchone():
                 raise identity.conflict()
             closed = now()
-            if original:
+            if module == "M3":
+                from .restrictions import close_maintenance
+
+                close_maintenance(db, original, body.source, closed)
+            elif original:
                 if original["action"] != "D07" or source_of(original) != source:
                     raise identity.conflict()
                 cid = json.loads(original["result"]).get("claimId")

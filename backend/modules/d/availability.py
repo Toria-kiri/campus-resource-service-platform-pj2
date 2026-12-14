@@ -49,7 +49,7 @@ def query(path, room_id, seat_id, start_at, end_at):
         if room is None:
             raise LookupError("ROOM_NOT_FOUND")
         if room["disabled"] or room["archived"]:
-            segments.append(_segment(start_at, end_at, "DISABLED", "????"))
+            segments.append(_segment(start_at, end_at, "DISABLED", "教室停用"))
         if seat_id is not None:
             seat = db.execute(
                 "SELECT * FROM d_seats WHERE seat_id=? AND room_id=?",
@@ -59,44 +59,54 @@ def query(path, room_id, seat_id, start_at, end_at):
                 raise LookupError("SEAT_NOT_FOUND")
             if seat["disabled"] or seat["archived"]:
                 segments.append(
-                    _segment(start_at, end_at, "DISABLED", "????", "SEAT", seat_id)
+                    _segment(start_at, end_at, "DISABLED", "座位停用", "SEAT", seat_id)
                 )
 
         rows = db.execute(
             """
-            SELECT kind,seat_id,starts_at,ends_at FROM d_claims
+            SELECT kind,seat_id,starts_at,ends_at,NULL AS reason FROM d_claims
             WHERE room_id=:room AND status='ACTIVE'
               AND (kind='WHOLE_ROOM' OR seat_id=:seat)
             UNION ALL
-            SELECT 'RESTRICTION',seat_id,starts_at,ends_at FROM d_restrictions
-            WHERE status='ACTIVE' AND (room_id=:room OR (room_id IS NULL AND seat_id=:seat))
+            SELECT 'RESTRICTION',seat_id,starts_at,ends_at,public_reason FROM d_restrictions
+            WHERE status='ACTIVE' AND source_module!='D' AND (room_id=:room OR (room_id IS NULL AND seat_id=:seat))
               AND (seat_id IS NULL OR seat_id=:seat)
+            UNION ALL
+            SELECT 'NOTICE',NULL,created_at,NULL,public_reason FROM d_notices
+            WHERE room_id=:room AND withdrawn_at IS NULL
         """,
             {"room": room_id, "seat": seat_id},
         )
-        reasons = {"WHOLE_ROOM": "????", "PERSONAL": "????", "RESTRICTION": "????"}
+        reasons = {
+            "WHOLE_ROOM": "整室占用",
+            "PERSONAL": "个人占用",
+            "RESTRICTION": "维修停用",
+        }
         for row in rows:
             left = parse_timestamp(row["starts_at"])
-            right = parse_timestamp(row["ends_at"])
-            if left >= end or right <= start:
+            right = parse_timestamp(row["ends_at"]) if row["ends_at"] else None
+            if left >= end or (right and right <= start):
                 continue
             kind = row["kind"]
             target = None if kind == "WHOLE_ROOM" else row["seat_id"]
             segments.append(
                 _segment(
                     left.astimezone(UTC).isoformat(),
-                    right.astimezone(UTC).isoformat(),
+                    right.astimezone(UTC).isoformat() if right else None,
                     kind,
-                    reasons[kind],
+                    row["reason"] or reasons[kind],
                     "SEAT" if target else "ROOM",
                     target,
                 )
             )
+            if kind == "NOTICE":
+                segments[-1]["blocking"] = False
         segments.sort(
             key=lambda item: (
                 parse_timestamp(item["startAt"]),
                 item["kind"],
-                item["endAt"],
+                item["endAt"] or "",
+                item["publicReason"],
             )
         )
         digest = hashlib.sha256(json.dumps(segments, sort_keys=True).encode()).digest()
@@ -105,7 +115,7 @@ def query(path, room_id, seat_id, start_at, end_at):
             **({"seatId": seat_id} if seat_id is not None else {}),
             "startAt": start_at,
             "endAt": end_at,
-            "available": not segments,
+            "available": not any(item["blocking"] for item in segments),
             "asOf": datetime.now(UTC).isoformat(),
             "resourceRevision": int.from_bytes(digest[:6]) + 1,
             "segments": segments,

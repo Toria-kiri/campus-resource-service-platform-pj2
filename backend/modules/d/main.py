@@ -8,10 +8,12 @@ from fastapi.responses import JSONResponse
 
 from backend.modules.d.availability_api import router as availability_router
 from backend.modules.d.config_api import router as config_router
+from backend.modules.d.coordination import delivery_worker
 from backend.modules.d.identity import IdentityError
 from backend.modules.d.identity_api import router as identity_router
 from backend.modules.d.occupancy_api import router as occupancy_router
 from backend.modules.d.query_api import install_queries, query_error
+from backend.modules.d.restrictions import router as restriction_router
 from backend.runtime.config import Settings
 from database.migrate import CodeVersionTooOld, MigrationError, check_ready
 
@@ -19,7 +21,8 @@ from database.migrate import CodeVersionTooOld, MigrationError, check_ready
 @asynccontextmanager
 async def lifespan(app):
     app.state.settings = Settings.load()
-    yield
+    async with delivery_worker(app.state.settings.d_database):
+        yield
 
 
 app = FastAPI(title="D Foundation", lifespan=lifespan)
@@ -29,6 +32,7 @@ app.add_exception_handler(IdentityError, query_error)
 app.include_router(identity_router)
 app.include_router(config_router)
 app.include_router(occupancy_router)
+app.include_router(restriction_router)
 
 
 @app.get("/health")
