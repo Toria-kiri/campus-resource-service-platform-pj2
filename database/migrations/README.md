@@ -31,3 +31,5 @@
 保留m3_001_intake～m3_006_overdue_scan.sql、原文件路径和版本记录，仍由`python -m backend.modules.m3.store`管理，见[M3说明](../../backend/modules/m3/README.md)。D工具不会代跑M3迁移，D测试不代表M3旧数据升级验收。
 
 本期不创建M1/M2业务迁移或数据库。运行和验证见[INIT-003](../../docs/tasks/INIT-003-common-foundation.md)。
+
+[d_007](d_007_room_codes.sql) 在 d_006 上增加每日随机种子和核验请求记录。种子可推导当日码，数据库和备份须限制访问。升级前备份，先在隔离库演练。失败时检查迁移记录并修复环境后重试，已应用版本用新迁移向前修复，禁止删表降级。

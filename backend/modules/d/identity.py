@@ -16,7 +16,9 @@ from database.migrate import D_MIGRATIONS, check_known_versions, connect_existin
 
 PASSWORD_ROUNDS = 600_000
 SESSION_SECONDS = 8 * 60 * 60
+STUDENT_ACTIONS = {"M1_RESERVE", "M1_CHECK_IN"}
 PERMISSIONS = {
+    "ROOM_CODE_DISPLAY": "展示每日教室签到码",
     "ROOM_MANAGE": "启停及配置教室",
     "M2_APPLY": "申请整间教室",
     "M2_APPROVE_L1": "一级审批",
@@ -218,7 +220,7 @@ class Access:
     permission_rooms: dict[str, set[str]]
 
     def allows(self, permission, room_id):
-        if permission == "M1_RESERVE":
+        if permission in STUDENT_ACTIONS:
             return room_id in self.personal_rooms
         return room_id in self.permission_rooms.get(permission, ())
 
@@ -272,7 +274,7 @@ def delegated_access(db, module, actor, action, room, reference, *, applicant_id
         or len(selector) != 64
         or len(proof) != 64
         or not action.startswith(module + "_")
-        or (action not in PERMISSIONS and action != "M1_RESERVE")
+        or (action not in PERMISSIONS and action not in STUDENT_ACTIONS)
     ):
         raise forbidden()
     row = db.execute(
@@ -308,7 +310,7 @@ def authorize(path, module, actor, action, room, reference):
         scope = {
             name: sorted(rooms) for name, rooms in principal.permission_rooms.items()
         }
-        if action == "M1_RESERVE":
+        if action in STUDENT_ACTIONS:
             scope[action] = sorted(principal.personal_rooms)
         return {
             "allowed": allowed,

@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from backend.modules.d.availability_api import router as availability_router
+from backend.modules.d.checkin_api import router as checkin_router
 from backend.modules.d.config_api import router as config_router
 from backend.modules.d.coordination import delivery_worker
 from backend.modules.d.identity import IdentityError
@@ -31,6 +32,7 @@ app.include_router(availability_router)
 app.add_exception_handler(IdentityError, query_error)
 app.include_router(identity_router)
 app.include_router(config_router)
+app.include_router(checkin_router)
 app.include_router(occupancy_router)
 app.include_router(restriction_router)
 
