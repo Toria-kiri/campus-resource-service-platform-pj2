@@ -15,7 +15,7 @@ uv run --locked python -m backend.runtime m3 --env-file .env.development
 | --- | --- |
 | CAMPUS_ENV | 必填development/test/production，不从文件名猜环境 |
 | D_DB_PATH | 必填D独立持久文件，不得为目录/内存库/与其他模块同路径 |
-| M1_DB_PATH | 隔离检查预留，不创建文件或业务表 |
+| M1_DB_PATH | M1 独立 SQLite 文件，按 [M1-CORE](../../docs/tasks/M1-CORE.md) 显式迁移 |
 | M2_DB_PATH | M2独立SQLite文件，按 [M2-FLOW](../../docs/tasks/M2-FLOW.md) 显式创建 |
 | M3_DB_PATH | 保留原默认tmp/m3/db.sqlite3和实现 |
 | D_HOST/D_PORT等 | 各模块监听配置 |

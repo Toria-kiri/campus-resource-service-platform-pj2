@@ -18,7 +18,7 @@ D-DATA 本轮增加 D03～D05 的真实 SQLite 查询和接口处理；M2 身份
 
 2026-12-08 INIT-003分支已增加D独立SQLite资料库、版本迁移、显式演示初始化及网络health/ready；详见[共同基础](docs/tasks/INIT-003-common-foundation.md)。尚未提供D业务查询/身份/占用/邮件。以下M3进展保留，不能再将全仓库描述成无数据库实现。
 
-已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，其 M103/M202 数据暂以契约替身验证。预约、审批及 D 业务仍待实现。验证证据见 [INIT-002 任务记录](docs/tasks/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
+已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，其 M103/M202 数据暂以契约替身验证。[M1 已接入真实 D 查询、预约创建和结果恢复](docs/tasks/M1-CORE.md)，现有查询页仍需接入登录凭据。验证证据见 [INIT-002 任务记录](docs/tasks/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
 
 
 已整理 [统一接口契约草案](contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.4.0-draft`（2026-12-04业务决定及公共分工同步），待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
@@ -42,6 +42,8 @@ D-DATA 本轮增加 D03～D05 的真实 SQLite 查询和接口处理；M2 身份
 根目录单一 `pyproject.toml`、`uv.lock` 和 `.venv` 管理后端依赖，开发依赖归入 `dev` 组，不将每个领域目录包装为独立发布包。依据与备选见 [ADR-0002](docs/adr/0002-python-environment-and-ci.md)（待团队评审）。
 
 ## 本地开发与基础验证
+
+使用 M1 前先按 [M1-CORE](docs/tasks/M1-CORE.md) 配置服务凭据，执行 `uv run --locked python -m backend.modules.m1.migrate --env-file .env.development`。
 
 D17/D35 已提供[教室每日码展示与在线核验](docs/tasks/D-CODE.md)。已有开发库先执行下方迁移至 d_007。核验通过不会修改 M1 预约。
 
