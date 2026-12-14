@@ -51,6 +51,7 @@ def directory(monkeypatch, tmp_path):
         "d_003_configuration_audit.sql",
         "d_004_occupancy.sql",
         "d_005_claim_recovery.sql",
+        "d_006_restrictions.sql",
     ]
     assert migrate(path) == []
     seed(path)

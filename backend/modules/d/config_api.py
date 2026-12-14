@@ -5,7 +5,6 @@ import json
 import sqlite3
 from datetime import UTC, datetime, time
 from typing import Annotated
-from uuid import uuid4
 
 from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -208,11 +207,13 @@ def update_status(db, fields):
         "UPDATE d_rooms SET disabled=?,version=version+1 WHERE room_id=?",
         (disabled, rid),
     )
-    # _change persists the D source, transition and pending coordination together.
+    from .coordination import admin_transition
+
+    coordination = admin_transition(db, rid, disabled, effective)
     return before, {
         "room": queries.room_value(db, queries.require_room(db, rid)),
         "effectiveAt": effective,
-        "coordinationId": str(uuid4()) if disabled else None,
+        "coordinationId": coordination if disabled else None,
         "coordinationStatus": "PROCESSING" if disabled else "NOT_NEEDED",
     }
 

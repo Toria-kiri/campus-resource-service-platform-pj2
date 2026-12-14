@@ -53,6 +53,7 @@ def test_migrations_seed_and_preserve_changes(configured):
         "d_003_configuration_audit.sql",
         "d_004_occupancy.sql",
         "d_005_claim_recovery.sql",
+        "d_006_restrictions.sql",
     ]
     assert migrate(path) == []
     check_ready(path)
@@ -108,6 +109,8 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_claims",
             "d_claim_operations",
             "d_resource_requests",
+            "d_notices",
+            "d_stop_events",
             "d_restrictions",
         }
 
@@ -502,9 +505,39 @@ def test_claim_upgrade_preserves_legacy_data(configured):
     with closing(sqlite3.connect(configured)) as db, db:
         db.execute("""INSERT INTO d_claims(claim_id,source_module,source_id,kind,room_id,seat_id,starts_at,ends_at)
         VALUES ('old','M1','original','PERSONAL','101','10101','2030-01-01T09:00:00+08:00','2030-01-01T10:00:00+08:00')""")
-    assert migrate(configured) == ["d_005_claim_recovery.sql"]
+    assert migrate(configured) == list(D_MIGRATIONS[4:])
     assert migrate(configured) == []
     with closing(sqlite3.connect(configured)) as db:
         assert db.execute(
             "SELECT source_id,seat_id,subject_id,status FROM d_claims WHERE claim_id='old'"
         ).fetchone() == ("original", "10101", None, "ACTIVE")
+
+
+def test_upgrade_d42_pending_events(configured):
+    migrate(configured, names=D_MIGRATIONS[:5])
+    with closing(sqlite3.connect(configured)) as db, db:
+        for version, room, cid in [
+            (2, "101", "old"),
+            (3, "101", None),
+            (2, "102", "live"),
+        ]:
+            after = dict(
+                room=dict(version=version),
+                effectiveAt=f"2026-12-14T09:0{version}:00+08:00",
+                coordinationId=cid,
+            )
+            db.execute(
+                """INSERT INTO d_configuration_changes(actor_id,action,target_id,request_key,input_digest,after_value,reason)
+                VALUES('admin','room-status',?,?, 'hash',?,'test')""",
+                (room, str(version), json.dumps(after)),
+            )
+    assert migrate(configured) == ["d_006_restrictions.sql"]
+    assert migrate(configured) == []
+    with closing(sqlite3.connect(configured)) as db:
+        assert db.execute("SELECT count(*) FROM d_stop_events").fetchone() == (6,)
+        assert db.execute(
+            "SELECT room_id FROM d_restrictions WHERE status='ACTIVE'"
+        ).fetchall() == [("102",)]
+        assert db.execute(
+            "SELECT count(*) FROM d_stop_events WHERE coordination_id='old'"
+        ).fetchone() == (2,)

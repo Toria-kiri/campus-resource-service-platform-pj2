@@ -30,9 +30,10 @@ ROOM = "202"
 
 
 @contextmanager
-def network(app):
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
+def network(app, bound=None):
+    with bound or socket.socket() as listener:
+        if bound is None:
+            listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         server = uvicorn.Server(
             uvicorn.Config(app, log_level="error", access_log=False)
@@ -668,3 +669,48 @@ def test_real_d_serves_student_number_only_to_authorized_m2_reviewers(
             grant("reviewer", reviewer_id, None, version=1)
             assert lookup(entry).status_code == 403
             assert m2.get(detail, headers=bearer(reviewer)).status_code == 404
+
+
+def test_d_stop_restarts_and_reconciles_real_m2(isolation, monkeypatch):
+    from backend.modules.d.tests.test_restrictions import (
+        ROOT,
+        STOP,
+        post,
+        setup_operator,
+        stop,
+    )
+
+    monkeypatch.setenv("M3_D_SERVICE_TOKEN", "fixture-M3")
+    monkeypatch.setenv("M1_D_SERVICE_TOKEN", "fixture-M1")
+    monkeypatch.delenv("D_M1_SERVICE_TOKEN", raising=False)
+    monkeypatch.delenv("M2_BASE_URL", raising=False)
+    migrate(isolation)
+    seed(isolation)
+    with network(directory_app) as d:
+        delegation = setup_operator(d, isolation)
+        result = post(d, STOP, stop(delegation, "restart"), "restart")
+        assert result.status_code == 201, result.text
+        url = ROOT + "/coordination/" + result.json()["coordinationId"]
+        assert d.get(url, headers=bearer("fixture-M3")).json()["receipts"] == []
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        monkeypatch.setenv("D_BASE_URL", f"http://127.0.0.1:{sock.getsockname()[1]}")
+        with network(approval_app) as m2:
+            monkeypatch.setenv("M2_BASE_URL", str(m2.base_url))
+            with network(directory_app, sock) as d:
+                verify_receipts(d, url, ROOT)
+
+
+def verify_receipts(d, url, ROOT):
+    deadline = time.monotonic() + 10
+    while True:
+        receipts = d.get(url, headers=bearer("fixture-M3")).json()["receipts"]
+        if receipts and receipts[0]["status"] == "COMPLETED":
+            break
+        assert time.monotonic() < deadline, receipts
+        time.sleep(0.1)
+    assert len(receipts) == 1 and receipts[0]["module"] == "M2"
+    assert d.get(url, headers=bearer("fixture-M1")).json()["receipts"] == []
+    event = ROOT + "/restriction-events/" + receipts[0]["eventId"]
+    assert d.get(event, headers=bearer("fixture-M1")).status_code == 404
+    assert d.get(event, headers=bearer("fixture-M3")).json()["recipientModule"] == "M2"

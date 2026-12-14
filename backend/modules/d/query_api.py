@@ -216,7 +216,15 @@ def install_queries(app):
 
     @app.middleware("http")
     async def request_id(request, call_next):
-        request.state.request_id = str(uuid4())
+        key = request.headers.get("Idempotency-Key")
+        request.state.request_id = (
+            key
+            if request.url.path.startswith("/service/v1/d/")
+            and key
+            and key.isascii()
+            and key.isprintable()
+            else str(uuid4())
+        )
         response = await call_next(request)
         response.headers["X-Request-Id"] = request.state.request_id
         if request.url.path == "/api/v1/d/sessions":
