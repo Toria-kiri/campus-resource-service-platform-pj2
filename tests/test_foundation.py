@@ -52,6 +52,7 @@ def test_migrations_seed_and_preserve_changes(configured):
         "d_002_identity.sql",
         "d_003_configuration_audit.sql",
         "d_004_occupancy.sql",
+        "d_005_claim_recovery.sql",
     ]
     assert migrate(path) == []
     check_ready(path)
@@ -106,6 +107,7 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_configuration_changes",
             "d_claims",
             "d_claim_operations",
+            "d_resource_requests",
             "d_restrictions",
         }
 
@@ -493,3 +495,16 @@ def test_valid_m3_d_address_is_preserved(configured, monkeypatch, address):
     monkeypatch.setenv("M3_D_BASE_URL", address)
     assert Settings.load().d_database == configured
     assert os.environ["M3_D_BASE_URL"] == address
+
+
+def test_claim_upgrade_preserves_legacy_data(configured):
+    migrate(configured, names=D_MIGRATIONS[:4])
+    with closing(sqlite3.connect(configured)) as db, db:
+        db.execute("""INSERT INTO d_claims(claim_id,source_module,source_id,kind,room_id,seat_id,starts_at,ends_at)
+        VALUES ('old','M1','original','PERSONAL','101','10101','2030-01-01T09:00:00+08:00','2030-01-01T10:00:00+08:00')""")
+    assert migrate(configured) == ["d_005_claim_recovery.sql"]
+    assert migrate(configured) == []
+    with closing(sqlite3.connect(configured)) as db:
+        assert db.execute(
+            "SELECT source_id,seat_id,subject_id,status FROM d_claims WHERE claim_id='old'"
+        ).fetchone() == ("original", "10101", None, "ACTIVE")

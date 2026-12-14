@@ -8,7 +8,7 @@ import pytest
 from backend.modules.d.identity import provision_staff
 from backend.modules.d.tests.test_availability import ROOMS, loopback_client
 from backend.modules.d.tests.test_identity import bearer, login, mutate
-from backend.modules.d.tests.test_occupancy import claim
+from backend.modules.d.tests.test_occupancy import claim, headers, student
 from database.migrate import migrate
 from database.seed_demo import seed
 
@@ -62,6 +62,7 @@ def live(tmp_path, monkeypatch):
             )
             assert result.status_code == 200, result.text
 
+        student(client, monkeypatch)
         yield client, token, grant, path
 
 
@@ -87,28 +88,18 @@ def test_policy_scope_and_replay(live):
 
     assert put("scope").status_code == 403
     grant(sorted(ROOMS), 1)
-    previous = client.post(
-        "/service/v1/d/claims",
-        headers={"Idempotency-Key": "long"},
-        json={
-            "sourceModule": "M1",
-            "sourceId": "long",
-            "roomId": "101",
-            "kind": "PERSONAL",
-            "seatId": "10101",
-            "startsAt": "2030-01-01T09:00:00+08:00",
-            "endsAt": "2030-01-01T13:00:00+08:00",
-        },
-    )
+    previous = claim(client, "long", end=13)
     assert previous.status_code == 201
     assert put("bad", maxHours=0).status_code == 422
     assert put("new").json() == {"maxHours": 2, "version": 2}
     assert put("new").json() == client.get(POLICY, headers=bearer(token)).json()
     assert put("new", maxHours=3).status_code == 409
     assert put("stale").status_code == 409
-    saved = client.get("/service/v1/d/claims/" + previous.json()["claimId"]).json()
-    assert saved["endsAt"] == previous.json()["endsAt"]
-    assert saved["status"] == "ACTIVE"
+    saved = client.get(
+        "/service/v1/d/claims/" + previous.json()["claimId"], headers=headers("M1")
+    ).json()
+    assert saved["effectiveEndAt"] == previous.json()["effectiveEndAt"]
+    assert saved["status"] == "ESTABLISHED"
     seed(path)
     assert client.get(POLICY, headers=bearer(token)).json()["maxHours"] == 2
     grant([], 2)
@@ -141,26 +132,11 @@ def test_opening_protects_claim_in_campus_time(live):
     assert response.json()["version"] == 2
     assert response.json()["capacity"] == 50
     assert response.json()["openingWindows"] == [{"start": "09:00", "end": "10:00"}]
-    assert (
-        client.post(
-            "/service/v1/d/claims",
-            headers={"Idempotency-Key": "early"},
-            json={
-                "sourceModule": "M1",
-                "sourceId": "early",
-                "roomId": "101",
-                "kind": "PERSONAL",
-                "seatId": "10102",
-                "startsAt": "2030-01-01T08:00:00+08:00",
-                "endsAt": "2030-01-01T09:00:00+08:00",
-            },
-        ).status_code
-        == 409
-    )
+    assert claim(client, "early", start=8, end=9, seat_id="10102").status_code == 409
     assert mutate(client, "PUT", STATUS, STOP, "old", token).status_code == 409
 
 
-def test_stop_resume_and_preserve_other_sources(live):
+def test_stop_resume_and_preserve_other_sources(live, monkeypatch):
     client, token, grant, path = live
     grant(["101"], 0)
     assert claim(client, "existing").status_code == 201
@@ -204,6 +180,7 @@ def test_stop_resume_and_preserve_other_sources(live):
     assert resumed["coordinationStatus"] == "NOT_NEEDED"
     assert stop().json() == result
     assert claim(client, "repair", seat_id="10102").status_code == 409
+    student(client, monkeypatch, "second")
     assert claim(client, "free", seat_id="10103").status_code == 201
 
 

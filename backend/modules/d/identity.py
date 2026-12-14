@@ -218,6 +218,8 @@ class Access:
     permission_rooms: dict[str, set[str]]
 
     def allows(self, permission, room_id):
+        if permission == "M1_RESERVE":
+            return room_id in self.personal_rooms
         return room_id in self.permission_rooms.get(permission, ())
 
     def context(self):
@@ -270,7 +272,7 @@ def delegated_access(db, module, actor, action, room, reference, *, applicant_id
         or len(selector) != 64
         or len(proof) != 64
         or not action.startswith(module + "_")
-        or action not in PERMISSIONS
+        or (action not in PERMISSIONS and action != "M1_RESERVE")
     ):
         raise forbidden()
     row = db.execute(
@@ -306,6 +308,8 @@ def authorize(path, module, actor, action, room, reference):
         scope = {
             name: sorted(rooms) for name, rooms in principal.permission_rooms.items()
         }
+        if action == "M1_RESERVE":
+            scope[action] = sorted(principal.personal_rooms)
         return {
             "allowed": allowed,
             "reasonCode": "ALLOWED" if allowed else "FORBIDDEN",
