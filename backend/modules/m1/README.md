@@ -4,4 +4,4 @@
 
 需求以[最新业务决定](../../../docs/decisions/decisions-2026-12-04.md)为准，详见[D规格](../../../docs/requirements/D-requirements.md)及[接口清单](../../../contracts/interface-inventory.md)。M1默认4小时可调仅新约、09:15截止、邮件发送前复查、历史再约及管理员查询本期；一般故障/人工更正延期但维修可信历史纠错保留。管理启停和开放配置本期，新增注销后续课程补齐。
 
-当前只有main.py健康接口及对应测试，没有业务实现。演示JSON不是已运行服务。任务及验收见[开发计划](../../../docs/tasks/development-plan.md)与[验收清单](../../../docs/acceptance/acceptance-2026-12-04.md)，命令见根README。AI变更待人工验收。
+[M1-CORE](../../../docs/tasks/M1-CORE.md) 已接入 M101～M106 本人查询及预约创建、M112 操作恢复，签到、取消和停用回调待后续阶段。任务及验收见[开发计划](../../../docs/tasks/development-plan.md)与[验收清单](../../../docs/acceptance/acceptance-2026-12-04.md)，命令见根README。AI变更待人工验收。
