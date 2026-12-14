@@ -1,16 +1,17 @@
-"""D40/D41/D43 reservation and opening-time configuration APIs."""
+"""D40-D43 reservation and opening-time configuration APIs."""
 
 import hashlib
 import json
 import sqlite3
-from datetime import time
+from datetime import UTC, datetime, time
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import identity
-from .identity_api import RoomId
+from . import identity, queries
+from .identity_api import RoomId, bearer
 
 router = APIRouter(prefix="/api/v1/d")
 Key = Annotated[str, Header(alias="Idempotency-Key", min_length=1)]
@@ -35,7 +36,7 @@ class Window(BaseModel):
             time.fromisoformat(value)
         except ValueError:
             raise ValueError("时间格式必须为HH:MM")
-        if len(value) != 5:
+        if len(value) != 5 or value[2] != ":":
             raise ValueError("时间格式必须为HH:MM")
         return value
 
@@ -61,7 +62,9 @@ def _change(db, actor, action, target, key, fields, updater):
         return json.loads(old["after_value"])
     before, after = updater(db, fields)
     db.execute(
-        "INSERT INTO d_configuration_changes(actor_id,action,target_id,request_key,input_digest,before_value,after_value,reason) VALUES (?,?,?,?,?,?,?,?,?)",
+        """INSERT INTO d_configuration_changes(
+            actor_id,action,target_id,request_key,input_digest,before_value,after_value,reason
+        ) VALUES (?,?,?,?,?,?,?,?)""",
         (
             actor,
             action,
@@ -79,7 +82,7 @@ def _change(db, actor, action, target, key, fields, updater):
 @router.get("/reservation-policy", operation_id="D40")
 def get_policy(request: Request):
     with identity.transaction(request.app.state.settings.d_database) as db:
-        identity.session(db, identity_api_token(request))
+        identity.session(db, bearer(request))
         row = db.execute(
             "SELECT max_hours,version FROM d_reservation_policy WHERE policy_id='M1'"
         ).fetchone()
@@ -88,10 +91,14 @@ def get_policy(request: Request):
         return {"maxHours": row["max_hours"], "version": row["version"]}
 
 
-def identity_api_token(request):
-    from .identity_api import bearer
-
-    return bearer(request)
+def manager(db, request, room_id=None):
+    access = identity.access_for(db, identity.session(db, bearer(request)))
+    rooms = identity.public_rooms(db) if room_id is None else {room_id}
+    if not rooms or not rooms.issubset(
+        access.permission_rooms.get("ROOM_MANAGE", set())
+    ):
+        raise identity.forbidden()
+    return access.user_id
 
 
 def update_policy(db, fields):
@@ -103,6 +110,8 @@ def update_policy(db, fields):
     if row["version"] != fields["expectedVersion"]:
         raise identity.conflict()
     before = {"maxHours": row["max_hours"], "version": row["version"]}
+    if fields["maxHours"] > 2**63 - 1:
+        raise identity.IdentityError(422, "VALIDATION_ERROR", "预约上限超出存储范围")
     after = {"maxHours": fields["maxHours"], "version": row["version"] + 1}
     db.execute(
         "UPDATE d_reservation_policy SET max_hours=?,version=? WHERE policy_id='M1'",
@@ -114,7 +123,7 @@ def update_policy(db, fields):
 @router.put("/reservation-policy", operation_id="D41")
 def put_policy(request: Request, body: PolicyChange, key: Key):
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
-        actor = identity.require_admin(db, identity_api_token(request))
+        actor = manager(db, request)
         return _change(
             db, actor, "reservation-policy", "M1", key, body.model_dump(), update_policy
         )
@@ -135,35 +144,37 @@ def update_window(db, fields):
     # window has not been approved.  Protect them conservatively: leave the
     # current configuration untouched and report a conflict to the administrator.
     # Claims are D-owned occupancy facts; no M1/M2 tables are read here.
-    outside = db.execute(
-        """
-        SELECT 1 FROM d_claims
-        WHERE room_id=? AND status='ACTIVE'
-          AND (time(starts_at) < time(?) OR time(ends_at) > time(?))
-        LIMIT 1
-        """,
-        (rid, start, end),
-    ).fetchone()
-    if outside:
-        raise identity.IdentityError(
-            409,
-            "OPENING_WINDOW_CONFLICT",
-            "现有预约超出新的开放时间，处置政策尚未确定",
-        )
-    room = db.execute("SELECT version FROM d_rooms WHERE room_id=?", (rid,)).fetchone()
+    room = queries.require_room(db, rid)
     if room["version"] != fields["expectedVersion"]:
         raise identity.conflict()
+    if start > row["start_time"] or end < row["end_time"]:
+        outside = db.execute(
+            """
+            SELECT 1 FROM d_claims WHERE room_id=? AND status='ACTIVE'
+              AND julianday(ends_at)>julianday('now')
+              AND (time(starts_at,'+8 hours') < time(?)
+                OR time(ends_at,'+8 hours') > time(?)
+                OR date(starts_at,'+8 hours') <> date(ends_at,'+8 hours'))
+            LIMIT 1
+            """,
+            (rid, start, end),
+        ).fetchone()
+        if outside:
+            raise identity.IdentityError(
+                409,
+                "OPENING_WINDOW_CONFLICT",
+                "已有占用超出拟设开放时间，请调整时间范围",
+            )
     before = {
         "openingWindows": [{"start": row["start_time"], "end": row["end_time"]}],
         "version": room["version"],
     }
-    after = {"openingWindows": [w], "version": room["version"] + 1}
     db.execute(
         "UPDATE d_room_opening_windows SET start_time=?,end_time=? WHERE room_id=?",
         (start, end, rid),
     )
-    db.execute("UPDATE d_rooms SET version=? WHERE room_id=?", (after["version"], rid))
-    after.update({"roomId": rid})
+    db.execute("UPDATE d_rooms SET version=version+1 WHERE room_id=?", (rid,))
+    after = queries.room_value(db, queries.require_room(db, rid))
     return before, after
 
 
@@ -172,5 +183,50 @@ def put_window(request: Request, roomId: RoomId, body: OpeningChange, key: Key):
     fields = body.model_dump()
     fields["roomId"] = roomId
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
-        actor = identity.require_admin(db, identity_api_token(request))
+        actor = manager(db, request, roomId)
         return _change(db, actor, "opening-window", roomId, key, fields, update_window)
+
+
+class StatusChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expectedVersion: int = Field(ge=1)
+    disabled: bool
+    reason: str = Field(min_length=1)
+
+
+def update_status(db, fields):
+    rid = fields["roomId"]
+    row = queries.require_room(db, rid)
+    before = queries.room_value(db, row)
+    if row["version"] != fields["expectedVersion"]:
+        raise identity.conflict()
+    disabled = fields["disabled"]
+    if disabled == before["disabled"]:
+        raise identity.conflict()
+    effective = datetime.now(UTC).isoformat()
+    db.execute(
+        "UPDATE d_rooms SET disabled=?,version=version+1 WHERE room_id=?",
+        (disabled, rid),
+    )
+    # _change persists the D source, transition and pending coordination together.
+    return before, {
+        "room": queries.room_value(db, queries.require_room(db, rid)),
+        "effectiveAt": effective,
+        "coordinationId": str(uuid4()) if disabled else None,
+        "coordinationStatus": "PROCESSING" if disabled else "NOT_NEEDED",
+    }
+
+
+@router.put("/rooms/{roomId}/status", operation_id="D42")
+def put_status(request: Request, roomId: RoomId, body: StatusChange, key: Key):
+    with identity.transaction(request.app.state.settings.d_database, write=True) as db:
+        actor = manager(db, request, roomId)
+        return _change(
+            db,
+            actor,
+            "room-status",
+            roomId,
+            key,
+            body.model_dump() | {"roomId": roomId},
+            update_status,
+        )
