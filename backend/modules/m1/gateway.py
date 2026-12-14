@@ -58,15 +58,15 @@ class Gateway:
         except (httpx.HTTPError, ValueError) as error:
             raise Unavailable() from error
 
-    def delegation(self, token, actor, room):
+    def delegation(self, token, actor, room, action="M1_RESERVE"):
         proof = {
             "actorId": actor,
-            "authorizationRef": reference(token, "M1", actor, "M1_RESERVE", room),
+            "authorizationRef": reference(token, "M1", actor, action, room),
         }
         result = self.call(
             "/authorization-checks",
-            body=dict(action="M1_RESERVE", roomId=room, delegation=proof),
+            body=dict(action=action, roomId=room, delegation=proof),
         )
         if result.get("allowed") is not True:
-            raise HTTPException(403, "没有个人预约权限")
+            raise HTTPException(403, "没有该教室的操作权限")
         return proof

@@ -145,3 +145,44 @@ Send-ReservationAction 'finish' @{expectedVersion=$v} $actionId
 - 旧库升级保留预约且重复迁移跳过。隔离库触发器强制 D09 成功后 M1 写入失败，确认 202 和操作互斥，重启能完成取消或按原时刻结束，已过计划结束仍保留真实结束时间。
 - npm.cmd --prefix frontend run build 成功，npm.cmd --prefix frontend test 33 项通过。Edge 临时同源环境验证匿名查询提示、整室切换，并用真实学生凭据从浏览器查询 9 室及 20 个插座座位，提交 M107 返回 200 CANCELLED。
 - git fetch origin main 复核基线未变，git diff --check origin/main 通过。未提交、推送或发起 PR，待 GitHub CI 和非作者人工审核。
+
+## 第 9 次
+
+M1-CORE / M1-ADMIN 分支 feat/M105-M113-history-admin，基线 07dd115（#50）。按 M1-F06、R15、R22、R25、R26、ADR-0003/0005/0006 和现有契约实现。待 M1、D 身份负责人及非作者人工审核。未更改公共接口参数、业务要求和审批状态。
+
+### 运行和手动检查
+
+沿用上方开发环境与合成学生。先备份本机开发库，停止旧版 M1，运行以下命令。D、M1 和前端分别在独立终端启动。
+
+```powershell
+uv run --locked python -m backend.modules.m1.migrate --env-file .env.development
+uv run --locked python -m backend.runtime d --env-file .env.development
+uv run --locked python -m backend.runtime m1 --env-file .env.development
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run dev
+```
+
+- 打开 Vite 输出地址下的 /#/seats。使用上方注册的 $id、$pw 登录。此页只支持从已有记录再约，首次预约按第 7 次的 M104 示例创建。登录凭据仅保留在页面内存。
+- 在“我的预约”选日期、状态并查询。按计划开始日期筛选，包含首尾日期，每页十条。选择“详情与再约”，重新输入日期和整点时段。M106 提供原座位，M104 重新检查资格、开放时间、限制和冲突。成功新增一条记录，冲突不换座、不改历史。202 或网络异常时在原页面核实原请求。
+- M110 显示当月已确认次数及能否新约。沿用 M104 已过截止但尚未结算的保护，待核实记录可能暂时阻止新约，不进入正式次数。M111 在“违约与更正”按计划开始月份查本人记录，不填月份查询全部。每笔预约最多一次违约，因此以预约编号标识违约，发生时间为计划开始后 15 分钟。查询不生成处罚。
+- 身份管理员通过 D28 或角色向测试管理账号显式授予 M1_REPORT_READ，范围仅 101。重新登录进入“教室预约记录”，起止日期必填。选同一天查看 D06 时间轴，留空座位号查看整室占用和限制，输入 1 查看 10101 的状态。M113 仅列对应个人预约，不统计人数。改查 102 应返回 403。授权变更后后端逐次核验，菜单刷新需重新登录。
+- M1_VIOLATION_READ 单独授予核实人员，M106 只开放范围内已违约或已更正的预约详情，其他人的无关记录返回 404。M113 的查询权不提供此权限。两个名称是本分支在 D 权限目录中的实现映射，无默认授权，不启用 M116/M117 人工更正。
+
+用前文的 $m 和 $h 可直接检查学生接口。$managerHeaders 使用已获授权管理账号通过 D 登录取得的 Bearer 请求头。示例日期按实际预约调整。
+
+```powershell
+Invoke-RestMethod "$m/eligibility" -Headers $h
+Invoke-RestMethod "$m/violations/my?month=2026-12&page=1&size=10" -Headers $h
+Invoke-RestMethod "$m/reports/reservations?roomId=101&seatId=10101&dateFrom=2026-12-01&dateTo=2026-12-31&page=1&size=10" -Headers $managerHeaders
+```
+
+### 数据与验证
+
+m1_003 新增查询索引、更正依据表以及每月清理进度表。已有预约与旧迁移保留，失败回滚，已共享迁移用新版本修复。后续任务写入 NO_SHOW、更正信息和清理进度，查询只读。清理未登记时显示 NONE。未实现定时结算、邮件、自动清理或维修纠错。
+
+2026-12-14 本地执行结果：
+
+- uv run --locked pytest -q --tb=short --basetemp tmp/m109-full 共 175 项通过，有既有 Starlette TestClient 弃用提示。uv run --locked ruff check . 与 uv run --locked ruff format --check . 通过。
+- tests/test_m1_http.py 使用真实 Uvicorn、D 登录与授权、独立 SQLite 验证同座再约冲突、分页隔离、越权和撤权。违约、更正、清理阶段使用隔离 M1 库构造后续任务的输出，未执行后续任务。
+- Edge 无头浏览器连接 Vite、实际 D 和 M1，隔离测试时钟下登录学生，从已取消的 10101 预约选择 10:00 至 11:00，新旧记录同时存在。管理员浏览同日 101 教室 01 号预约和时间轴，改查未授权的 102 后提示错误并清空列表。
+- npm.cmd --prefix frontend run build 成功，npm.cmd --prefix frontend test 共 35 项通过。重新抓取 origin/main 仍为 07dd115，git diff --check origin/main 通过。未提交、推送或创建 PR，GitHub CI 与人工审核待进行。

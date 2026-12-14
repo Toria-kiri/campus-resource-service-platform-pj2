@@ -17,7 +17,7 @@ from pydantic import Field
 from backend.runtime.config import ConfigurationError
 from database.migrate import MigrationError
 
-from . import lifecycle
+from . import history, lifecycle
 from . import reservations as r
 from .gateway import Gateway, Unavailable
 from .migrate import database_path, transaction
@@ -183,55 +183,66 @@ def create(
         return JSONResponse(op, status_code=202, headers={"Location": op["statusUrl"]})
 
 
+Status = Literal[
+    "RESERVED",
+    "CHECKED_IN",
+    "CANCELLED",
+    "NO_SHOW",
+    "EARLY_FINISHED",
+    "COMPLETED",
+    "SYSTEM_CANCELLED",
+]
+
+
 @app.get(ROOT + "/reservations/my", operation_id="M105")
 def mine(
     session: Session,
     dateFrom: date | None = None,
     dateTo: date | None = None,
-    status: Literal[
-        "RESERVED",
-        "CHECKED_IN",
-        "CANCELLED",
-        "NO_SHOW",
-        "EARLY_FINISHED",
-        "COMPLETED",
-        "SYSTEM_CANCELLED",
-    ]
-    | None = None,
+    status: Status | None = None,
     page: Page = 1,
     size: Size = 20,
 ):
-    if dateFrom and dateTo and dateFrom > dateTo:
-        raise HTTPException(422, "日期范围不正确")
-    clauses = ["actor=?"]
-    params = [session[1]]
-    for clause, value in [
-        ("substr(starts,1,10)>=?", dateFrom),
-        ("substr(starts,1,10)<=?", dateTo),
-        ("status=?", status),
-    ]:
-        if value is not None:
-            clauses.append(clause)
-            params.append(str(value))
-    with transaction(database_path()) as db:
-        rows = db.execute(
-            f"""SELECT * FROM {r.JOIN} WHERE {" AND ".join(clauses)}
-        ORDER BY starts DESC,reservation_id LIMIT ? OFFSET ?""",
-            (*params, size + 1, (page - 1) * size),
-        ).fetchall()
-        items = [r.reservation(row, db) for row in rows[:size]]
-    return dict(
-        items=items,
-        page=page,
-        size=size,
-        hasMore=len(rows) > size,
-    )
+    return history.records(dateFrom, dateTo, status, page, size, actor=session[1])
 
 
 @app.get(ROOT + "/reservations/{reservationId}", operation_id="M106")
 def detail(session: Session, reservationId: str):
-    with transaction(database_path()) as db:
-        return r.detail(db, session[1], reservationId)
+    return history.detail(session, reservationId)
+
+
+@app.get(ROOT + "/eligibility", operation_id="M110")
+def eligibility(session: Session):
+    return history.eligibility(session)
+
+
+@app.get(ROOT + "/violations/my", operation_id="M111")
+def violations(
+    session: Session,
+    month: Annotated[str, Query(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")] | None = None,
+    page: Page = 1,
+    size: Size = 20,
+):
+    return history.violations(session[1], month, page, size)
+
+
+@app.get(ROOT + "/reports/reservations", operation_id="M113")
+def report(
+    session: Session,
+    roomId: Room,
+    dateFrom: date,
+    dateTo: date,
+    seatId: Annotated[str, Query(pattern=f"^{r.ROOM}(0[1-9]|[1-4][0-9]|50)$")]
+    | None = None,
+    status: Status | None = None,
+    page: Page = 1,
+    size: Size = 20,
+):
+    d, actor, token = session
+    d.delegation(token, actor, roomId, "M1_REPORT_READ")
+    return history.records(
+        dateFrom, dateTo, status, page, size, room=roomId, seat=seatId
+    )
 
 
 @app.get(ROOT + "/operations/{requestId}", operation_id="M112")
