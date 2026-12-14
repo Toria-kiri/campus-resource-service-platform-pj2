@@ -11,7 +11,6 @@ from backend.modules.d.identity import IdentityError
 from backend.modules.d.identity_api import router as identity_router
 from backend.modules.d.occupancy_api import router as occupancy_router
 from backend.modules.d.query_api import install_queries, query_error
-from backend.modules.d.resource_api import router as resource_router
 from backend.runtime.config import Settings
 from database.migrate import CodeVersionTooOld, MigrationError, check_ready
 

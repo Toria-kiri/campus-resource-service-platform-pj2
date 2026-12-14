@@ -115,7 +115,7 @@ def check_ready(path: Path):
             "SELECT max_hours,version FROM d_reservation_policy LIMIT 0",
             "SELECT user_id,password_hash FROM d_identity_accounts LIMIT 0",
             "SELECT token_hash,expires_at FROM d_identity_sessions LIMIT 0",
-            "SELECT claim_id,status FROM d_resource_claims LIMIT 0",
+            "SELECT claim_id,status FROM d_claims LIMIT 0",
         ):
             db.execute(query)
 

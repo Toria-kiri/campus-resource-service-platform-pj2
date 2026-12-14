@@ -26,6 +26,23 @@ def _iso(v):
         raise HTTPException(422, "INVALID_INTERVAL")
 
 
+def _claim_value(row):
+    value = dict(row)
+    return {
+        "claimId": value["claim_id"],
+        "sourceModule": value["source_module"],
+        "sourceId": value["source_id"],
+        "kind": value["kind"],
+        "roomId": value["room_id"],
+        "seatId": value["seat_id"],
+        "startsAt": value["starts_at"],
+        "endsAt": value["ends_at"],
+        "status": value["status"],
+        "createdAt": value["created_at"],
+        "releasedAt": value["released_at"],
+    }
+
+
 def _overlap(db, b):
     q = "SELECT 1 FROM d_claims WHERE status='ACTIVE' AND room_id=? AND starts_at<? AND ends_at>? AND (kind='WHOLE_ROOM' OR ?='WHOLE_ROOM' OR seat_id=?) LIMIT 1"
     return db.execute(
@@ -35,7 +52,6 @@ def _overlap(db, b):
             b["endsAt"],
             b["startsAt"],
             b["kind"],
-            b.get("seatId"),
             b.get("seatId"),
         ),
     ).fetchone()
@@ -98,7 +114,7 @@ def get_claim(claim_id: str = Path(...)):
         ).fetchone()
         if not row:
             raise HTTPException(404, "CLAIM_NOT_FOUND")
-        return dict(row)
+        return _claim_value(row)
 
 
 @router.post("/service/v1/d/claims/{claim_id}/release", operation_id="D09")
@@ -130,7 +146,7 @@ def release_claim(
                 "UPDATE d_claims SET status='RELEASED',released_at=CURRENT_TIMESTAMP WHERE claim_id=?",
                 (claim_id,),
             )
-        return dict(
+        return _claim_value(
             db.execute(
                 "SELECT * FROM d_claims WHERE claim_id=?", (claim_id,)
             ).fetchone()
