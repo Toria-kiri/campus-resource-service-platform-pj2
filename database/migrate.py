@@ -16,6 +16,7 @@ D_MIGRATIONS = (
     "d_002_identity.sql",
     "d_003_configuration_audit.sql",
     "d_004_occupancy.sql",
+    "d_005_claim_recovery.sql",
 )
 
 
@@ -115,7 +116,8 @@ def check_ready(path: Path):
             "SELECT max_hours,version FROM d_reservation_policy LIMIT 0",
             "SELECT user_id,password_hash FROM d_identity_accounts LIMIT 0",
             "SELECT token_hash,expires_at FROM d_identity_sessions LIMIT 0",
-            "SELECT claim_id,status FROM d_claims LIMIT 0",
+            "SELECT claim_id,status,subject_id,revision,planned_end FROM d_claims LIMIT 0",
+            "SELECT request_id FROM d_resource_requests LIMIT 0",
         ):
             db.execute(query)
 

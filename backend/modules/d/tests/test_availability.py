@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from backend.modules.d.main import app
 from backend.modules.d.query_api import QueryAccess, query_access
+from backend.modules.d.tests.test_occupancy import claim, student
 from database.migrate import migrate
 from database.seed_demo import seed
 
@@ -38,20 +39,9 @@ def client(monkeypatch, tmp_path):
         app.dependency_overrides.clear()
 
 
-def test_seat_and_room_snapshots_are_deidentified(client):
-    response = client.post(
-        "/service/v1/d/claims",
-        headers={"Idempotency-Key": "claim-1"},
-        json={
-            "sourceModule": "M1",
-            "sourceId": "student-private-source",
-            "kind": "PERSONAL",
-            "roomId": "101",
-            "seatId": "10101",
-            "startsAt": "2030-01-01T09:00:00+08:00",
-            "endsAt": "2030-01-01T10:00:00+08:00",
-        },
-    )
+def test_seat_and_room_snapshots_are_deidentified(client, monkeypatch):
+    student(client, monkeypatch)
+    response = claim(client, "student-private-source")
     assert response.status_code == 201
     seat = client.get(
         "/api/v1/d/availability",
