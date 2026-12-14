@@ -71,14 +71,22 @@ def validate(body, instant, limit, room):
         raise HTTPException(422, "预约须在教室开放时间内")
 
 
+HISTORY = JOIN + " LEFT JOIN m1_violation_corrections USING(reservation_id)"
+
+
+def qualification(db, actor, month, instant):
+    # Unsettled deadlines protect creation without inventing confirmed violations.
+    confirmed, overdue = db.execute(
+        f"""SELECT count(*) FILTER (WHERE status='NO_SHOW'),
+        count(*) FILTER (WHERE status='RESERVED' AND checked_in IS NULL AND starts<=?)
+        FROM {HISTORY} WHERE actor=? AND substr(starts,1,7)=? AND corrected_at IS NULL""",
+        ((instant - timedelta(minutes=15)).isoformat(), actor, month),
+    ).fetchone()
+    return confirmed, confirmed + overdue < 3
+
+
 def eligible(db, actor, month, instant):
-    # Include overdue sign-ins until the attendance worker has settled them.
-    count = db.execute(
-        f"""SELECT count(*) FROM {JOIN} WHERE actor=? AND substr(starts,1,7)=?
-        AND (status='NO_SHOW' OR (status='RESERVED' AND checked_in IS NULL AND starts<=?))""",
-        (actor, month, (instant - timedelta(minutes=15)).isoformat()),
-    ).fetchone()[0]
-    return count < 3
+    return qualification(db, actor, month, instant)[1]
 
 
 def request_row(db, actor, key):
@@ -150,7 +158,7 @@ def action_row(db, actor, key):
     ).fetchone()
 
 
-def reservation(row, db):
+def reservation(row, db, *, readonly=False):
     if row is None:
         raise HTTPException(404, "未找到本人预约")
     result = dict(
@@ -166,6 +174,9 @@ def reservation(row, db):
         cancelReason=row["cancel_reason"],
         allowedActions=allowed(row, now()),
     )
+    if readonly:
+        result["allowedActions"] = ["VIEW"]
+        return result
     pending = db.execute(
         "SELECT * FROM m1_actions WHERE reservation_id=? AND phase='UNKNOWN'",
         (row["reservation_id"],),

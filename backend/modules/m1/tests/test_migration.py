@@ -43,7 +43,7 @@ def test_lifecycle_upgrade_preserves_existing_reservation(tmp_path, monkeypatch)
             VALUES ('user','key','rid','create','close','101','10101','2035-01-02T09:00:00+08:00','2035-01-02T10:00:00+08:00','created','updated','SUCCEEDED')""")
             db.execute("""INSERT INTO m1_reservations(reservation_id,claim_id,revision,status)
              VALUES ('rid','claim',1,'RESERVED')""")
-    assert migrate(path) == ("m1_002_actions.sql",)
+    assert migrate(path) == ("m1_002_actions.sql", "m1_003_history.sql")
     assert not migrate(path)
     with transaction(path) as db:
         assert (

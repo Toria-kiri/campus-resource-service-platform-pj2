@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import SeatHistory from './m1/SeatHistory.vue'
 import BookingAvailability from './booking/BookingAvailability.vue'
 import ReportForm from './m3/ReportForm.vue'
 import OrdersList from './m3/OrdersList.vue'
@@ -12,6 +13,7 @@ import RoomApproval from './m2/RoomApproval.vue'
 const hash = ref(location.hash)
 const submittedId = ref('')
 const route = computed(() => hash.value.split('?')[0])
+const isHistory = computed(() => route.value === '#/seats')
 const isBooking = computed(() => route.value === '#/availability')
 const isRoomApproval = computed(() => route.value === '#/room-approval')
 const isList = computed(() => route.value === '#/my')
@@ -93,11 +95,12 @@ onUnmounted(() => {
         校园服务
       </a>
       <nav aria-label="校园服务导航">
+        <a href="#/seats" :aria-current="isHistory ? 'page' : undefined">座位预约</a>
         <a href="#/availability" :aria-current="isBooking ? 'page' : undefined">预约资源</a>
         <a href="#/room-approval" :aria-current="isRoomApproval ? 'page' : undefined">整室申请</a>
         <a
           href="#/report"
-          :aria-current="!desk && !isBooking && !isRoomApproval && !isList && !detail ? 'page' : undefined"
+          :aria-current="!desk && !isHistory && !isBooking && !isRoomApproval && !isList && !detail ? 'page' : undefined"
         >
           故障报修
         </a>
@@ -134,7 +137,7 @@ onUnmounted(() => {
       报修已提交。
       <button class="text-btn" @click="submittedId = ''">关闭</button>
     </p>
-    <div v-if="contextError && !isBooking && !isRoomApproval" class="error" role="alert">
+    <div v-if="contextError && !isHistory && !isBooking && !isRoomApproval" class="error" role="alert">
       读取工作台权限失败。{{ contextError }}
       <button class="text-btn" @click="loadContext">重试</button>
     </div>
@@ -172,6 +175,7 @@ onUnmounted(() => {
     </template>
     <OrderDetail v-else-if="detail" :key="detail" :id="detail" :can-report="canReport" />
     <OrdersList v-else-if="isList" :query="query" />
+    <SeatHistory v-else-if="isHistory" />
     <BookingAvailability v-else-if="isBooking" />
     <RoomApproval v-else-if="isRoomApproval" />
     <ReportForm v-else @submitted="submittedId = $event" />

@@ -594,3 +594,200 @@ def test_finish_retries_use_original_time_even_after_end(setup, monkeypatch):
         assert record["actualEndAt"] == cut.isoformat()
         assert record["version"] == 3
         assert command(c, a, url, "finish", "out", 3).status_code == 409
+
+
+REPORT = ROOT + "/reports/reservations"
+VIOLATIONS = ROOT + "/violations/my"
+ELIGIBILITY = ROOT + "/eligibility"
+
+
+def test_history_rebook_and_privacy(setup):
+    _, a, b = setup
+    with network(app) as c:
+        old = book(c, a, "first", body()).json()
+        url = BOOK + "/" + old["reservationId"]
+        assert command(c, a, url, "cancel", "cancel").status_code == 200
+        query = dict(
+            dateFrom="2035-01-02", dateTo="2035-01-02", status="CANCELLED", size=1
+        )
+        history = c.get(BOOK + "/my", params=query, headers=auth(a)).json()
+        assert history["items"][0]["reservationId"] == old["reservationId"]
+        assert not c.get(BOOK + "/my", params=query, headers=auth(b)).json()["items"]
+        assert c.get(url, headers=auth(b)).status_code == 404
+        original = c.get(url, headers=auth(a)).json()
+        changed = body(original["seatId"], hour=10)
+        assert book(c, b, "taken", changed).status_code == 201
+        assert book(c, a, "conflict", changed).status_code == 409
+        new = book(c, a, "retry", body(original["seatId"], hour=11)).json()
+        assert (
+            new["reservationId"] != old["reservationId"] and new["status"] == "RESERVED"
+        )
+        assert c.get(url, headers=auth(a)).json() == original
+        assert (
+            c.get(
+                BOOK + "/my",
+                params=dict(dateFrom="2035-01-03", dateTo="2035-01-02"),
+                headers=auth(a),
+            ).status_code
+            == 422
+        )
+        assert (
+            c.get(BOOK + "/my", params=dict(size=101), headers=auth(a)).status_code
+            == 422
+        )
+
+
+def test_eligibility_corrections_and_paging(setup, monkeypatch):
+    path, a, b = setup
+    with network(app) as c:
+        for route in (
+            ELIGIBILITY,
+            VIOLATIONS,
+            REPORT + "?roomId=101&dateFrom=2035-01-02&dateTo=2035-01-02",
+        ):
+            assert c.get(route).status_code == 401
+        clock(monkeypatch, START.replace(hour=8))
+        ids = [
+            book(c, a, str(h), body(hour=h)).json()["reservationId"]
+            for h in (9, 10, 11)
+        ]
+        clock(monkeypatch, START.replace(hour=12))
+
+        def qualification():
+            return c.get(ELIGIBILITY, headers=auth(a)).json()
+
+        pending = qualification()
+        assert not pending["canCreate"] and pending["violationCount"] == 0
+        assert c.get(VIOLATIONS, headers=auth(a)).json()["items"] == []
+        # Simulate outputs of the later timeout and correction jobs in isolated M1 only.
+        with sqlite3.connect(path) as db:
+            db.execute("UPDATE m1_reservations SET status='NO_SHOW'")
+            db.execute("""INSERT INTO m1_month_cleanup(actor,month,progress)
+                SELECT actor,'2035-01','PROCESSING' FROM m1_requests LIMIT 1""")
+        result = qualification()
+        assert result["violationCount"] == 3 and not result["canCreate"]
+        assert result["cancellationProgress"] == "PROCESSING"
+        assert book(c, a, "blocked", body(hour=13)).status_code == 403
+        assert c.get(VIOLATIONS, headers=auth(b)).json()["items"] == []
+        assert c.get(BOOK + "/" + ids[0], headers=auth(b)).status_code == 404
+        with sqlite3.connect(path) as db:
+            db.execute(
+                "UPDATE m1_reservations SET status='SYSTEM_CANCELLED' WHERE reservation_id=?",
+                (ids[2],),
+            )
+            db.execute(
+                """INSERT INTO m1_violation_corrections(reservation_id,corrected_at,corrected_by,reason)
+            VALUES (?,'2035-01-02T11:17:00+08:00','M114','maintenance')""",
+                (ids[2],),
+            )
+            db.execute("UPDATE m1_month_cleanup SET progress='COMPLETED'")
+        result = qualification()
+        assert (
+            result["violationCount"] == 2
+            and result["canCreate"]
+            and result["cancellationProgress"] == "COMPLETED"
+        )
+        assert book(c, a, "allowed", body(hour=13)).status_code == 201
+        first = c.get(
+            VIOLATIONS, params=dict(month="2035-01", size=2), headers=auth(a)
+        ).json()
+        assert first["hasMore"] and first["items"][0]["correctedBy"] == "M114"
+        assert first["items"][0]["occurredAt"] == "2035-01-02T11:15:00+08:00"
+        assert first["items"][0]["correctionReason"] == "maintenance"
+        second = c.get(VIOLATIONS, params=dict(page=2, size=2), headers=auth(a)).json()
+        assert not second["hasMore"] and second["items"][0]["reservationId"] == ids[0]
+        assert not c.get(
+            VIOLATIONS, params=dict(month="2035-02"), headers=auth(a)
+        ).json()["items"]
+        assert (
+            c.get(VIOLATIONS, params=dict(month="2035-13"), headers=auth(a)).status_code
+            == 422
+        )
+        clock(monkeypatch, START.replace(month=2))
+        assert (
+            qualification()["violationCount"] == 0
+            and qualification()["cancellationProgress"] == "NONE"
+        )
+
+
+def test_report_room_scope_revocation_and_review(setup):
+    import os
+    from pathlib import Path
+
+    from backend.modules.d.identity import provision_staff
+    from backend.modules.d.tests.test_identity import login, mutate
+
+    path, a, b = setup
+    with (
+        network(app) as c,
+        httpx.Client(base_url=os.environ["D_BASE_URL"], trust_env=False) as d,
+    ):
+        rid = book(c, a, "a", body()).json()["reservationId"]
+        other = book(c, b, "b", body("10102")).json()["reservationId"]
+        assert book(c, b, "other", body("10201", hour=10)).status_code == 201
+        for name in ("admin", "viewer"):
+            uid = provision_staff(
+                Path(os.environ["D_DB_PATH"]),
+                name,
+                "fixture-password",
+                name + "@example.test",
+                name,
+                administrator=name == "admin",
+            )
+        admin = login(d, "admin", "admin")
+        viewer = login(d, "viewer", "viewer")
+
+        def grant(permissions, version):
+            result = mutate(
+                d,
+                "PUT",
+                "/api/v1/d/grants/view",
+                dict(
+                    subjectId=uid,
+                    expectedVersion=version,
+                    permissions=permissions,
+                    roomIds=["101"],
+                    reason="test",
+                ),
+                "scope" + str(version),
+                admin,
+            )
+            assert result.status_code == 200, result.text
+
+        def report(token=viewer, **filters):
+            params = dict(
+                roomId="101", dateFrom="2035-01-02", dateTo="2035-01-02", size=1
+            )
+            return c.get(REPORT, headers=auth(token), params=params | filters)
+
+        assert report(a).status_code == report(admin).status_code == 403
+        grant(["M1_REPORT_READ"], 0)
+        assert not c.get(ELIGIBILITY, headers=auth(viewer)).json()["canCreate"]
+        assert report(roomId="102").status_code == 403
+        assert report(seatId="10201").status_code == 422
+        assert report(dateTo="2035-01-01").status_code == 422
+        assert report(status="UNKNOWN").status_code == 422
+        assert report(status="CANCELLED").json()["items"] == []
+        assert report(seatId="10101").json()["items"][0]["reservationId"] == rid
+        first, second = report().json(), report(page=2).json()
+        assert first["hasMore"] and not second["hasMore"]
+        assert {row["reservationId"] for row in first["items"] + second["items"]} == {
+            rid,
+            other,
+        }
+        assert first["items"][0]["allowedActions"] == ["VIEW"]
+        assert "actor" not in str(first) and "total" not in first
+        with sqlite3.connect(path) as db:
+            db.execute(
+                "UPDATE m1_reservations SET status='NO_SHOW' WHERE reservation_id=?",
+                (rid,),
+            )
+        assert c.get(BOOK + "/" + rid, headers=auth(viewer)).status_code == 404
+        grant(["M1_VIOLATION_READ"], 1)
+        assert report().status_code == 403
+        assert (
+            c.get(BOOK + "/" + rid, headers=auth(viewer)).json()["status"] == "NO_SHOW"
+        )
+        assert c.get(BOOK + "/" + other, headers=auth(viewer)).status_code == 404
+        grant([], 2)
+        assert c.get(BOOK + "/" + rid, headers=auth(viewer)).status_code == 404

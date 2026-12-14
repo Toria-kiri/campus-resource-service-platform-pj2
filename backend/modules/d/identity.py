@@ -18,6 +18,8 @@ PASSWORD_ROUNDS = 600_000
 SESSION_SECONDS = 8 * 60 * 60
 STUDENT_ACTIONS = {"M1_RESERVE", "M1_CHECK_IN"}
 PERMISSIONS = {
+    "M1_REPORT_READ": "按授权教室查询个人预约记录",
+    "M1_VIOLATION_READ": "核实有关违约的预约详情",
     "ROOM_CODE_DISPLAY": "展示每日教室签到码",
     "ROOM_MANAGE": "启停及配置教室",
     "M2_APPLY": "申请整间教室",
