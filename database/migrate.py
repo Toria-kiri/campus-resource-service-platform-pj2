@@ -10,7 +10,11 @@ from pathlib import Path
 from backend.runtime.config import ConfigurationError, Settings, load_env_file
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
-D_MIGRATIONS = ("d_001_foundation.sql", "d_002_identity.sql", "d_003_resource_claims.sql")
+D_MIGRATIONS = (
+    "d_001_foundation.sql",
+    "d_002_identity.sql",
+    "d_003_resource_claims.sql",
+)
 
 
 class MigrationError(ValueError):

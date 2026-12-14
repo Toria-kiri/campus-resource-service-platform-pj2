@@ -46,7 +46,7 @@ def directory(monkeypatch, tmp_path):
     monkeypatch.setenv("M3_D_SERVICE_TOKEN", "fixture-m3")
     monkeypatch.setenv("D_M3_DISPATCH_ROOMS", "101")
     migrate(path, names=("d_001_foundation.sql",))
-    assert migrate(path) == ["d_002_identity.sql"]
+    assert migrate(path) == ["d_002_identity.sql", "d_003_resource_claims.sql"]
     assert migrate(path) == []
     seed(path)
     provision_staff(
