@@ -104,7 +104,7 @@ def operation(row):
         module="M1",
         requestId=key,
         status=status,
-        operationType="M104",
+        operationType=row["action"] if "action" in row.keys() else "M104",
         updatedAt=row["updated"],
         statusUrl="/api/v1/m1/operations/" + quote(key, safe=""),
     )
@@ -128,10 +128,32 @@ def error_code(status):
     }.get(status, "DEPENDENCY_UNAVAILABLE")
 
 
-def reservation(row):
+def allowed(row, instant):
+    actions = ["VIEW"]
+    start = datetime.fromisoformat(row["starts"])
+    margin = timedelta(minutes=15)
+    if row["status"] == "RESERVED":
+        if instant < start - margin:
+            actions.append("CANCEL")
+        elif instant < start + margin:
+            actions.append("CHECK_IN")
+    elif row["status"] == "CHECKED_IN" and start <= instant < datetime.fromisoformat(
+        row["ends"]
+    ):
+        actions.append("FINISH")
+    return actions
+
+
+def action_row(db, actor, key):
+    return db.execute(
+        "SELECT * FROM m1_actions WHERE actor=? AND request_id=?", (actor, key)
+    ).fetchone()
+
+
+def reservation(row, db):
     if row is None:
         raise HTTPException(404, "未找到本人预约")
-    return dict(
+    result = dict(
         reservationId=row["reservation_id"],
         roomId=row["room"],
         seatId=row["seat"],
@@ -142,15 +164,23 @@ def reservation(row):
         checkedInAt=row["checked_in"],
         actualEndAt=row["actual_end"],
         cancelReason=row["cancel_reason"],
-        allowedActions=["VIEW"],
+        allowedActions=allowed(row, now()),
     )
+    pending = db.execute(
+        "SELECT * FROM m1_actions WHERE reservation_id=? AND phase='UNKNOWN'",
+        (row["reservation_id"],),
+    ).fetchone()
+    if pending:
+        result.update(allowedActions=["VIEW"], resourceOperation=operation(pending))
+    return result
 
 
 def detail(db, actor, rid):
     return reservation(
         db.execute(
             f"SELECT * FROM {JOIN} WHERE actor=? AND reservation_id=?", (actor, rid)
-        ).fetchone()
+        ).fetchone(),
+        db,
     )
 
 
@@ -210,6 +240,8 @@ def create(path, d, actor, token, key, body):
     fields = (body.roomId, body.seatId, data["startAt"], data["endAt"])
 
     def replay(db):
+        if action_row(db, actor, key):
+            raise HTTPException(409, "该请求编号已用于其他操作")
         old = request_row(db, actor, key)
         if old and tuple(old[k] for k in ("room", "seat", "starts", "ends")) != fields:
             raise HTTPException(409, "同一请求编号不能更换预约内容")

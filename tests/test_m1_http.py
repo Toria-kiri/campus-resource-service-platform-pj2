@@ -311,3 +311,286 @@ def test_changed_policy_only_applies_to_new_requests(setup):
         assert book(client, a, "after", body(hour=13, length=2)).status_code == 422
         assert book(client, manager, "staff", body(hour=13)).status_code == 403
         assert book(client, a, "allowed", body(hour=13)).status_code == 201
+
+
+def clock(monkeypatch, instant):
+    from backend.modules.d import checkin_api
+
+    monkeypatch.setattr(rules, "now", lambda: instant)
+    monkeypatch.setattr(checkin_api, "now", lambda: instant)
+
+
+def screen_codes():
+    import os
+    from pathlib import Path
+
+    from backend.modules.d.identity import provision_staff
+    from backend.modules.d.tests.test_identity import login, mutate
+
+    path = Path(os.environ["D_DB_PATH"])
+    for name in ("admin", "screen"):
+        subject = provision_staff(
+            path,
+            name,
+            "fixture-password",
+            name + "@example.test",
+            name,
+            administrator=name == "admin",
+        )
+    with httpx.Client(base_url=os.environ["D_BASE_URL"], trust_env=False) as d:
+        admin = login(d, "admin", "login-admin")
+        screen = login(d, "screen", "login-screen")
+        rooms = [str(floor * 100 + num) for floor in range(1, 4) for num in range(1, 4)]
+        grant = mutate(
+            d,
+            "PUT",
+            "/api/v1/d/grants/display",
+            dict(
+                subjectId=subject,
+                expectedVersion=0,
+                permissions=["ROOM_CODE_DISPLAY"],
+                roomIds=rooms,
+                reason="test",
+            ),
+            "grant",
+            admin,
+        )
+        assert grant.status_code == 200
+        return [
+            d.get(f"/api/v1/d/rooms/{room}/check-in-code", headers=auth(screen)).json()[
+                "code"
+            ]
+            for room in ("101", "102")
+        ]
+
+
+def command(client, token, url, action, key, version=1, **fields):
+    return client.post(
+        url + "/" + action,
+        headers=auth(token) | {"Idempotency-Key": key},
+        json=dict(expectedVersion=version, **fields),
+    )
+
+
+def test_cancel_deadline_owner_and_reuse(setup, monkeypatch):
+    _, a, b = setup
+    with network(app) as c:
+        url = BOOK + "/" + book(c, a, "book", body()).json()["reservationId"]
+        clock(monkeypatch, START - timedelta(minutes=15, seconds=1))
+        assert command(c, b, url, "cancel", "other").status_code == 404
+        assert command(c, a, url, "cancel", "book").status_code == 409
+        assert command(c, a, url, "cancel", "version", 2).status_code == 409
+        assert command(c, a, url, "check-in", "early", code="123456").status_code == 409
+        result = command(c, a, url, "cancel", "cancel")
+        assert result.status_code == 200 and result.json()["status"] == "CANCELLED"
+        assert command(c, a, url, "cancel", "cancel").json() == result.json()
+        assert book(c, a, "cancel", body()).status_code == 409
+        new = book(c, b, "new", body())
+        assert new.status_code == 201
+        clock(monkeypatch, START - timedelta(minutes=15))
+        assert (
+            command(
+                c, b, BOOK + "/" + new.json()["reservationId"], "cancel", "late"
+            ).status_code
+            == 409
+        )
+        assert (
+            c.get(ROOT + "/operations/cancel", headers=auth(a)).json()["status"]
+            == "SUCCEEDED"
+        )
+
+
+def test_checkin_finish_and_actual_release(setup, monkeypatch):
+    _, a, b = setup
+    with network(app) as c:
+        data = body(length=4)
+        url = BOOK + "/" + book(c, a, "book", data).json()["reservationId"]
+        clock(monkeypatch, START - timedelta(minutes=15))
+        code, wrong = screen_codes()
+        assert command(c, b, url, "check-in", "owner", code=code).status_code == 404
+        assert command(c, a, url, "check-in", "format", code="01234").status_code == 422
+        assert command(c, a, url, "check-in", "wrong", code=wrong).status_code == 422
+        assert command(c, a, url, "check-in", "wrong", code=code).status_code == 409
+        assert c.get(url, headers=auth(a)).json()["status"] == "RESERVED"
+        with ThreadPoolExecutor(2) as pool:
+            replies = list(
+                pool.map(
+                    lambda key: command(c, a, url, "check-in", key, code=code),
+                    ["same", "same"],
+                )
+            )
+        assert all(x.status_code == 200 for x in replies)
+        record = replies[0].json()
+        assert record == replies[1].json() and record["version"] == 2
+        assert record["checkedInAt"] == rules.now().isoformat() and "code" not in record
+        assert command(c, a, url, "finish", "early", 2).status_code == 409
+        assert command(c, a, url, "cancel", "cancel", 2).status_code == 409
+        clock(monkeypatch, START.replace(hour=11, minute=10))
+        result = command(c, a, url, "finish", "end", 2)
+        assert result.status_code == 200, result.text
+        assert result.json()["status"] == "EARLY_FINISHED"
+        assert result.json()["actualEndAt"] == rules.now().isoformat()
+        assert result.json()["endAt"] == data["endAt"]
+        snapshot = c.get(ROOT + "/availability", params=data, headers=auth(a)).json()
+        assert datetime.fromisoformat(snapshot["segments"][0]["endAt"]) == rules.now()
+        assert book(c, b, "reuse", body(hour=12)).status_code == 201
+
+
+def test_deadline_and_natural_completion(setup, monkeypatch):
+    _, a, b = setup
+    with network(app) as c:
+        url = BOOK + "/" + book(c, a, "book", body()).json()["reservationId"]
+        other = BOOK + "/" + book(c, b, "book", body("10102")).json()["reservationId"]
+        clock(monkeypatch, START.replace(minute=14, second=59))
+        code, _ = screen_codes()
+        assert command(c, a, url, "check-in", "ok", code=code).status_code == 200
+        for sec in (0, 1):
+            clock(monkeypatch, START.replace(minute=15, second=sec))
+            assert (
+                command(
+                    c, b, other, "check-in", "late" + str(sec), code=code
+                ).status_code
+                == 409
+            )
+        clock(monkeypatch, START.replace(hour=10))
+        assert command(c, a, url, "finish", "too-late", 2).status_code == 409
+        record = eventually(lambda: c.get(url, headers=auth(a)), "COMPLETED")
+        assert record["actualEndAt"] == record["endAt"] and record["version"] == 3
+        assert c.get(other, headers=auth(b)).json()["status"] != "COMPLETED"
+
+
+def test_pending_release_recovered_after_restart(setup, monkeypatch):
+    path, a, _ = setup
+    with network(app) as c:
+        url = BOOK + "/" + book(c, a, "book", body()).json()["reservationId"]
+        with sqlite3.connect(path) as db:
+            db.execute("""CREATE TRIGGER fail_cancel BEFORE UPDATE OF status ON m1_reservations
+            WHEN NEW.status='CANCELLED' BEGIN SELECT RAISE(ABORT,'failure'); END""")
+        result = command(c, a, url, "cancel", "pending")
+        assert result.status_code == 202
+        assert result.json()["status"] == "RESULT_UNKNOWN"
+        assert command(c, a, url, "cancel", "second").status_code == 409
+        snapshot = c.get(url, headers=auth(a)).json()
+        assert snapshot["status"] == "RESERVED" and snapshot["allowedActions"] == [
+            "VIEW"
+        ]
+        assert snapshot["resourceOperation"]["requestId"] == "pending"
+        assert c.get(ROOT + "/availability", headers=auth(a), params=body()).json()[
+            "available"
+        ]
+    clock(monkeypatch, START)
+    with sqlite3.connect(path) as db:
+        db.execute("DROP TRIGGER fail_cancel")
+    with network(app) as c:
+        eventually(
+            lambda: c.get(result.headers["Location"], headers=auth(a)), "SUCCEEDED"
+        )
+        assert c.get(url, headers=auth(a)).json()["status"] == "CANCELLED"
+
+
+def test_stop_only_blocks_affected_seat_and_late_verification(setup, monkeypatch):
+    import os
+    from pathlib import Path
+
+    from backend.modules.d.identity import provision_staff
+    from backend.modules.d.tests.test_identity import login, mutate
+    from backend.modules.d.tests.test_restrictions import NOTICE, STOP, post, stop
+    from backend.modules.m1 import lifecycle
+    from backend.runtime.delegation import reference
+
+    _, a, b = setup
+    monkeypatch.setenv("M3_D_SERVICE_TOKEN", "fixture-M3")
+    with (
+        network(app) as c,
+        httpx.Client(base_url=os.environ["D_BASE_URL"], trust_env=False) as d,
+    ):
+        first = BOOK + "/" + book(c, a, "book", body()).json()["reservationId"]
+        second = BOOK + "/" + book(c, b, "book", body("10102")).json()["reservationId"]
+        clock(monkeypatch, START)
+        code, _ = screen_codes()
+        uid = provision_staff(
+            Path(os.environ["D_DB_PATH"]),
+            "repair",
+            "fixture-password",
+            "repair@example.test",
+            "Repair",
+        )
+        admin = login(d, "admin", "admin-maint")
+        token = login(d, "repair", "repair-login")
+        assert (
+            mutate(
+                d,
+                "PUT",
+                "/api/v1/d/grants/repair",
+                dict(
+                    subjectId=uid,
+                    expectedVersion=0,
+                    permissions=["M3_RESOURCE_CONTROL"],
+                    roomIds=["101"],
+                    reason="test",
+                ),
+                "grant-repair",
+                admin,
+            ).status_code
+            == 200
+        )
+        delegation = dict(
+            actorId=uid,
+            authorizationRef=reference(token, "M3", uid, "M3_RESOURCE_CONTROL", "101"),
+        )
+        notice = stop(delegation, "notice")
+        for field in ("kind", "effectiveAt", "endAt"):
+            notice.pop(field)
+        assert post(d, NOTICE, notice, "notice").status_code == 201
+        assert post(d, STOP, stop(delegation, "halt", "10101"), "halt").status_code in (
+            201,
+            202,
+        )
+        assert command(c, a, first, "check-in", "blocked", code=code).status_code == 409
+        assert c.get(first, headers=auth(a)).json()["status"] == "RESERVED"
+        assert command(c, b, second, "check-in", "ok", code=code).status_code == 200
+        assert command(c, b, second, "finish", "at-start", 2).status_code == 200
+        third = (
+            BOOK
+            + "/"
+            + book(c, a, "later", body("10103", hour=10)).json()["reservationId"]
+        )
+        clock(monkeypatch, START.replace(hour=10, minute=14, second=59))
+        real_verify = lifecycle.verify
+
+        def delayed(*args):
+            day = real_verify(*args)
+            monkeypatch.setattr(rules, "now", lambda: START.replace(hour=10, minute=15))
+            return day
+
+        monkeypatch.setattr(lifecycle, "verify", delayed)
+        assert command(c, a, third, "check-in", "late", code=code).status_code == 409
+        assert c.get(third, headers=auth(a)).json()["checkedInAt"] is None
+
+
+def test_finish_retries_use_original_time_even_after_end(setup, monkeypatch):
+    path, a, _ = setup
+    with network(app) as c:
+        url = BOOK + "/" + book(c, a, "book", body()).json()["reservationId"]
+        clock(monkeypatch, START)
+        code, _ = screen_codes()
+        assert command(c, a, url, "check-in", "in", code=code).status_code == 200
+        clock(monkeypatch, START.replace(minute=37, second=16))
+        cut = rules.now()
+        with sqlite3.connect(path) as db:
+            db.execute("""CREATE TRIGGER fail_finish BEFORE UPDATE OF status ON m1_reservations
+                WHEN NEW.status='EARLY_FINISHED' BEGIN SELECT RAISE(ABORT,'failure'); END""")
+        pending = command(c, a, url, "finish", "out", 2)
+        assert pending.status_code == 202
+    clock(monkeypatch, START.replace(hour=11))
+    with sqlite3.connect(path) as db:
+        db.execute("DROP TRIGGER fail_finish")
+    with network(app) as c:
+        eventually(
+            lambda: c.get(pending.headers["Location"], headers=auth(a)), "SUCCEEDED"
+        )
+        record = command(c, a, url, "finish", "out", 2).json()
+        assert record["status"] == "EARLY_FINISHED"
+        assert record["actualEndAt"] == cut.isoformat()
+        assert record["version"] == 3
+        assert command(c, a, url, "finish", "out", 3).status_code == 409
