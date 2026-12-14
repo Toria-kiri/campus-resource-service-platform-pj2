@@ -1,5 +1,7 @@
 """D06 read-only availability projection over D resource facts."""
 
+import hashlib
+import json
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -31,26 +33,6 @@ def _segment(start, end, kind, reason, scope="ROOM", seat_id=None):
     return result
 
 
-def _claim_segment(row, seat_id):
-    if row["kind"] == "WHOLE_ROOM":
-        return _segment(
-            row["effective_start_at"],
-            row["effective_end_at"],
-            "WHOLE_ROOM",
-            "整室占用",
-        )
-    if seat_id is None or row["seat_id"] != seat_id:
-        return None
-    return _segment(
-        row["effective_start_at"],
-        row["effective_end_at"],
-        "PERSONAL",
-        "个人占用",
-        "SEAT",
-        row["seat_id"],
-    )
-
-
 def query(path, room_id, seat_id, start_at, end_at):
     start = parse_timestamp(start_at)
     end = parse_timestamp(end_at)
@@ -59,41 +41,65 @@ def query(path, room_id, seat_id, start_at, end_at):
     check_ready(path)
     with closing(connect_existing(path, readonly=True)) as db:
         db.row_factory = sqlite3.Row
-        if (
-            db.execute("SELECT 1 FROM d_rooms WHERE room_id=?", (room_id,)).fetchone()
-            is None
-        ):
+        db.execute("BEGIN")
+        segments = []
+        room = db.execute(
+            "SELECT * FROM d_rooms WHERE room_id=?", (room_id,)
+        ).fetchone()
+        if room is None:
             raise LookupError("ROOM_NOT_FOUND")
-        if (
-            seat_id is not None
-            and db.execute(
-                "SELECT 1 FROM d_seats WHERE seat_id=? AND room_id=?",
+        if room["disabled"] or room["archived"]:
+            segments.append(_segment(start_at, end_at, "DISABLED", "????"))
+        if seat_id is not None:
+            seat = db.execute(
+                "SELECT * FROM d_seats WHERE seat_id=? AND room_id=?",
                 (seat_id, room_id),
             ).fetchone()
-            is None
-        ):
-            raise LookupError("SEAT_NOT_FOUND")
+            if seat is None:
+                raise LookupError("SEAT_NOT_FOUND")
+            if seat["disabled"] or seat["archived"]:
+                segments.append(
+                    _segment(start_at, end_at, "DISABLED", "????", "SEAT", seat_id)
+                )
 
         rows = db.execute(
             """
-            SELECT kind,seat_id,effective_start_at,effective_end_at
-            FROM d_resource_claims
-            WHERE room_id=? AND status='ACTIVE'
-              AND effective_start_at<? AND effective_end_at>?
-            ORDER BY effective_start_at,effective_end_at,claim_id
-            """,
-            (room_id, end.isoformat(), start.isoformat()),
-        ).fetchall()
-        segments = []
+            SELECT kind,seat_id,starts_at,ends_at FROM d_claims
+            WHERE room_id=:room AND status='ACTIVE'
+              AND (kind='WHOLE_ROOM' OR seat_id=:seat)
+            UNION ALL
+            SELECT 'RESTRICTION',seat_id,starts_at,ends_at FROM d_restrictions
+            WHERE status='ACTIVE' AND (room_id=:room OR (room_id IS NULL AND seat_id=:seat))
+              AND (seat_id IS NULL OR seat_id=:seat)
+        """,
+            {"room": room_id, "seat": seat_id},
+        )
+        reasons = {"WHOLE_ROOM": "????", "PERSONAL": "????", "RESTRICTION": "????"}
         for row in rows:
-            segment = _claim_segment(row, seat_id)
-            if segment is not None:
-                segments.append(segment)
-
-        # d_resource_claims is the current D07-D09 source. Restrictions will
-        # be added by D10-D12. Keep this query explicit so no other module's
-        # tables or private repair records leak into the public snapshot.
-        segments.sort(key=lambda item: (item["startAt"], item["endAt"] or ""))
+            left = parse_timestamp(row["starts_at"])
+            right = parse_timestamp(row["ends_at"])
+            if left >= end or right <= start:
+                continue
+            kind = row["kind"]
+            target = None if kind == "WHOLE_ROOM" else row["seat_id"]
+            segments.append(
+                _segment(
+                    left.astimezone(UTC).isoformat(),
+                    right.astimezone(UTC).isoformat(),
+                    kind,
+                    reasons[kind],
+                    "SEAT" if target else "ROOM",
+                    target,
+                )
+            )
+        segments.sort(
+            key=lambda item: (
+                parse_timestamp(item["startAt"]),
+                item["kind"],
+                item["endAt"],
+            )
+        )
+        digest = hashlib.sha256(json.dumps(segments, sort_keys=True).encode()).digest()
         return {
             "roomId": room_id,
             **({"seatId": seat_id} if seat_id is not None else {}),
@@ -101,6 +107,6 @@ def query(path, room_id, seat_id, start_at, end_at):
             "endAt": end_at,
             "available": not segments,
             "asOf": datetime.now(UTC).isoformat(),
-            "resourceRevision": max(1, len(segments)),
+            "resourceRevision": int.from_bytes(digest[:6]) + 1,
             "segments": segments,
         }

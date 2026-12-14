@@ -38,38 +38,21 @@ def client(monkeypatch, tmp_path):
         app.dependency_overrides.clear()
 
 
-def create_claim(path, source, seat_id, key):
-    with sqlite3.connect(path) as db:
-        db.execute(
-            """
-            INSERT INTO d_resource_claims(
-                claim_id,source,kind,room_id,seat_id,subject_id,
-                planned_start_at,planned_end_at,effective_start_at,
-                effective_end_at,status,revision
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-            """,
-            (
-                key,
-                source,
-                "PERSONAL",
-                "101",
-                seat_id,
-                "student-1",
-                "2030-01-01T09:00:00+08:00",
-                "2030-01-01T10:00:00+08:00",
-                "2030-01-01T09:00:00+08:00",
-                "2030-01-01T10:00:00+08:00",
-                "ACTIVE",
-                1,
-            ),
-        )
-        db.commit()
-
-
 def test_seat_and_room_snapshots_are_deidentified(client):
-    path = client.app.state.settings.d_database
-    create_claim(path, "student-private-source", "10101", "claim-1")
-
+    response = client.post(
+        "/service/v1/d/claims",
+        headers={"Idempotency-Key": "claim-1"},
+        json={
+            "sourceModule": "M1",
+            "sourceId": "student-private-source",
+            "kind": "PERSONAL",
+            "roomId": "101",
+            "seatId": "10101",
+            "startsAt": "2030-01-01T09:00:00+08:00",
+            "endsAt": "2030-01-01T10:00:00+08:00",
+        },
+    )
+    assert response.status_code == 201
     seat = client.get(
         "/api/v1/d/availability",
         params={
@@ -197,3 +180,29 @@ def test_availability_over_real_loopback_http(monkeypatch, tmp_path):
             assert response.json()["available"] is True
     finally:
         app.dependency_overrides.clear()
+
+
+def test_restrictions(client):
+    with sqlite3.connect(client.app.state.settings.d_database) as db:
+        db.execute("""INSERT INTO d_restrictions(restriction_id,source_module,source_id,room_id,seat_id,starts_at,ends_at)
+            VALUES('r','M3','private-ticket','101','10101','2030-01-01T01:00:00Z','2030-01-01T02:00:00Z')""")
+    params = dict(
+        roomId="101",
+        startAt="2030-01-01T09:00:00+08:00",
+        endAt="2030-01-01T10:00:00+08:00",
+    )
+
+    def snapshot(**kwargs):
+        response = client.get("/api/v1/d/availability", params=params | kwargs)
+        assert response.status_code == 200
+        assert "private-ticket" not in response.text
+        return response.json()
+
+    assert snapshot()["available"]
+    assert snapshot(seatId="10102")["available"]
+    blocked = snapshot(seatId="10101")
+    assert not blocked["available"]
+    assert blocked["segments"][0]["kind"] == "RESTRICTION"
+    assert snapshot(
+        seatId="10101", startAt=params["endAt"], endAt="2030-01-01T11:00:00+08:00"
+    )["available"]

@@ -25,7 +25,12 @@ class AvailabilityValue(BaseModel):
     segments: list[dict]
 
 
-@router.get("/availability", response_model=AvailabilityValue, operation_id="D06")
+@router.get(
+    "/availability",
+    response_model=AvailabilityValue,
+    response_model_exclude_none=True,
+    operation_id="D06",
+)
 def get_availability(
     request: Request,
     access: Access,
