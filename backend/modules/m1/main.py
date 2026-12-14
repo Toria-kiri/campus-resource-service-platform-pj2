@@ -17,6 +17,7 @@ from pydantic import Field
 from backend.runtime.config import ConfigurationError
 from database.migrate import MigrationError
 
+from . import lifecycle
 from . import reservations as r
 from .gateway import Gateway, Unavailable
 from .migrate import database_path, transaction
@@ -25,6 +26,7 @@ from .migrate import database_path, transaction
 async def recovery(app, stop):
     while not stop.is_set():
         try:
+            await asyncio.to_thread(lifecycle.sweep, database_path(), app.state.d)
             await asyncio.to_thread(r.sweep, database_path(), app.state.d)
         except (ConfigurationError, MigrationError, sqlite3.Error, OSError):
             logging.getLogger(__name__).warning("M1 恢复暂停，请检查配置和数据库迁移")
@@ -150,16 +152,24 @@ def availability(
     return d.call("/availability", user=token, params=params)
 
 
-@app.post(ROOT + "/reservations", operation_id="M104", status_code=201)
-def create(
-    request: Request,
-    session: Session,
-    body: r.Create,
-    key: Annotated[str, Header(alias="Idempotency-Key", min_length=1)],
+def request_key(
+    request: Request, key: Annotated[str, Header(alias="Idempotency-Key", min_length=1)]
 ):
     if not key.isprintable() or not key.strip() or "/" in key or key in (".", ".."):
         raise HTTPException(422, "请求编号须能用于查询路径")
     request.state.key = key
+    return key
+
+
+Key = Annotated[str, Depends(request_key)]
+
+
+@app.post(ROOT + "/reservations", operation_id="M104", status_code=201)
+def create(
+    session: Session,
+    body: r.Create,
+    key: Key,
+):
     d, actor, token = session
     path = database_path()
     r.create(path, d, actor, token, key, body)
@@ -209,8 +219,9 @@ def mine(
         ORDER BY starts DESC,reservation_id LIMIT ? OFFSET ?""",
             (*params, size + 1, (page - 1) * size),
         ).fetchall()
+        items = [r.reservation(row, db) for row in rows[:size]]
     return dict(
-        items=[r.reservation(row) for row in rows[:size]],
+        items=items,
         page=page,
         size=size,
         hasMore=len(rows) > size,
@@ -226,7 +237,28 @@ def detail(session: Session, reservationId: str):
 @app.get(ROOT + "/operations/{requestId}", operation_id="M112")
 def operation(session: Session, requestId: str):
     with transaction(database_path()) as db:
-        row = r.request_row(db, session[1], requestId)
+        row = r.request_row(db, session[1], requestId) or r.action_row(
+            db, session[1], requestId
+        )
         if not row:
             raise HTTPException(404, "未找到本人请求")
         return r.operation(row)
+
+
+@app.post(ROOT + "/reservations/{reservationId}/cancel", operation_id="M107")
+def cancel(
+    session: Session, reservationId: str, key: Key, body: lifecycle.VersionCommand
+):
+    return lifecycle.change(database_path(), session, reservationId, key, body, "M107")
+
+
+@app.post(ROOT + "/reservations/{reservationId}/check-in", operation_id="M108")
+def check_in(session: Session, reservationId: str, key: Key, body: lifecycle.CheckIn):
+    return lifecycle.check_in(database_path(), session, reservationId, key, body)
+
+
+@app.post(ROOT + "/reservations/{reservationId}/finish", operation_id="M109")
+def finish(
+    session: Session, reservationId: str, key: Key, body: lifecycle.VersionCommand
+):
+    return lifecycle.change(database_path(), session, reservationId, key, body, "M109")

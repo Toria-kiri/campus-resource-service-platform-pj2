@@ -16,7 +16,7 @@ from database.migrate import (
     statements,
 )
 
-VERSIONS = ("m1_001_reservations.sql",)
+VERSIONS = ("m1_001_reservations.sql", "m1_002_actions.sql")
 
 
 def database_path():
