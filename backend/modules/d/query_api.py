@@ -220,6 +220,7 @@ def install_queries(app):
         request.state.request_id = (
             key
             if request.url.path.startswith("/service/v1/d/")
+            and not request.url.path.endswith("/check-in-code-verifications")
             and key
             and key.isascii()
             and key.isprintable()
@@ -227,7 +228,9 @@ def install_queries(app):
         )
         response = await call_next(request)
         response.headers["X-Request-Id"] = request.state.request_id
-        if request.url.path == "/api/v1/d/sessions":
+        if request.url.path.endswith(
+            ("/api/v1/d/sessions", "/check-in-code", "/check-in-code-verifications")
+        ):
             response.headers["Cache-Control"] = "no-store"
         if (
             request.url.path.startswith("/api/v1/d/")

@@ -9,7 +9,7 @@
 | D-ID 身份、密码、角色权限和检查、邮箱 | M2 | DOC | D01/D02/D28/D29/D32–D34/D39/D44–D48，A09/A13 |
 | D-DATA 主数据、450席演示数据、启停、配置 | M1 | D-ID | [D03–D05 查询](D-DATA-query.md)。[D40–D43 配置和启停](D42-room-status.md)已本地验证，跨模块停用协调、取消和通知待联调，A01/A04/A06/A07仍分项验收 |
 | D-RESOURCE 占用限制、冲突、来源、恢复、协调 | M1 | D-ID/D-DATA；数据库另评审 | D06 已实现脱敏查询；[占用恢复](D-D07-D14.md)已合入 #46；[维修限制和停用协调](D10-D31-restrictions.md)分支待审，M1/M3 全流程待联调，A10～A12/A14 |
-| D-CODE 教室每日码 | M1 | D-ID/D-DATA | D17/D35，A03 |
+| [D-CODE 教室每日码](D-CODE.md) | M1 | D-ID/D-DATA | D17/D35，A03/A09/A17 的 D 部分已验证，待人工评审 |
 | D-MAIL-AUDIT 邮件单渠道及审计 | M3 | D-ID提供邮箱、真实邮件测试配置 | D18–D21，A08/A13 |
 | M1-CORE 预约签到取消结束、历史再约 | M1 | D-RESOURCE/D-CODE | M101～M112，A02～A05/A12 |
 | M1-ADMIN 管理员教室座位预约查询 | M1 | D-ID/M1-CORE | M113，A17 |

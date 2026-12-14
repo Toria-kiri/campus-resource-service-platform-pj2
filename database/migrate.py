@@ -18,6 +18,7 @@ D_MIGRATIONS = (
     "d_004_occupancy.sql",
     "d_005_claim_recovery.sql",
     "d_006_restrictions.sql",
+    "d_007_room_codes.sql",
 )
 
 
@@ -122,6 +123,8 @@ def check_ready(path: Path):
             "SELECT public_reason FROM d_restrictions LIMIT 0",
             "SELECT notice_id FROM d_notices LIMIT 0",
             "SELECT snapshot FROM d_stop_events LIMIT 0",
+            "SELECT day,seed FROM d_code_days LIMIT 0",
+            "SELECT key_hash,day,fingerprint,valid,verified_at,ref FROM d_code_checks LIMIT 0",
         ):
             db.execute(query)
 

@@ -54,6 +54,7 @@ def test_migrations_seed_and_preserve_changes(configured):
         "d_004_occupancy.sql",
         "d_005_claim_recovery.sql",
         "d_006_restrictions.sql",
+        "d_007_room_codes.sql",
     ]
     assert migrate(path) == []
     check_ready(path)
@@ -111,6 +112,8 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_resource_requests",
             "d_notices",
             "d_stop_events",
+            "d_code_days",
+            "d_code_checks",
             "d_restrictions",
         }
 
@@ -531,7 +534,7 @@ def test_upgrade_d42_pending_events(configured):
                 VALUES('admin','room-status',?,?, 'hash',?,'test')""",
                 (room, str(version), json.dumps(after)),
             )
-    assert migrate(configured) == ["d_006_restrictions.sql"]
+    assert migrate(configured) == list(D_MIGRATIONS[5:])
     assert migrate(configured) == []
     with closing(sqlite3.connect(configured)) as db:
         assert db.execute("SELECT count(*) FROM d_stop_events").fetchone() == (6,)
