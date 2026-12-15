@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import ResourcePeriods from '../booking/ResourcePeriods.vue'
 import type { Availability } from '../booking/availability'
 import { labels, rebook, reportSeat, type RecordItem } from './history'
 
+import { RequestError, type Request } from './workspace'
 const root = '/api/v1/m1'
-const account = ref(''), password = ref(''), token = ref('')
+const props = defineProps<{ mode: 'my'|'report'|'violations'; request: Request }>()
+const mode = props.mode
+const pending = defineModel<{key:string; body:object}>('pending')
+const controller = new AbortController()
+onUnmounted(() => controller.abort())
 const error = ref(''), message = ref(''), busy = ref(false)
-const mode = ref<'my'|'report'|'violations'>('my')
+
 const room = ref('101'), seat = ref(''), status = ref(''), from = ref(''), to = ref(''), month = ref('')
 const page = ref(1), more = ref(false), loaded = ref(false)
 const rows = ref<RecordItem[]>([])
@@ -17,24 +22,8 @@ const snapshot = ref<Availability>()
 const selected = ref<RecordItem>()
 const day = ref(''), start = ref(''), end = ref('')
 const eligibility = ref<{month:string;canCreate:boolean;violationCount:number;cancellationProgress:'NONE'|'PROCESSING'|'COMPLETED'}>()
-const admin = ref(false)
-const pending = ref<{key:string; body:object}>()
-let disposed = false
-
-async function request<T>(url:string, body?:object, key?:string):Promise<T> {
-  const headers = new Headers()
-  if (token.value) headers.set('Authorization','Bearer '+token.value)
-  if (key) headers.set('Idempotency-Key',key)
-  if (body) headers.set('Content-Type','application/json')
-  const res = await fetch(url,{method:key?'POST':'GET', headers, cache:'no-store', credentials:'omit',
-    body:body ? JSON.stringify(body) : undefined})
-  const data = await res.json()
-  if (!res.ok) {
-    if (res.status===401) clear()
-    if (key && pending.value?.key===key && res.status<500) pending.value=undefined
-    throw new Error(data.message || '请求未完成，请稍后重试。')
-  }
-  return data
+function request<T>(url:string, body?:object, key?:string) {
+  return props.request<T>(url, body, key, controller.signal)
 }
 async function run(work:()=>Promise<void>) {
   if (busy.value) return
@@ -52,33 +41,14 @@ function reset() {
   loaded.value=more.value=false
   page.value=1
 }
-function clear() {
-  reset()
-  token.value=password.value=account.value=''
-  eligibility.value=undefined
-  admin.value=false
-  pending.value=undefined
-  mode.value='my'
-  from.value=to.value=seat.value=status.value=month.value=''
-}
-async function logout() {
-  try { if(token.value) await request('/api/v1/d/sessions/logout',undefined,crypto.randomUUID()) }
-  finally { clear() }
-}
-onUnmounted(()=>{disposed=true;void logout().catch(()=>{})})
-async function login() {
-  const result=await request<{accessToken:string}>('/api/v1/d/sessions',{account:account.value,password:password.value},crypto.randomUUID())
-  password.value=''
-  token.value=result.accessToken
-  if(disposed) return logout()
-  const context=await request<{permissions:string[]}>('/api/v1/d/context')
-  admin.value=context.permissions.includes('M1_REPORT_READ')
-  await load()
-}
+onMounted(() => {
+  if (mode !== 'report') void run(() => load())
+})
 async function load(n=1) {
   reset()
+  eligibility.value=undefined
   const p=new URLSearchParams({page:String(n),size:'10'})
-  if(mode.value==='violations') {
+  if(mode==='violations') {
     if(month.value) p.set('month',month.value)
     const result=await request<{items:Violation[];hasMore:boolean}>(root+'/violations/my?'+p)
     violations.value=result.items
@@ -87,7 +57,7 @@ async function load(n=1) {
     if(from.value) p.set('dateFrom',from.value)
     if(to.value) p.set('dateTo',to.value)
     if(status.value) p.set('status',status.value)
-    const report=mode.value==='report'
+    const report=mode==='report'
     if(report) {
       if(!from.value || !to.value) throw new Error('请选择查询起止日期。')
       p.set('roomId',room.value)
@@ -105,17 +75,23 @@ async function load(n=1) {
   }
   page.value=n
   loaded.value=true
-  eligibility.value=await request(root+'/eligibility')
+  if (mode !== 'report') eligibility.value=await request(root+'/eligibility')
 }
 async function select(id:string) {
   selected.value=await request<RecordItem>(root+'/reservations/'+encodeURIComponent(id))
   day.value=start.value=end.value=''
 }
 async function submit() {
-  if(!selected.value) return
-  pending.value ??= {key:crypto.randomUUID(),body:rebook(selected.value,day.value,start.value,end.value)}
+  if (!pending.value && selected.value) pending.value = { key:crypto.randomUUID(), body:rebook(selected.value,day.value,start.value,end.value) }
+  if (!pending.value) return
   const {key,body}=pending.value
-  const result=await request<{reservationId?:string;status:string}>(root+'/reservations',body,key)
+  let result
+  try {
+    result=await request<{reservationId?:string;status:string}>(root+'/reservations',body,key)
+  } catch (e) {
+    if (e instanceof RequestError && e.status < 500) pending.value=undefined
+    throw e
+  }
   if(!result.reservationId) {
     message.value='预约确认中，请用原请求再次核实。'
     return
@@ -123,36 +99,27 @@ async function submit() {
   pending.value=undefined
   message.value='新预约已确认，原记录已保留。'
   from.value=to.value=status.value=''
-  mode.value='my'
-  await load()
+  if (mode === 'my') await load()
+  else location.hash = '#/seats/my'
 }
 </script>
 
 <template>
 <section class="seats">
-  <div class="page-title"><h1>座位预约</h1>
-    <button v-if="token" class="text-btn" :disabled="busy" @click="run(logout)">退出登录</button>
-  </div>
   <p v-if="error" class="error" role="alert">{{error}}</p>
   <p v-if="message" class="success" role="status">{{message}}</p>
-  <form v-if="!token" class="panel form signin" @submit.prevent="run(login)">
-    <h2>登录后查看预约</h2>
-    <label>账号<input v-model="account" required autocomplete="username"></label>
-    <label>密码<input v-model="password" type="password" required autocomplete="current-password"></label>
-    <button class="primary" :disabled="busy">登录</button>
-  </form>
-  <template v-else>
+  <p v-if="busy" role="status">正在处理…</p>
+  <p v-if="pending && !selected && mode!=='report'" class="panel summary">
+    上一次再约的结果尚未确认。
+    <button class="text-btn" :disabled="busy" @click="run(submit)">核实原请求</button>
+  </p>
     <p v-if="eligibility && mode!=='report'" class="panel summary">
-      {{eligibility.month}} · 已确认违约 {{eligibility.violationCount}} 次 ·
-      {{eligibility.canCreate?'可提交预约':'暂不可新约，请核对权限及未签到记录'}}
+      {{eligibility.month}} · 已确认违约 {{eligibility.violationCount}} 次 <strong>
+      {{eligibility.canCreate?'可提交预约':'暂不可新约，请核对权限及未签到记录'}}</strong>
       <span v-if="eligibility.cancellationProgress!=='NONE'"> · 预约清理{{eligibility.cancellationProgress==='PROCESSING'?'中':'已完成'}}</span>
     </p>
-    <fieldset :disabled="busy || !!pending">
+    <fieldset :disabled="busy || (!!pending && mode!=='report')">
       <form class="panel filters" @submit.prevent="run(()=>load())" @input="reset">
-        <label>查询内容<select v-model="mode" @change="reset">
-          <option value="my">我的预约</option><option value="violations">违约与更正</option>
-          <option v-if="admin" value="report">教室预约记录</option>
-        </select></label>
         <label v-if="mode==='violations'">月份<input type="month" v-model="month"></label>
         <template v-else>
           <template v-if="mode==='report'">
@@ -167,7 +134,7 @@ async function submit() {
         </template>
         <button class="primary">查询</button>
       </form>
-      <p v-if="mode==='report'">选择同一天可同时查看 D 的占用和停用时间轴。未填写座位号时，时间轴只显示整室限制和占用。</p>
+      <p v-if="mode==='report'">选择同一天可查看占用和停用时段。未填写座位号时，时间轴仅显示整室情况。</p>
       <ResourcePeriods v-if="snapshot" :snapshot="snapshot" />
       <div v-if="loaded" class="panel results">
         <p v-if="!rows.length && !violations.length">没有符合条件的记录。</p>
@@ -200,13 +167,14 @@ async function submit() {
         <button class="primary" :disabled="busy || (!pending && !eligibility?.canCreate)">{{pending?'核实原请求':'提交新预约'}}</button>
       </div>
     </form>
-  </template>
 </section>
 </template>
 
 <style scoped>
 fieldset { border:0; padding:0; min-width:0; margin:0 }
-.signin { max-width:440px; margin:3rem auto }
+
+.summary strong { display:inline-block; margin-inline-start:10px; color:#24594a }
+@media(max-width:520px) { .summary strong { display:block; margin:4px 0 0 } }
 .summary,.results { padding:16px 22px }
 .filters,article,.pager { display:flex; flex-wrap:wrap; gap:16px; align-items:end }
 .filters { padding:18px }

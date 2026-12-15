@@ -2,18 +2,24 @@
 import { onUnmounted, reactive, ref, watch } from 'vue'
 import { campusDate, readAvailability, type WindowQuery, type Availability } from './availability'
 import ResourcePeriods from './ResourcePeriods.vue'
+import type { Request } from '../m1/workspace'
+const props = defineProps<{ request: Request; personal: boolean; wholeRoom: boolean }>()
 const form = reactive<WindowQuery>({
-  mode: 'seat',
+  mode: props.personal ? 'seat' : 'room',
   roomId: '',
   seatNumber: '',
   date: campusDate(),
   from: '07:00',
-  to: '22:00',
+  to: props.personal ? '22:00' : '08:00',
 })
 const snapshot = ref<Availability>(),
   error = ref(''),
   busy = ref(false)
 let current: AbortController | undefined
+watch(() => form.mode, mode => {
+  if (form.from === '07:00' && form.to === (mode === 'room' ? '22:00' : '08:00'))
+    form.to = mode === 'room' ? '08:00' : '22:00'
+})
 watch(
   form,
   () => {
@@ -33,7 +39,7 @@ async function search() {
   snapshot.value = undefined
   error.value = ''
   try {
-    const result = await readAvailability({ ...form }, ctl.signal)
+    const result = await readAvailability({ ...form }, ctl.signal, props.request)
     if (!ctl.signal.aborted) snapshot.value = result
   } catch (e) {
     if (!ctl.signal.aborted)
@@ -47,14 +53,14 @@ async function search() {
 }
 </script>
 <template>
-  <div class="page-title"><h1>预约资源查询</h1></div>
+  <p>按教室和时段查询资源状态，查询不会占用座位。</p>
   <form class="panel form booking-query" @submit.prevent="search">
     <div class="filters">
       <label>
         查询范围
         <select v-model="form.mode">
-          <option value="seat">个人座位</option>
-          <option value="room">整间教室</option>
+          <option v-if="personal" value="seat">个人座位</option>
+          <option v-if="wholeRoom" value="room">整间教室</option>
         </select>
       </label>
       <label>

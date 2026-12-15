@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { client } from '../src/m1/workspace.ts'
+const api = client('fixture', () => {})
 import {
   availabilityQuery,
   displayPeriods,
@@ -43,10 +45,11 @@ const segment = (
 test('契约样例中解除一个来源后，剩余来源继续停用至未知结束', async (t) => {
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     assert.equal(url, example.request.path.replace('/d/', '/m2/'))
-    assert.equal(init.credentials, 'same-origin')
+    assert.equal(init.credentials, 'omit')
+    assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer fixture')
     return Response.json(base)
   })
-  const snapshot = await readAvailability(form, new AbortController().signal)
+  const snapshot = await readAvailability(form, new AbortController().signal, api)
   const [period] = displayPeriods(snapshot)
   assert.equal(snapshot.available, false)
   assert.equal(period.primary, 'RESTRICTION')
@@ -103,13 +106,13 @@ test('拒绝错座位、错时段、不完整响应和无权查询，不显示�
   assert.throws(() => availabilityQuery({ ...form, from: '13:00' }), /起止/)
   const signal = new AbortController().signal
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(base))
-  await assert.rejects(readAvailability({ ...form, mode: 'seat' }, signal), /不匹配/)
+  await assert.rejects(readAvailability({ ...form, mode: 'seat' }, signal, api), /不匹配/)
   fetch.mock.mockImplementation(async () => Response.json({ ...base, endAt: base.startAt }))
-  await assert.rejects(readAvailability(form, signal), /不匹配/)
+  await assert.rejects(readAvailability(form, signal, api), /不匹配/)
   fetch.mock.mockImplementation(async () =>
     Response.json({ ...base, segments: [{ kind: 'NOTICE' }] }),
   )
-  await assert.rejects(readAvailability(form, signal), /不完整/)
+  await assert.rejects(readAvailability(form, signal, api), /不完整/)
   fetch.mock.mockImplementation(async () => new Response(null, { status: 403 }))
-  await assert.rejects(readAvailability(form, signal), /权限/)
+  await assert.rejects(readAvailability(form, signal, api), /权限/)
 })

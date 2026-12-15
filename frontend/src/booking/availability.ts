@@ -85,15 +85,10 @@ function validSegment(s: PublicSegment) {
 export async function readAvailability(
   form: WindowQuery,
   signal: AbortSignal,
+  request: import('../m1/workspace').Request,
 ): Promise<Availability> {
   const { path, params } = availabilityQuery(form)
-  const response = await fetch(path, { signal, credentials: 'same-origin', cache: 'no-store' })
-  if (!response.ok) {
-    if (response.status === 401) throw new Error('登录已过期，请重新登录。')
-    if (response.status === 403) throw new Error('当前账号没有该资源的查询权限。')
-    throw new Error('资源查询失败，请稍后重试。')
-  }
-  const s = await response.json()
+  const s = await request<Availability>(path, undefined, undefined, signal)
   if (
     !s ||
     s.roomId !== params.get('roomId') ||
