@@ -89,6 +89,10 @@ export async function readAvailability(
 ): Promise<Availability> {
   const { path, params } = availabilityQuery(form)
   const s = await request<Availability>(path, undefined, undefined, signal)
+  return verifySnapshot(s, params)
+}
+
+export function verifySnapshot(s: Availability, params: URLSearchParams) {
   if (
     !s ||
     s.roomId !== params.get('roomId') ||
