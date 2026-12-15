@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import BookingAvailability from '../booking/BookingAvailability.vue'
+import BookingAction from './BookingAction.vue'
 import SeatHistory from './SeatHistory.vue'
 import SeatFinder from './SeatFinder.vue'
 import { accessFor, client, currentSection, navigation, type Access, type Request } from './workspace'
@@ -10,7 +11,9 @@ const account = ref(''), password = ref(''), busy = ref(false), error = ref('')
 const session = shallowRef<{ request: Request; access: Access }>()
 const links = computed(() => session.value ? navigation(session.value.access) : [])
 const active = computed(() => session.value && currentSection(props.route, session.value.access))
-const pending = ref<{ key: string; body: object }>()
+const action = ref<InstanceType<typeof BookingAction>>()
+const locked = ref(false)
+const revision = ref(0)
 let disposed = false
 watch(active, page => {
   document.title = (page?.title ?? '座位预约') + ' · 校园服务'
@@ -18,7 +21,7 @@ watch(active, page => {
 
 function clear() {
   session.value = undefined
-  pending.value = undefined
+  locked.value = false
   password.value = account.value = ''
 }
 
@@ -117,15 +120,18 @@ async function login() {
         <a v-for="link in links" :key="link.href" :href="link.href"
           :aria-current="active?.mode === link.mode ? 'page' : undefined">{{ link.title }}</a>
       </nav>
+      <BookingAction ref="action" :request="session.request" :route="route"
+        @lock="locked = $event" @refresh="revision++" />
       <p v-if="!active" class="error" role="alert">
         当前账号无权使用此功能，或页面不存在。
         <a v-if="links.length" href="#/seats">返回已授权页面</a>
       </p>
-      <SeatFinder v-else-if="active.mode === 'map'" :request="session.request" />
+      <SeatFinder v-else-if="active.mode === 'map'" :request="session.request"
+        :locked="locked" :revision="revision" @book="action?.confirm({kind:'M104',seat:$event})" />
       <BookingAvailability v-else-if="active.mode === 'availability'" :request="session.request"
         :personal="session.access.personal" :whole-room="session.access.wholeRoom"/>
       <SeatHistory v-else :key="active.mode" :mode="active.mode" :request="session.request"
-        v-model:pending="pending"/>
+        :locked="locked" :revision="revision" @confirm="action?.confirm($event)" @recover="action?.recover($event)"/>
     </template>
   </section>
 </template>

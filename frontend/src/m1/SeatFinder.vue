@@ -4,9 +4,12 @@ import { campusDate, type Availability } from '../booking/availability'
 import { allPages, at, campusTime, hours, loadDay, states, status, timeHint, validateSeats,
   type Room, type Seat, type State } from './finder'
 import type { Request } from './workspace'
+import { rebook } from './history'
+import type { Booking } from './reservation'
 import SeatTimeline from './SeatTimeline.vue'
 
-const props = defineProps<{ request: Request }>()
+const props = defineProps<{ request: Request; locked: boolean; revision: number }>()
+const emit = defineEmits<{ book: [seat: Booking] }>()
 const rooms = ref<Room[]>([]), seats = ref<Seat[]>([])
 const room = ref<Room>(), chosen = ref<Seat>()
 const keyword = ref(''), socket = ref('all')
@@ -24,6 +27,13 @@ const ends = computed(() => options.value.filter(h => h > from.value))
 const start = computed(() => at(day.value,from.value)), end = computed(() => at(day.value,to.value))
 const hint = computed(() => timeHint(day.value,from.value,to.value,limit.value,now.value))
 const selected = computed(() => chosen.value && snapshots.value[chosen.value.seatId])
+const ready = computed(() => !props.locked && !hint.value && !room.value?.disabled &&
+  chosen.value && !chosen.value.disabled && selected.value && status(selected.value,start.value,end.value)==='FREE')
+function book() {
+  now.value = Date.now()
+  if (ready.value && chosen.value) emit('book',rebook(chosen.value,day.value,from.value,to.value))
+}
+watch(() => props.revision, () => { if (room.value) void refresh() })
 const matches = (s: Seat) => socket.value === 'all' || String(s.hasSocket) === socket.value
 const visible = computed(() => seats.value.filter(matches))
 const failures = computed(() => seats.value.filter(s => snapshots.value[s.seatId] === null))
@@ -177,6 +187,10 @@ onUnmounted(() => { task?.abort(); clearInterval(timer) })
         </div>
         <p class="hint">合成演示布局 · 点击座位查看全天时段。空闲仅表示所选时段没有占用或停用。</p>
         <template v-if="chosen">
+          <div class="selection">
+            <strong>{{ room.roomId }} 教室 · {{ chosen.code }} 号 · {{ from }} – {{ to }}</strong>
+            <button class="primary" :disabled="!ready" @click="book">预约此座位</button>
+          </div>
           <SeatTimeline v-if="selected" :snapshot="selected" :key="chosen.seatId" :from="start" :to="end"/>
           <p v-else role="status">{{ chosen.code }} 号 · {{ loading ? '正在读取时间轴…' : '暂无可靠的时段信息' }}</p>
         </template>
@@ -187,6 +201,7 @@ onUnmounted(() => { task?.abort(); clearInterval(timer) })
 
 <style scoped>
 .finder { --ink:#24594a; --line:#d7dfd4 }
+.selection { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px; background:#edf5ef; margin-bottom:16px; border-radius:9px }
 .toolbar,.plan { display:grid; gap:16px; margin-bottom:18px }
 .toolbar { padding:16px 20px; align-items:end; grid-template-columns:1.35fr 1fr 1fr 1.2fr auto }
 .toolbar label { font-size:14px; font-weight:600; min-width:0 }
