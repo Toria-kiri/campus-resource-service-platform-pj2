@@ -30,6 +30,6 @@
 
 保留m3_001_intake～m3_006_overdue_scan.sql、原文件路径和版本记录，仍由`python -m backend.modules.m3.store`管理，见[M3说明](../../backend/modules/m3/README.md)。D工具不会代跑M3迁移，D测试不代表M3旧数据升级验收。
 
-INIT-003 不创建 M1/M2 业务库。后续 [M1-CORE](../../docs/tasks/M1-CORE.md) 使用独立的 [m1_001](m1_001_reservations.sql) 和版本表，禁止在 D 库执行。[m1_002](m1_002_actions.sql) 追加取消、签到和提前结束操作记录，保留既有预约。[m1_003](m1_003_history.sql) 增加查询索引、违约更正依据和按月清理进度，按 [M1-CORE](../../docs/tasks/M1-CORE.md#第-9-次) 显式升级。运行和验证见[INIT-003](../../docs/tasks/INIT-003-common-foundation.md)。
+INIT-003 不创建 M1/M2 业务库。后续 [M1-CORE](../../docs/tasks/M1-CORE.md) 使用独立的 [m1_001](m1_001_reservations.sql) 和版本表，禁止在 D 库执行。[m1_002](m1_002_actions.sql) 追加取消、签到和提前结束操作记录，保留既有预约。[m1_003](m1_003_history.sql) 增加查询索引、违约更正依据和按月清理进度，按 [M1-CORE](../../docs/tasks/M1-CORE.md#第-9-次) 显式升级。[m1_004](m1_004_background.sql) 增加提醒、超时裁决、第三次违约清理和通知交接记录，按第 10 次说明显式升级。运行和验证见[INIT-003](../../docs/tasks/INIT-003-common-foundation.md)。
 
 [d_007](d_007_room_codes.sql) 在 d_006 上增加每日随机种子和核验请求记录。种子可推导当日码，数据库和备份须限制访问。升级前备份，先在隔离库演练。失败时检查迁移记录并修复环境后重试，已应用版本用新迁移向前修复，禁止删表降级。
