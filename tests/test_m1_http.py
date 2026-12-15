@@ -14,7 +14,9 @@ import uvicorn
 
 from backend.modules.d.main import app as directory
 from backend.modules.d.tests.test_occupancy import student
+from backend.modules.m1 import jobs
 from backend.modules.m1 import reservations as rules
+from backend.modules.m1.gateway import Gateway
 from backend.modules.m1.main import app
 from backend.modules.m1.migrate import migrate
 from database.migrate import migrate as migrate_d
@@ -80,6 +82,35 @@ def auth(token):
 
 def book(client, token, key, data):
     return client.post(BOOK, json=data, headers=auth(token) | {"Idempotency-Key": key})
+
+
+def test_background_no_show_releases_and_notifies(setup, monkeypatch):
+    path, a, _ = setup
+    with network(app) as c:
+        for hour, seat in ((9, "10101"), (10, "10102"), (11, "10103")):
+            book(c, a, "late-" + str(hour), body(seat, hour=hour))
+        future = book(c, a, "future", body("10104", hour=13))
+        assert future.status_code == 201
+        clock(monkeypatch, START.replace(hour=11, minute=15))
+
+        class Mail:
+            def __init__(self):
+                self.real = Gateway()
+                self.sent = []
+
+            def call(self, path, **kwargs):
+                if path == "/notifications":
+                    self.sent.append(kwargs["body"])
+                    return {"status": "QUEUED"}
+                return self.real.call(path, **kwargs)
+
+        jobs.sweep(path, Mail())
+        with sqlite3.connect(path) as db:
+            statuses = db.execute(
+                "SELECT v.status FROM m1_reservations v JOIN m1_requests q "
+                "USING(reservation_id) ORDER BY q.starts"
+            ).fetchall()
+        assert [item[0] for item in statuses] == ["NO_SHOW"] * 3 + ["SYSTEM_CANCELLED"]
 
 
 @pytest.fixture

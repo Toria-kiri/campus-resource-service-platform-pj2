@@ -186,3 +186,20 @@ m1_003 新增查询索引、更正依据表以及每月清理进度表。已有�
 - tests/test_m1_http.py 使用真实 Uvicorn、D 登录与授权、独立 SQLite 验证同座再约冲突、分页隔离、越权和撤权。违约、更正、清理阶段使用隔离 M1 库构造后续任务的输出，未执行后续任务。
 - Edge 无头浏览器连接 Vite、实际 D 和 M1，隔离测试时钟下登录学生，从已取消的 10101 预约选择 10:00 至 11:00，新旧记录同时存在。管理员浏览同日 101 教室 01 号预约和时间轴，改查未授权的 102 后提示错误并清空列表。
 - npm.cmd --prefix frontend run build 成功，npm.cmd --prefix frontend test 共 35 项通过。重新抓取 origin/main 仍为 07dd115，git diff --check origin/main 通过。未提交、推送或创建 PR，GitHub CI 与人工审核待进行。
+
+## 第 10 次
+
+分支 `feat/M1-background-reminders-violations`，基线为 `072cf3c`。新增 `m1_004_background.sql`，保存提醒、超时取消、系统清理和通知交接状态。后台每两秒扫描一次，但判断使用预约时间，不使用扫描时间代替业务边界。
+
+提醒会在开始前 15 分钟和开始后 10 分钟创建。发送前重新读取预约状态。已签到、已取消、已完成或已经失效的提醒不会发送。达到开始后 15 分钟时，M1 先通过 D09 释放本来源占用，确认成功后才写入 `NO_SHOW` 和违约事实。第三次 `NO_SHOW` 后，M1 清理该学生其他有效预约，写成 `SYSTEM_CANCELLED`，不新增违约。
+
+通知通过 D18 的公开 HTTP 接口提交，使用稳定事件编号去重。D18 当前在 main 中仍只有契约，没有可运行实现。本分支用真实 M1/D HTTP、隔离 SQLite 和最小通知接收替身检查请求字段、重复事件和失败保留。邮件已接受不表示学生已读，通知失败不回滚预约结果。
+
+迁移和测试命令如下。
+
+```powershell
+uv run --locked python -m backend.modules.m1.migrate --env-file .env.development
+uv run --locked pytest -v backend/modules/m1 tests/test_m1_http.py
+```
+
+本地验证覆盖 15 分钟和 10 分钟边界、已签到后旧提醒不发送、D09 释放失败重试、第三次违约清理、重复扫描不重复违约及通知失败。未实现 D18 的真实邮件投递、邮箱服务商联调、M1 页面提醒中心和复杂重试。

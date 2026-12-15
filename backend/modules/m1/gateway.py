@@ -49,7 +49,7 @@ class Gateway:
                         422: "请检查教室、座位和时间",
                     }[response.status_code],
                 )
-            if response.status_code not in (200, 201):
+            if response.status_code not in (200, 201, 202):
                 raise Unavailable()
             data = response.json()
             if not isinstance(data, dict):

@@ -17,7 +17,7 @@ from pydantic import Field
 from backend.runtime.config import ConfigurationError
 from database.migrate import MigrationError
 
-from . import history, lifecycle
+from . import history, jobs, lifecycle
 from . import reservations as r
 from .gateway import Gateway, Unavailable
 from .migrate import database_path, transaction
@@ -28,6 +28,7 @@ async def recovery(app, stop):
         try:
             await asyncio.to_thread(lifecycle.sweep, database_path(), app.state.d)
             await asyncio.to_thread(r.sweep, database_path(), app.state.d)
+            await asyncio.to_thread(jobs.sweep, database_path(), app.state.d)
         except (ConfigurationError, MigrationError, sqlite3.Error, OSError):
             logging.getLogger(__name__).warning("M1 恢复暂停，请检查配置和数据库迁移")
         try:
