@@ -1,4 +1,4 @@
-export type Section = 'my' | 'violations' | 'report' | 'availability'
+export type Section = 'map' | 'my' | 'violations' | 'report' | 'availability'
 export interface Access {
   personal: boolean
   report: boolean
@@ -11,6 +11,7 @@ export function seatRoute(route: string) {
 
 export function navigation(access: Access) {
   const links: { mode: Section; href: string; title: string }[] = []
+  if (access.personal) links.push({ mode: 'map', href: '#/seats/map', title: '找座位' })
   if (access.personal || access.wholeRoom)
     links.push({ mode: 'availability', href: '#/availability', title: '资源查询' })
   if (access.personal) links.push(
@@ -25,7 +26,7 @@ export function navigation(access: Access) {
 export function currentSection(route: string, access: Access) {
   const links = navigation(access)
   if (route === '#/seats')
-    return links.find(link => link.mode === (access.personal ? 'my' : 'report')) ?? links[0]
+    return links.find(link => link.mode === (access.personal ? 'map' : 'report')) ?? links[0]
   return links.find(link => link.href === route)
 }
 

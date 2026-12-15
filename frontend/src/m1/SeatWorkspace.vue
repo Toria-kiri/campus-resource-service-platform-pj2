@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import BookingAvailability from '../booking/BookingAvailability.vue'
 import SeatHistory from './SeatHistory.vue'
+import SeatFinder from './SeatFinder.vue'
 import { accessFor, client, currentSection, navigation, type Access, type Request } from './workspace'
 
 const props = defineProps<{ route: string }>()
@@ -120,6 +121,7 @@ async function login() {
         当前账号无权使用此功能，或页面不存在。
         <a v-if="links.length" href="#/seats">返回已授权页面</a>
       </p>
+      <SeatFinder v-else-if="active.mode === 'map'" :request="session.request" />
       <BookingAvailability v-else-if="active.mode === 'availability'" :request="session.request"
         :personal="session.access.personal" :whole-room="session.access.wholeRoom"/>
       <SeatHistory v-else :key="active.mode" :mode="active.mode" :request="session.request"

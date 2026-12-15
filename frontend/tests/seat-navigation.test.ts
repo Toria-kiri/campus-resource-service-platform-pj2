@@ -9,7 +9,7 @@ test('学生入口按个人用途识别，不能靠地址进入管理页', async
     return Response.json({items:[]})
   })
   const access = await accessFor(client('student', assert.fail))
-  assert.equal(currentSection('#/seats', access)?.mode, 'my')
+  assert.equal(currentSection('#/seats', access)?.mode, 'map')
   assert.equal(currentSection('#/seats/admin', access), undefined)
   for (const link of navigation(access)) {
     assert.ok(seatRoute(link.href))
@@ -26,6 +26,7 @@ test('只有教室查询授权的工作人员默认打开管理查询', async t 
   const access = await accessFor(client('staff', assert.fail))
   assert.equal(currentSection('#/seats',access)?.mode,'report')
   assert.equal(currentSection('#/seats/my',access),undefined)
+  assert.equal(currentSection('#/seats/map',access),undefined)
   assert.equal(currentSection('#/availability',access),undefined)
   assert.equal(currentSection('#/seats/admin',{...access,report:false,wholeRoom:true}),undefined)
 })
