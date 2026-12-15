@@ -1,17 +1,23 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import ResourcePeriods from '../booking/ResourcePeriods.vue'
 import type { Availability } from '../booking/availability'
 import { labels, rebook, reportSeat, type RecordItem } from './history'
 
-import { RequestError, type Request } from './workspace'
+import type { Request } from './workspace'
+import { canCancel, localStamp, type Command, type Intent } from './reservation'
 const root = '/api/v1/m1'
-const props = defineProps<{ mode: 'my'|'report'|'violations'; request: Request }>()
+const props = defineProps<{ mode: 'my'|'report'|'violations'; request: Request; locked: boolean; revision: number }>()
 const mode = props.mode
-const pending = defineModel<{key:string; body:object}>('pending')
+const emit = defineEmits<{ confirm: [intent: Intent]; recover: [command: Command] }>()
+const detail = ref<HTMLElement>()
+const now = ref(Date.now())
+const timer = setInterval(() => now.value = Date.now(),1000)
+onUnmounted(() => clearInterval(timer))
 const controller = new AbortController()
 onUnmounted(() => controller.abort())
-const error = ref(''), message = ref(''), busy = ref(false)
+const error = ref(''), busy = ref(false)
+let refreshQueued = false
 
 const room = ref('101'), seat = ref(''), status = ref(''), from = ref(''), to = ref(''), month = ref('')
 const page = ref(1), more = ref(false), loaded = ref(false)
@@ -28,10 +34,16 @@ function request<T>(url:string, body?:object, key?:string) {
 async function run(work:()=>Promise<void>) {
   if (busy.value) return
   busy.value=true
-  error.value=message.value=''
+  error.value=''
   try { await work() }
   catch(e) { error.value=e instanceof TypeError?'网络异常，请重试。':(e as Error).message }
-  finally { busy.value=false }
+  finally {
+    busy.value=false
+    if (refreshQueued && !controller.signal.aborted) {
+      refreshQueued=false
+      refreshRecords()
+    }
+  }
 }
 function reset() {
   snapshot.value=undefined
@@ -78,47 +90,48 @@ async function load(n=1) {
   if (mode !== 'report') eligibility.value=await request(root+'/eligibility')
 }
 async function select(id:string) {
-  selected.value=await request<RecordItem>(root+'/reservations/'+encodeURIComponent(id))
+  selected.value=undefined
+  const row = await request<RecordItem>(root+'/reservations/'+encodeURIComponent(id))
+  if (row.reservationId !== id) throw new Error('预约详情与所选记录不一致，请刷新。')
+  selected.value=row
   day.value=start.value=end.value=''
+  await nextTick()
+  detail.value?.focus({preventScroll:true})
+  detail.value?.scrollIntoView({block:'start'})
 }
-async function submit() {
-  if (!pending.value && selected.value) pending.value = { key:crypto.randomUUID(), body:rebook(selected.value,day.value,start.value,end.value) }
-  if (!pending.value) return
-  const {key,body}=pending.value
-  let result
+function submit() {
+  if (!selected.value || props.locked) return
   try {
-    result=await request<{reservationId?:string;status:string}>(root+'/reservations',body,key)
-  } catch (e) {
-    if (e instanceof RequestError && e.status < 500) pending.value=undefined
-    throw e
+    emit('confirm',{kind:'M104',seat:rebook(selected.value,day.value,start.value,end.value)})
+  } catch(e) {
+    error.value=(e as Error).message
   }
-  if(!result.reservationId) {
-    message.value='预约确认中，请用原请求再次核实。'
+}
+function refreshRecords() {
+  if (mode === 'report') return
+  if (busy.value) {
+    refreshQueued = true
     return
   }
-  pending.value=undefined
-  message.value='新预约已确认，原记录已保留。'
-  from.value=to.value=status.value=''
-  if (mode === 'my') await load()
-  else location.hash = '#/seats/my'
+  const id = selected.value?.reservationId
+  void run(async () => {
+    await load(page.value)
+    if (id) await select(id)
+  })
 }
+watch(() => props.revision, refreshRecords)
 </script>
 
 <template>
 <section class="seats">
   <p v-if="error" class="error" role="alert">{{error}}</p>
-  <p v-if="message" class="success" role="status">{{message}}</p>
-  <p v-if="busy" role="status">正在处理…</p>
-  <p v-if="pending && !selected && mode!=='report'" class="panel summary">
-    上一次再约的结果尚未确认。
-    <button class="text-btn" :disabled="busy" @click="run(submit)">核实原请求</button>
-  </p>
+  <p v-if="busy" role="status">正在读取预约…</p>
     <p v-if="eligibility && mode!=='report'" class="panel summary">
       {{eligibility.month}} · 已确认违约 {{eligibility.violationCount}} 次 <strong>
       {{eligibility.canCreate?'可提交预约':'暂不可新约，请核对权限及未签到记录'}}</strong>
       <span v-if="eligibility.cancellationProgress!=='NONE'"> · 预约清理{{eligibility.cancellationProgress==='PROCESSING'?'中':'已完成'}}</span>
     </p>
-    <fieldset :disabled="busy || (!!pending && mode!=='report')">
+    <fieldset :disabled="busy">
       <form class="panel filters" @submit.prevent="run(()=>load())" @input="reset">
         <label v-if="mode==='violations'">月份<input type="month" v-model="month"></label>
         <template v-else>
@@ -141,8 +154,8 @@ async function submit() {
         <article v-for="row in rows" :key="row.reservationId">
           <strong>{{row.roomId}} 教室 · {{row.seatId.slice(-2)}} 号</strong>
           <span>{{row.startAt.slice(0,16).replace('T',' ')}} – {{row.endAt.slice(11,16)}}<small v-if="row.actualEndAt"> · 实际结束 {{ row.actualEndAt.slice(11,19) }}</small></span>
-          <span>{{labels[row.status]}}</span>
-          <button v-if="mode==='my'" class="text-btn" @click="run(()=>select(row.reservationId))">详情与再约</button>
+          <span>{{row.resourceOperation?.operationType==='M107'?'取消处理中':labels[row.status]}}</span>
+          <button v-if="mode==='my'" class="text-btn" @click="run(()=>select(row.reservationId))">预约详情</button>
         </article>
         <article v-for="v in violations" :key="v.violationId">
           <span>{{v.occurredAt.slice(0,16).replace('T',' ')}}</span>
@@ -156,21 +169,45 @@ async function submit() {
         </div>
       </div>
     </fieldset>
-    <form v-if="selected" class="panel form" @submit.prevent="run(submit)">
-      <h2>再约 {{selected.roomId}} 教室 {{selected.seatId.slice(-2)}} 号座位</h2>
-      <p>{{labels[selected.status]}} · {{selected.startAt.slice(0,16).replace('T',' ')}} – {{selected.endAt.slice(11,16)}} {{selected.cancelReason}}</p>
-      <p v-if="selected.actualEndAt">实际结束 {{selected.actualEndAt.slice(0,16).replace('T',' ')}}</p>
-      <div class="filters">
-        <label>新日期<input type="date" v-model="day" required :disabled="!!pending"></label>
-        <label>开始<input type="time" step="3600" v-model="start" required :disabled="!!pending"></label>
-        <label>结束<input type="time" step="3600" v-model="end" required :disabled="!!pending"></label>
-        <button class="primary" :disabled="busy || (!pending && !eligibility?.canCreate)">{{pending?'核实原请求':'提交新预约'}}</button>
+    <section v-if="selected" ref="detail" tabindex="-1" class="panel form detail">
+      <h2>{{selected.roomId}} 教室 · {{selected.seatId.slice(-2)}} 号座位</h2>
+      <strong>{{labels[selected.status]}}</strong>
+      <p>预约时间　{{localStamp(Date.parse(selected.startAt))}} – {{selected.endAt.slice(11,16)}}</p>
+      <p v-if="selected.checkedInAt">签到时间　{{selected.checkedInAt.slice(0,19).replace('T',' ')}}</p>
+      <p v-if="selected.actualEndAt">实际结束　{{selected.actualEndAt.slice(0,19).replace('T',' ')}}</p>
+      <p v-if="selected.cancelReason">取消原因　{{ selected.cancelReason==='NO_SHOW'?'未签到取消':selected.cancelReason==='THIRD_NO_SHOW'?'当月累计三次未签到':selected.cancelReason }}</p>
+      <small>预约编号　{{selected.reservationId}}</small>
+      <div v-if="selected.resourceOperation">
+        正在处理预约变更，请勿重复提交。
+        <button v-if="selected.resourceOperation.operationType==='M107'" class="text-btn" :disabled="locked"
+          @click="emit('recover',{kind:'M107',seat:selected,key:selected.resourceOperation.requestId})">核实取消结果</button>
       </div>
-    </form>
+      <div v-else-if="selected.status==='RESERVED'" class="cancel-row">
+        <span>取消须早于 {{localStamp(Date.parse(selected.startAt)-900000)}}</span>
+        <button v-if="canCancel(selected,now)" class="cancel" :disabled="locked || busy"
+          @click="emit('confirm',{kind:'M107',seat:selected})">取消预约</button>
+        <span v-else>当前不可取消</span>
+      </div>
+      <form @submit.prevent="submit">
+        <h3>再约此座位</h3>
+        <div class="filters">
+          <label>新日期<input type="date" v-model="day" required></label>
+          <label>开始<input type="time" step="3600" v-model="start" required></label>
+          <label>结束<input type="time" step="3600" v-model="end" required></label>
+          <button class="primary" :disabled="busy || locked || !eligibility?.canCreate">提交新预约</button>
+        </div>
+      </form>
+    </section>
 </section>
 </template>
 
 <style scoped>
+.cancel-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:center; margin:16px 0 }
+.cancel { border:1px solid #a64734; background:white; color:#923928; border-radius:6px; padding:8px 16px }
+.detail form { border-top:1px solid #dce2d8; padding-top:18px; margin-top:20px }
+.detail .filters { padding:0 }
+.detail p { margin:8px 0 }
+.detail { scroll-margin-top:16px }
 fieldset { border:0; padding:0; min-width:0; margin:0 }
 
 .summary strong { display:inline-block; margin-inline-start:10px; color:#24594a }

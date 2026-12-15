@@ -9,6 +9,9 @@ export interface RecordItem {
   roomId: string
   seatId: string
   status: keyof typeof labels
+  version: number
+  allowedActions: string[]
+  resourceOperation?: { requestId: string; operationType: string }
   startAt: string
   endAt: string
   actualEndAt?: string
