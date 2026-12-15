@@ -66,3 +66,12 @@ uv run --locked pytest backend/modules/d/tests/test_config_api.py -q
 ```
 
 401 检查登录，403 检查授权对象和教室范围，409 检查请求键、最新版本和仍有效的占用，503 检查 D 库路径与迁移。测试通过真实回环 HTTP 登录、授权和读写独立 SQLite，并注入配置记录写入故障检查回滚。
+
+## 第 16 次
+
+D-DATA、D-CODE，基于 main `aaeb3fe`。M1 管理端复用 D01、D03、D35 和 D40～D43。见[手动验收](../../frontend/README.md#管理员配置与签到码)。未改变接口、数据库、权限或业务规则，待人工验收。
+
+- 变更前显示影响，提交原因、原版本和请求编号。发生 409 时重读，网络结果不明时保留原请求。D42 回执只代表该次操作，D03 刷新教室现状。当前 D30 仅面向后台服务，管理员不能查看最新逐模块进度。若需实时查询，建议由 D 按教室管理权限提供只读结果，仅返回处理阶段和更新时间，先由 D、M1、M2 及受影响方评审。未借用服务凭据，未核验实际取消或邮件送达。
+- 本地 `uv run --locked ruff check .` 和 `uv run --locked ruff format --check .` 通过。`uv run --locked pytest -q --tb=short --basetemp tmp/m116-verified1` 183 项通过，含真实 SQLite 和 HTTP，已有 Starlette 弃用警告。复跑请另用空临时目录。
+- `npm.cmd --prefix frontend run build` 及 `npm.cmd --prefix frontend test` 通过，61 项含新增 6 项。覆盖权限分离、分页、输入、响应丢失重试、回执错配、403/409、签到码跨室与换日边界。
+- 用真实 Edge、Vite、隔离 M1/D 数据库及 HTTP 验证。1140 像素宽下将上限改成 3，有 09:00 预约时改为 10:00 开放被拒，仍为 07:00，改为 08:00 成功。360 像素宽下验证返回修改、确认停用、协调编号、重新启用、当日码显示和切室隐藏。等待退出请求完成后以学生重新登录，展示页拒绝访问。受控时间下执行，本地浏览器脚本未纳入 CI。

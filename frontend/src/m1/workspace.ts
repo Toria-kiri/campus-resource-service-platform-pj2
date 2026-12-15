@@ -1,6 +1,8 @@
-export type Section = 'map' | 'my' | 'violations' | 'report' | 'availability'
+export type Section = 'settings' | 'display' | 'map' | 'my' | 'violations' | 'report' | 'availability'
 export interface Access {
   personal: boolean
+  manage: boolean
+  display: boolean
   report: boolean
   wholeRoom: boolean
 }
@@ -20,6 +22,10 @@ export function navigation(access: Access) {
   )
   if (access.report)
     links.push({ mode: 'report', href: '#/seats/admin', title: '教室预约管理' })
+  if (access.manage)
+    links.push({ mode: 'settings', href: '#/seats/settings', title: '教室配置' })
+  if (access.display)
+    links.push({ mode: 'display', href: '#/seats/display', title: '教室签到码' })
   return links
 }
 
@@ -38,10 +44,10 @@ export class RequestError extends Error {
   }
 }
 
-export type Request = <T>(url: string, body?: object, key?: string, signal?: AbortSignal) => Promise<T>
+export type Request = <T>(url: string, body?: object, key?: string, signal?: AbortSignal, method?: 'PUT') => Promise<T>
 
 export function client(token: string, expired: () => void): Request {
-  return async <T>(url: string, body?: object, key?: string, signal?: AbortSignal) => {
+  return async <T>(url: string, body?: object, key?: string, signal?: AbortSignal, method?: 'PUT') => {
     if (!/^\/api\/v1\/(d|m1|m2)\//.test(url)) throw new Error('无效的服务地址。')
     const headers = new Headers()
     if (token) headers.set('Authorization', 'Bearer ' + token)
@@ -49,7 +55,7 @@ export function client(token: string, expired: () => void): Request {
     if (body) headers.set('Content-Type', 'application/json')
     const response = await fetch(url, {
       headers, signal, cache: 'no-store', credentials: 'omit', redirect: 'error',
-      method: key ? 'POST' : 'GET', body: body && JSON.stringify(body),
+      method: method ?? (key ? 'POST' : 'GET'), body: body && JSON.stringify(body),
     })
     if (response.status === 401) {
       if (token) expired()
@@ -81,6 +87,8 @@ export async function accessFor(request: Request): Promise<Access> {
     if (!(e instanceof RequestError && e.status === 403)) throw e
   }
   return {
+    manage: context.permissions.includes('ROOM_MANAGE'),
+    display: context.permissions.includes('ROOM_CODE_DISPLAY'),
     personal, report: context.permissions.includes('M1_REPORT_READ'),
     wholeRoom: context.permissions.includes('M2_APPLY'),
   }

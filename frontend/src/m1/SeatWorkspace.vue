@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import BookingAvailability from '../booking/BookingAvailability.vue'
 import BookingAction from './BookingAction.vue'
+import RoomAdmin from './RoomAdmin.vue'
 import SeatHistory from './SeatHistory.vue'
 import SeatFinder from './SeatFinder.vue'
 import { accessFor, client, currentSection, navigation, type Access, type Request } from './workspace'
@@ -130,6 +131,8 @@ async function login() {
         :locked="locked" :revision="revision" @book="action?.confirm({kind:'M104',seat:$event})" />
       <BookingAvailability v-else-if="active.mode === 'availability'" :request="session.request"
         :personal="session.access.personal" :whole-room="session.access.wholeRoom"/>
+      <RoomAdmin v-else-if="active.mode==='settings' || active.mode==='display'"
+        :key="active.mode" :display="active.mode==='display'" :request="session.request" />
       <SeatHistory v-else :key="active.mode" :mode="active.mode" :request="session.request"
         :locked="locked" :revision="revision" @confirm="action?.confirm($event)" @recover="action?.recover($event)"/>
     </template>
