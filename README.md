@@ -43,7 +43,7 @@ D-DATA 本轮增加 D03～D05 的真实 SQLite 查询和接口处理；M2 身份
 
 ## 本地开发与基础验证
 
-[第 9 次历史再约、资格和管理员查询](docs/tasks/M1-CORE.md#第-9-次) 从前端 `/#/seats` 进入，需要升级 M1 独立库至 m1_003。使用 M1 前先按 [M1-CORE](docs/tasks/M1-CORE.md) 配置服务凭据，执行 `uv run --locked python -m backend.modules.m1.migrate --env-file .env.development`。
+[第 9 次历史再约、资格和管理员查询](docs/tasks/M1-CORE.md#第-9-次) 从前端 `/#/seats` 进入，[第 11 次停用回执与维修纠错](docs/tasks/M1-CORE.md#第-11-次) 需要升级 M1 独立库至 m1_005。在 D 和 M1 配置相同的 `D_M1_SERVICE_TOKEN`，与 `M1_D_SERVICE_TOKEN` 分开。D 用 `M1_BASE_URL` 回调，M1 用 `D_BASE_URL` 核实。使用 M1 前先按 [M1-CORE](docs/tasks/M1-CORE.md) 配置服务凭据，执行 `uv run --locked python -m backend.modules.m1.migrate --env-file .env.development`。
 
 D17/D35 已提供[教室每日码展示与在线核验](docs/tasks/D-CODE.md)。已有开发库先执行下方迁移至 d_007。核验通过不会修改 M1 预约。
 

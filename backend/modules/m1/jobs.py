@@ -17,7 +17,21 @@ def notification(d, row, kind):
         "UNCHECKED_REMINDER": "Please check in",
         "NO_SHOW": "Reservation cancelled after missed check-in",
         "SYSTEM_CANCELLED": "Reservation cancelled by system",
+        "VIOLATION_CORRECTED": "停用期间的未签到违约已撤销",
     }
+    reason = "study room reservation"
+    content = titles[kind] + " Check the reservation page for details."
+    if kind == "VIOLATION_CORRECTED" or (
+        kind == "SYSTEM_CANCELLED"
+        and row["cancel_reason"] != "THIRD_NO_SHOW"
+        and row["cancel_reason"]
+    ):
+        reason = row["cancel_reason"]
+        if kind == "SYSTEM_CANCELLED":
+            titles[kind] = "自习座位预约因停用取消"
+        content = f"{row['room']} 教室 {row['seat'][-2:]} 号座位，{reason}。请在我的预约中查看详情。"
+        if kind == "VIOLATION_CORRECTED":
+            content += "已重新计算当月预约资格，已取消的预约不会自动恢复。"
     key = f"M1-{kind}-{row['reservation_id']}"
     return d.call(
         "/notifications",
@@ -28,9 +42,9 @@ def notification(d, row, kind):
             "businessModule": "M1",
             "businessId": row["reservation_id"],
             "kind": kind,
-            "publicReason": "study room reservation",
+            "publicReason": reason,
             "title": titles[kind],
-            "content": titles[kind] + " Check the reservation page for details.",
+            "content": content,
         },
     )
 
@@ -48,8 +62,10 @@ def release(d, row, key, reason, release_from):
     )
 
 
-def event(db, row, kind, stamp):
-    key = f"M1-{kind}-{row['reservation_id']}"
+def event(db, row, kind, stamp, *, corrected=False):
+    # A correction is a system cancellation locally, with a distinct D18 notice.
+    notice = "VIOLATION_CORRECTED" if corrected else kind
+    key = f"M1-{notice}-{row['reservation_id']}"
     db.execute(
         """INSERT OR IGNORE INTO m1_background_events
         (event_key,reservation_id,actor,kind,state,created,updated)
@@ -61,7 +77,15 @@ def event(db, row, kind, stamp):
 
 def send(path, d, item, row):
     try:
-        notification(d, row, item["kind"])
+        kind = item["kind"]
+        if item["event_key"].startswith("M1-VIOLATION_CORRECTED-"):
+            kind = "VIOLATION_CORRECTED"
+        result = notification(d, row, kind)
+        if kind in ("SYSTEM_CANCELLED", "VIOLATION_CORRECTED") and (
+            result.get("eventKey") != f"M1-{kind}-{row['reservation_id']}"
+            or result.get("status") not in ("QUEUED", "DELIVERED")
+        ):
+            raise Unavailable()
         state = "SENT"
     except (Unavailable, HTTPException, sqlite3.Error):
         state = "UNKNOWN"
@@ -98,6 +122,8 @@ def no_show(path, d, row, item):
     except (Unavailable, HTTPException, sqlite3.Error):
         return
     with transaction(path, True) as db:
+        if r.stopping(db, row["reservation_id"]):
+            return
         changed = db.execute(
             """UPDATE m1_reservations SET status='NO_SHOW',
             cancel_reason='NO_SHOW',revision=?,version=version+1
@@ -129,6 +155,9 @@ def cleanup(path, d, row):
             (row["actor"], row["reservation_id"]),
         ).fetchall()
     for candidate in rows:
+        with transaction(path) as db:
+            if r.stopping(db, candidate["reservation_id"]):
+                continue
         key = f"M1-SYSTEM_CANCELLED-{candidate['reservation_id']}"
         try:
             cut = (
@@ -159,11 +188,32 @@ def sweep(path, d):
     try:
         create_due(path, r.now())
         with transaction(path) as db:
-            pending = db.execute("""SELECT e.*,q.*,v.status,v.claim_id,v.revision,v.version
+            pending = db.execute("""SELECT e.*,q.*,v.status,v.claim_id,v.revision,v.version,v.cancel_reason
                 FROM m1_background_events e JOIN m1_requests q USING(reservation_id)
                 JOIN m1_reservations v USING(reservation_id)
-                WHERE e.state IN ('PENDING','UNKNOWN') ORDER BY e.created""").fetchall()
+                WHERE e.state IN ('PENDING','UNKNOWN')
+                AND NOT EXISTS (SELECT 1 FROM m1_stop_targets t WHERE t.reservation_id=e.reservation_id AND t.done=0)
+                ORDER BY e.created""").fetchall()
         for item in pending:
+            if (
+                item["kind"] == "SYSTEM_CANCELLED"
+                and item["status"] == "SYSTEM_CANCELLED"
+            ):
+                if item["state"] == "PENDING" or r.now() - r.datetime.fromisoformat(
+                    item["updated"]
+                ) >= timedelta(minutes=1):
+                    send(path, d, item, item)
+                continue
+            with transaction(path) as db:
+                if (
+                    r.stopping(db, item["reservation_id"])
+                    or db.execute(
+                        "SELECT status FROM m1_reservations WHERE reservation_id=?",
+                        (item["reservation_id"],),
+                    ).fetchone()[0]
+                    != "RESERVED"
+                ):
+                    continue
             if item["kind"] == "NO_SHOW" and item["status"] == "RESERVED":
                 no_show(path, d, item, item)
             elif item["kind"] != "NO_SHOW" and item["status"] == "RESERVED":

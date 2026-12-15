@@ -822,3 +822,299 @@ def test_report_room_scope_revocation_and_review(setup):
         assert c.get(BOOK + "/" + other, headers=auth(viewer)).status_code == 404
         grant([], 2)
         assert c.get(BOOK + "/" + rid, headers=auth(viewer)).status_code == 404
+
+
+CALLBACK = "/service/v1/m1/restriction-events"
+D_AUTH = auth("fixture-callback")
+
+
+@pytest.fixture
+def maintenance(setup, monkeypatch):
+    import os
+    from pathlib import Path
+
+    from backend.modules.d import restrictions
+    from backend.modules.d.tests.test_restrictions import setup_operator
+
+    monkeypatch.setenv("D_M1_SERVICE_TOKEN", "fixture-callback")
+    monkeypatch.setenv("M3_D_SERVICE_TOKEN", "fixture-M3")
+    monkeypatch.setattr(restrictions, "now", lambda: rules.now())
+    dpath = Path(os.environ["D_DB_PATH"])
+    with httpx.Client(base_url=os.environ["D_BASE_URL"], trust_env=False) as d:
+        operator = setup_operator(d, dpath)
+        with network(app) as c:
+            yield *setup, c, d, operator, dpath
+
+
+def snapshots(path):
+    import json
+
+    with sqlite3.connect(path) as db:
+        return [
+            json.loads(x[0])
+            for x in db.execute(
+                "SELECT snapshot FROM d_stop_events WHERE recipient='M1' ORDER BY rowid"
+            )
+        ]
+
+
+def deliver(c, event, token=D_AUTH):
+    return c.post(
+        CALLBACK, json=event, headers=token | {"Idempotency-Key": event["eventId"]}
+    )
+
+
+def receipt_url(event):
+    return CALLBACK + "/" + event["eventId"] + "/receipt"
+
+
+@pytest.mark.parametrize("seconds,expected", [(720, 2), (900, 2), (901, 3)])
+def test_stop_late_correction(maintenance, monkeypatch, seconds, expected):
+    from backend.modules.d.tests.test_restrictions import STOP, post, stop
+
+    path, a, b, c, d, operator, dpath = maintenance
+    for hour in (9, 10, 11, 14):
+        assert (
+            book(c, a, str(hour), body("1010" + str(hour - 8), hour)).status_code == 201
+        )
+    other = book(c, b, "other", body("10104", 12)).json()["reservationId"]
+    third = START.replace(hour=11)
+    clock(monkeypatch, third + timedelta(minutes=17))
+    jobs.sweep(path, app.state.d)
+    assert not c.get(ELIGIBILITY, headers=auth(a)).json()["canCreate"]
+    payload = stop(operator, "work", "10103") | dict(
+        effectiveAt=(third + timedelta(seconds=seconds)).isoformat()
+    )
+    res = post(d, STOP, payload, "work")
+    assert res.status_code == 201, res.text
+    event = snapshots(dpath)[0]
+    url = receipt_url(event)
+    assert c.get(url).status_code == 401
+    assert c.get(url, headers=D_AUTH).status_code == 404
+    assert deliver(c, event, auth(a)).status_code == 401
+    assert deliver(c, event | dict(recipientModule="M2")).status_code == 403
+    assert deliver(c, event | dict(seatId="10104")).status_code == 409
+    accepted = deliver(c, event)
+    assert accepted.status_code == 202, accepted.text
+    eventually(lambda: c.get(url, headers=D_AUTH), "COMPLETED")
+    assert deliver(c, event).status_code == 200
+    assert deliver(c, event | dict(roomId="102")).status_code == 409
+    with sqlite3.connect(path) as db:
+        notices = db.execute(
+            "SELECT event_key FROM m1_background_events WHERE event_key LIKE 'M1-VIOLATION_CORRECTED-%'"
+        ).fetchall()
+        assert len(notices) == 3 - expected
+    eligibility = c.get(ELIGIBILITY, headers=auth(a)).json()
+    assert eligibility["violationCount"] == expected
+    assert eligibility["canCreate"] == (expected < 3)
+    violations = c.get(VIOLATIONS, headers=auth(a)).json()["items"]
+    assert (
+        len(violations) == 3 and sum(v["corrected"] for v in violations) == 3 - expected
+    )
+    assert c.get(BOOK + "/" + other, headers=auth(b)).json()["status"] == "RESERVED"
+    with sqlite3.connect(path) as db:
+        assert db.execute(
+            "SELECT status FROM m1_requests JOIN m1_reservations USING(reservation_id) WHERE seat='10106'"
+        ).fetchone() == ("SYSTEM_CANCELLED",)
+    assert book(c, a, "again", body("10201", 15)).status_code == (
+        201 if expected == 2 else 403
+    )
+
+
+def test_stop_released_before_established(maintenance, monkeypatch):
+    from backend.modules.d.tests.test_restrictions import STOP, post, stop
+
+    path, a, _, c, d, operator, dpath = maintenance
+    ids = [
+        book(c, a, str(hour), body(hour=hour)).json()["reservationId"]
+        for hour in (9, 10)
+    ]
+    clock(monkeypatch, START + timedelta(minutes=13))
+    payload = stop(operator, "repair", "10101") | dict(effectiveAt=START.isoformat())
+    rid = post(d, STOP, payload, "repair").json()["restrictionId"]
+    release = dict(
+        source=payload["source"],
+        expectedRevision=1,
+        releasedAt=rules.now().isoformat(),
+        recoveryRef="safe",
+        delegation=operator,
+    )
+    assert post(d, STOP + "/" + rid + "/release", release, "restore").status_code == 200
+    for event in reversed(snapshots(dpath)):
+        assert deliver(c, event).status_code == 202
+        eventually(lambda: c.get(receipt_url(event), headers=D_AUTH), "COMPLETED")
+    assert [
+        c.get(BOOK + "/" + rid, headers=auth(a)).json()["status"] for rid in ids
+    ] == ["SYSTEM_CANCELLED", "RESERVED"]
+    with sqlite3.connect(path) as db:
+        assert (
+            db.execute(
+                "SELECT count(*) FROM m1_background_events WHERE kind='SYSTEM_CANCELLED'"
+            ).fetchone()[0]
+            == 1
+        )
+
+
+def test_stop_admin_release_response_lost(maintenance, monkeypatch):
+    from backend.modules.d.tests.test_config_api import STATUS, STOP
+    from backend.modules.d.tests.test_identity import login, mutate
+    from backend.modules.m1.gateway import Unavailable
+
+    path, a, b, c, d, _, dpath = maintenance
+    ids = [
+        book(c, user, "one", body(seat)).json()["reservationId"]
+        for user, seat in [(a, "10101"), (b, "10102")]
+    ]
+    token = login(d, "repair", "room-manager")
+    res = mutate(d, "PUT", STATUS, STOP, "disable", token)
+    assert res.status_code in (200, 202), res.text
+    event = snapshots(dpath)[0]
+    original = app.state.d.call
+
+    def lose(url, **kwargs):
+        result = original(url, **kwargs)
+        if url.endswith("/release"):
+            raise Unavailable()
+        return result
+
+    from backend.modules.m1 import stops
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app.state.d, "call", lose)
+        assert deliver(c, event).status_code == 202
+        stops.sweep(path, app.state.d)
+        assert (
+            c.get(receipt_url(event), headers=D_AUTH).json()["status"] == "PROCESSING"
+        )
+    eventually(lambda: c.get(receipt_url(event), headers=D_AUTH), "COMPLETED")
+    for user, rid in zip((a, b), ids, strict=True):
+        value = c.get(BOOK + "/" + rid, headers=auth(user)).json()
+        assert (
+            value["status"] == "SYSTEM_CANCELLED" and "管理员" in value["cancelReason"]
+        )
+    with sqlite3.connect(dpath) as db:
+        assert (
+            db.execute("SELECT status,revision FROM d_claims").fetchall()
+            == [("RELEASED", 2)] * 2
+        )
+
+
+@pytest.mark.parametrize("setup", [outage], indirect=True)
+def test_stop_inflight(maintenance, monkeypatch):
+    from backend.modules.d.tests.test_restrictions import STOP, post, stop
+
+    _, a, _, c, d, operator, dpath = maintenance
+    with monkeypatch.context() as patch:
+        patch.setattr(rules, "sweep", lambda *_: None)
+        lost = book(c, a, "lost", body())
+        assert lost.status_code == 202
+        payload = stop(operator, "repair", "10101") | dict(
+            effectiveAt=rules.now().isoformat()
+        )
+        assert post(d, STOP, payload, "repair").status_code == 201
+        event = snapshots(dpath)[0]
+        assert deliver(c, event).status_code == 202
+        assert (
+            c.get(receipt_url(event), headers=D_AUTH).json()["status"] == "PROCESSING"
+        )
+    eventually(lambda: c.get(receipt_url(event), headers=D_AUTH), "COMPLETED")
+    assert c.get(lost.headers["Location"], headers=auth(a)).json()["status"] == "FAILED"
+    assert not c.get(BOOK + "/my", headers=auth(a)).json()["items"]
+    with sqlite3.connect(dpath) as db:
+        assert db.execute("SELECT status FROM d_claims").fetchone() == ("RELEASED",)
+
+
+def test_stop_real_delivery_and_checked_in(tmp_path, monkeypatch):
+    from backend.modules.d import restrictions
+    from backend.modules.d.identity import provision_staff
+    from backend.modules.d.tests.test_identity import login, mutate
+    from backend.modules.d.tests.test_restrictions import STOP, post, stop
+    from backend.runtime.delegation import reference
+
+    dpath = tmp_path / "directory.db"
+    path = tmp_path / "seat.db"
+    monkeypatch.setenv("CAMPUS_ENV", "test")
+    monkeypatch.setenv("D_DB_PATH", str(dpath))
+    monkeypatch.setenv("M1_DB_PATH", str(path))
+    monkeypatch.setenv("D_M1_SERVICE_TOKEN", "fixture-callback")
+    monkeypatch.setenv("M3_D_SERVICE_TOKEN", "fixture-M3")
+    monkeypatch.setattr(restrictions, "now", lambda: rules.now())
+    migrate_d(dpath)
+    seed(dpath)
+    migrate(path)
+    clock(monkeypatch, START - timedelta(hours=1))
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        monkeypatch.setenv(
+            "M1_BASE_URL", f"http://127.0.0.1:{listener.getsockname()[1]}"
+        )
+        with network(directory) as d:
+            monkeypatch.setenv("D_BASE_URL", str(d.base_url).rstrip("/"))
+            _, a = student(d, monkeypatch, "alice")
+            with network(app, listener) as c:
+                url = BOOK + "/" + book(c, a, "book", body()).json()["reservationId"]
+                clock(monkeypatch, START)
+                code, _ = screen_codes()
+                assert (
+                    command(c, a, url, "check-in", "in", code=code).status_code == 200
+                )
+                uid = provision_staff(
+                    dpath, "repair", "fixture-password", "repair@example.test", "Repair"
+                )
+                admin = login(d, "admin", "admin-grant")
+                token = login(d, "repair", "operator")
+                assert (
+                    mutate(
+                        d,
+                        "PUT",
+                        "/api/v1/d/grants/repair",
+                        dict(
+                            subjectId=uid,
+                            expectedVersion=0,
+                            permissions=["M3_RESOURCE_CONTROL"],
+                            roomIds=["101"],
+                            reason="test",
+                        ),
+                        "repair-grant",
+                        admin,
+                    ).status_code
+                    == 200
+                )
+                operator = dict(
+                    actorId=uid,
+                    authorizationRef=reference(
+                        token, "M3", uid, "M3_RESOURCE_CONTROL", "101"
+                    ),
+                )
+                clock(monkeypatch, START + timedelta(minutes=25))
+                for minute in (22, 18):
+                    key = f"repair-{minute}"
+                    when = START + timedelta(minutes=minute)
+                    payload = stop(operator, key, "10101") | dict(
+                        effectiveAt=when.isoformat()
+                    )
+                    fact = post(d, STOP, payload, key).json()
+                    deadline = time.monotonic() + 10
+                    while True:
+                        result = d.get(
+                            "/service/v1/d/coordination/" + fact["coordinationId"],
+                            headers=auth("fixture-M1"),
+                        ).json()
+                        if (
+                            result["receipts"]
+                            and result["receipts"][0]["status"] == "COMPLETED"
+                        ):
+                            break
+                        assert time.monotonic() < deadline, result
+                        time.sleep(0.1)
+                    value = c.get(url, headers=auth(a)).json()
+                    assert value["status"] == "SYSTEM_CANCELLED"
+                    assert value["checkedInAt"] == START.isoformat()
+                    assert value["actualEndAt"] == when.isoformat()
+                with sqlite3.connect(path) as db:
+                    assert (
+                        db.execute(
+                            "SELECT count(*) FROM m1_background_events WHERE kind='SYSTEM_CANCELLED'"
+                        ).fetchone()[0]
+                        == 1
+                    )
