@@ -5,7 +5,7 @@ import type { Availability } from '../booking/availability'
 import { labels, rebook, reportSeat, type RecordItem } from './history'
 
 import type { Request } from './workspace'
-import { canCancel, localStamp, type Command, type Intent } from './reservation'
+import { canAttend, attendanceHint, canCancel, localStamp, type Command, type Intent } from './reservation'
 const root = '/api/v1/m1'
 const props = defineProps<{ mode: 'my'|'report'|'violations'; request: Request; locked: boolean; revision: number }>()
 const mode = props.mode
@@ -89,11 +89,12 @@ async function load(n=1) {
   loaded.value=true
   if (mode !== 'report') eligibility.value=await request(root+'/eligibility')
 }
-async function select(id:string) {
+async function select(id:string, focus=true) {
   selected.value=undefined
   const row = await request<RecordItem>(root+'/reservations/'+encodeURIComponent(id))
   if (row.reservationId !== id) throw new Error('预约详情与所选记录不一致，请刷新。')
   selected.value=row
+  if (!focus) return
   day.value=start.value=end.value=''
   await nextTick()
   detail.value?.focus({preventScroll:true})
@@ -116,24 +117,43 @@ function refreshRecords() {
   const id = selected.value?.reservationId
   void run(async () => {
     await load(page.value)
-    if (id) await select(id)
+    if (id) await select(id,false)
   })
 }
 watch(() => props.revision, refreshRecords)
+// 到达操作边界后重新获取后端允许的动作，不靠浏览器时间自行授权。
+watch(now, (current, previous) => {
+  if (mode !== 'my' || props.locked) return
+  const records = selected.value ? [...rows.value,selected.value] : rows.value
+  const crossed = records.some(row => {
+    if (row.resourceOperation) return false
+    const start = Date.parse(row.startAt)
+    const edges = row.status === 'RESERVED' ? [start - 900000,start + 900000]
+      : row.status === 'CHECKED_IN' ? [start,Date.parse(row.endAt)] : []
+    return edges.some(edge => previous < edge && edge <= current)
+  })
+  if (crossed) refreshRecords()
+})
 </script>
 
 <template>
 <section class="seats">
   <p v-if="error" class="error" role="alert">{{error}}</p>
   <p v-if="busy" role="status">正在读取预约…</p>
-    <p v-if="eligibility && mode!=='report'" class="panel summary">
+    <header v-if="mode!=='report'">
+      <h2>{{ mode==='my'?'我的预约与历史':'违约与更正' }}</h2>
+      <button class="text-btn" :disabled="busy" @click="refreshRecords">刷新记录与资格</button>
+    </header>
+    <div v-if="eligibility && mode!=='report'" class="panel summary">
+      当月资格 ·
       {{eligibility.month}} · 已确认违约 {{eligibility.violationCount}} 次 <strong>
       {{eligibility.canCreate?'可提交预约':'暂不可新约，请核对权限及未签到记录'}}</strong>
       <span v-if="eligibility.cancellationProgress!=='NONE'"> · 预约清理{{eligibility.cancellationProgress==='PROCESSING'?'中':'已完成'}}</span>
-    </p>
+      <p v-if="mode==='violations'">当月累计三次未签到，将暂停当月新预约并清理有效预约。自动更正后重新计算资格，已取消的预约不会恢复。</p>
+    </div>
     <fieldset :disabled="busy">
       <form class="panel filters" @submit.prevent="run(()=>load())" @input="reset">
-        <label v-if="mode==='violations'">月份<input type="month" v-model="month"></label>
+        <label v-if="mode==='violations'">记录月份（留空查全部）<input type="month" v-model="month"></label>
         <template v-else>
           <template v-if="mode==='report'">
             <label>教室<input v-model="room" required pattern="[123]0[123]"></label>
@@ -154,12 +174,22 @@ watch(() => props.revision, refreshRecords)
         <article v-for="row in rows" :key="row.reservationId">
           <strong>{{row.roomId}} 教室 · {{row.seatId.slice(-2)}} 号</strong>
           <span>{{row.startAt.slice(0,16).replace('T',' ')}} – {{row.endAt.slice(11,16)}}<small v-if="row.actualEndAt"> · 实际结束 {{ row.actualEndAt.slice(11,19) }}</small></span>
-          <span>{{row.resourceOperation?.operationType==='M107'?'取消处理中':labels[row.status]}}</span>
+          <span>{{row.resourceOperation?.operationType==='M107'?'取消处理中':
+            row.resourceOperation?.operationType==='M109'?'提前结束处理中':labels[row.status]}}</span>
+          <button v-if="mode==='my' && canAttend(row,now)" class="primary" :disabled="locked"
+            @click="emit('confirm',{kind:row.status==='RESERVED'?'M108':'M109',seat:row})">
+            {{ row.status==='RESERVED'?'签到':'提前结束' }}
+          </button>
           <button v-if="mode==='my'" class="text-btn" @click="run(()=>select(row.reservationId))">预约详情</button>
         </article>
         <article v-for="v in violations" :key="v.violationId">
           <span>{{v.occurredAt.slice(0,16).replace('T',' ')}}</span>
-          <span>{{v.corrected?'已更正 · '+v.correctionReason:'未签到取消'}}</span>
+          <div v-if="v.corrected" class="correction">
+            <strong>已自动更正 · 不计违约</strong>
+            <div>{{v.correctionReason}}</div>
+            <small v-if="v.correctedAt">更正时间 {{localStamp(Date.parse(v.correctedAt))}}</small>
+          </div>
+          <strong v-else>未签到取消 · 计入当月</strong>
           <button class="text-btn" @click="run(()=>select(v.reservationId))">关联预约</button>
         </article>
         <div class="pager">
@@ -177,11 +207,18 @@ watch(() => props.revision, refreshRecords)
       <p v-if="selected.actualEndAt">实际结束　{{selected.actualEndAt.slice(0,19).replace('T',' ')}}</p>
       <p v-if="selected.cancelReason">取消原因　{{ selected.cancelReason==='NO_SHOW'?'未签到取消':selected.cancelReason==='THIRD_NO_SHOW'?'当月累计三次未签到':selected.cancelReason }}</p>
       <small>预约编号　{{selected.reservationId}}</small>
+      <p v-if="attendanceHint(selected,now)" class="hint">{{attendanceHint(selected,now)}}</p>
       <div v-if="selected.resourceOperation">
+        <button v-if="selected.resourceOperation.operationType==='M109'" class="text-btn" :disabled="locked"
+          @click="emit('recover',{kind:'M109',seat:selected,key:selected.resourceOperation.requestId})">核实提前结束结果</button>
         正在处理预约变更，请勿重复提交。
         <button v-if="selected.resourceOperation.operationType==='M107'" class="text-btn" :disabled="locked"
           @click="emit('recover',{kind:'M107',seat:selected,key:selected.resourceOperation.requestId})">核实取消结果</button>
       </div>
+      <button v-else-if="canAttend(selected,now)" class="primary" :disabled="locked || busy"
+        @click="emit('confirm',{kind:selected.status==='RESERVED'?'M108':'M109',seat:selected})">
+        {{ selected.status==='RESERVED'?'签到':'提前结束' }}
+      </button>
       <div v-else-if="selected.status==='RESERVED'" class="cancel-row">
         <span>取消须早于 {{localStamp(Date.parse(selected.startAt)-900000)}}</span>
         <button v-if="canCancel(selected,now)" class="cancel" :disabled="locked || busy"
@@ -190,6 +227,7 @@ watch(() => props.revision, refreshRecords)
       </div>
       <form @submit.prevent="submit">
         <h3>再约此座位</h3>
+        <p>请选择新的整点时段。提交时将重新检查资格和座位，原记录保持不变。</p>
         <div class="filters">
           <label>新日期<input type="date" v-model="day" required></label>
           <label>开始<input type="time" step="3600" v-model="start" required></label>
@@ -202,6 +240,12 @@ watch(() => props.revision, refreshRecords)
 </template>
 
 <style scoped>
+header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:14px }
+header h2 { font-size:20px; margin:0 }
+.summary { margin-bottom:16px; line-height:1.7 }
+.summary p { margin:6px 0 0; font-size:14px }
+.correction,.hint { color:#24594a; line-height:1.6; background:#eef5ee; border-radius:8px; padding:10px 14px }
+.detail small { overflow-wrap:anywhere }
 .cancel-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:center; margin:16px 0 }
 .cancel { border:1px solid #a64734; background:white; color:#923928; border-radius:6px; padding:8px 16px }
 .detail form { border-top:1px solid #dce2d8; padding-top:18px; margin-top:20px }
