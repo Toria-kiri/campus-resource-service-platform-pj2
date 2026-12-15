@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
-import ResourcePeriods from '../booking/ResourcePeriods.vue'
-import type { Availability } from '../booking/availability'
-import { labels, rebook, reportSeat, type RecordItem } from './history'
+import { labels, rebook, type RecordItem } from './history'
 
 import type { Request } from './workspace'
 import { canAttend, attendanceHint, canCancel, localStamp, type Command, type Intent } from './reservation'
 const root = '/api/v1/m1'
-const props = defineProps<{ mode: 'my'|'report'|'violations'; request: Request; locked: boolean; revision: number }>()
+const props = defineProps<{ mode: 'my'|'violations'; request: Request; locked: boolean; revision: number }>()
 const mode = props.mode
 const emit = defineEmits<{ confirm: [intent: Intent]; recover: [command: Command] }>()
 const detail = ref<HTMLElement>()
@@ -19,12 +17,11 @@ onUnmounted(() => controller.abort())
 const error = ref(''), busy = ref(false)
 let refreshQueued = false
 
-const room = ref('101'), seat = ref(''), status = ref(''), from = ref(''), to = ref(''), month = ref('')
+const status = ref(''), from = ref(''), to = ref(''), month = ref('')
 const page = ref(1), more = ref(false), loaded = ref(false)
 const rows = ref<RecordItem[]>([])
 interface Violation { violationId:string; reservationId:string; occurredAt:string; corrected:boolean; correctionReason:string|null; correctedAt?:string }
 const violations = ref<Violation[]>([])
-const snapshot = ref<Availability>()
 const selected = ref<RecordItem>()
 const day = ref(''), start = ref(''), end = ref('')
 const eligibility = ref<{month:string;canCreate:boolean;violationCount:number;cancellationProgress:'NONE'|'PROCESSING'|'COMPLETED'}>()
@@ -46,7 +43,6 @@ async function run(work:()=>Promise<void>) {
   }
 }
 function reset() {
-  snapshot.value=undefined
   rows.value=[]
   violations.value=[]
   selected.value=undefined
@@ -54,7 +50,7 @@ function reset() {
   page.value=1
 }
 onMounted(() => {
-  if (mode !== 'report') void run(() => load())
+  void run(() => load())
 })
 async function load(n=1) {
   reset()
@@ -69,25 +65,13 @@ async function load(n=1) {
     if(from.value) p.set('dateFrom',from.value)
     if(to.value) p.set('dateTo',to.value)
     if(status.value) p.set('status',status.value)
-    const report=mode==='report'
-    if(report) {
-      if(!from.value || !to.value) throw new Error('请选择查询起止日期。')
-      p.set('roomId',room.value)
-      if(seat.value) p.set('seatId',reportSeat(room.value,seat.value))
-    }
-    const result=await request<{items:RecordItem[];hasMore:boolean}>(root+(report?'/reports/reservations?':'/reservations/my?')+p)
+    const result=await request<{items:RecordItem[];hasMore:boolean}>(root+'/reservations/my?'+p)
     rows.value=result.items
-    if (report && from.value===to.value) {
-      const range = new URLSearchParams({roomId:room.value, startAt:from.value+'T00:00:00+08:00',
-        endAt:from.value+'T23:59:59.999+08:00'})
-      if (seat.value) range.set('seatId',reportSeat(room.value,seat.value))
-      snapshot.value=await request<Availability>('/api/v1/d/availability?'+range)
-    }
     more.value=result.hasMore
   }
   page.value=n
   loaded.value=true
-  if (mode !== 'report') eligibility.value=await request(root+'/eligibility')
+  eligibility.value=await request(root+'/eligibility')
 }
 async function select(id:string, focus=true) {
   selected.value=undefined
@@ -109,7 +93,6 @@ function submit() {
   }
 }
 function refreshRecords() {
-  if (mode === 'report') return
   if (busy.value) {
     refreshQueued = true
     return
@@ -140,11 +123,11 @@ watch(now, (current, previous) => {
 <section class="seats">
   <p v-if="error" class="error" role="alert">{{error}}</p>
   <p v-if="busy" role="status">正在读取预约…</p>
-    <header v-if="mode!=='report'">
+    <header>
       <h2>{{ mode==='my'?'我的预约与历史':'违约与更正' }}</h2>
       <button class="text-btn" :disabled="busy" @click="refreshRecords">刷新记录与资格</button>
     </header>
-    <div v-if="eligibility && mode!=='report'" class="panel summary">
+    <div v-if="eligibility" class="panel summary">
       当月资格 ·
       {{eligibility.month}} · 已确认违约 {{eligibility.violationCount}} 次 <strong>
       {{eligibility.canCreate?'可提交预约':'暂不可新约，请核对权限及未签到记录'}}</strong>
@@ -155,20 +138,14 @@ watch(now, (current, previous) => {
       <form class="panel filters" @submit.prevent="run(()=>load())" @input="reset">
         <label v-if="mode==='violations'">记录月份（留空查全部）<input type="month" v-model="month"></label>
         <template v-else>
-          <template v-if="mode==='report'">
-            <label>教室<input v-model="room" required pattern="[123]0[123]"></label>
-            <label>座位号<input v-model="seat" placeholder="全部座位"></label>
-          </template>
-          <label>开始日期<input type="date" v-model="from" :required="mode==='report'"></label>
-          <label>结束日期<input type="date" v-model="to" :required="mode==='report'"></label>
+          <label>开始日期<input type="date" v-model="from"></label>
+          <label>结束日期<input type="date" v-model="to"></label>
           <label>状态<select v-model="status"><option value="">全部状态</option>
             <option v-for="(name,value) in labels" :key="value" :value="value">{{name}}</option>
           </select></label>
         </template>
         <button class="primary">查询</button>
       </form>
-      <p v-if="mode==='report'">选择同一天可查看占用和停用时段。未填写座位号时，时间轴仅显示整室情况。</p>
-      <ResourcePeriods v-if="snapshot" :snapshot="snapshot" />
       <div v-if="loaded" class="panel results">
         <p v-if="!rows.length && !violations.length">没有符合条件的记录。</p>
         <article v-for="row in rows" :key="row.reservationId">

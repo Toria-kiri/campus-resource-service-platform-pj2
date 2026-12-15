@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { displayPeriods, kinds, type Availability } from './availability'
-const props = defineProps<{ snapshot: Availability }>()
+const props = defineProps<{ snapshot: Availability; report?: boolean }>()
 const periods = computed(() => displayPeriods(props.snapshot))
 const clock = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
@@ -22,7 +22,8 @@ function time(ms: number) {
       {{ snapshot.seatId ? '座位 ' + snapshot.seatId.slice(-2) : '整室' }}
     </h2>
     <p>
-      <strong>所查时段{{ snapshot.available ? '可用' : '不可用' }}</strong>
+      <strong v-if="report">{{ snapshot.available ? '未发现阻断时段' : '存在阻断时段' }}</strong>
+      <strong v-else>所查时段{{ snapshot.available ? '可用' : '不可用' }}</strong>
       <small>
         快照时间
         {{ new Date(snapshot.asOf).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) }}
@@ -39,7 +40,7 @@ function time(ms: number) {
     <ol class="periods">
       <li v-for="p in periods" :key="p.start">
         <div>
-          <time>{{ time(p.start) }} – {{ time(p.end) }}</time>
+          <time>{{ time(p.start) }} – {{ report && p.end === Date.parse(snapshot.endAt) ? '24:00:00' : time(p.end) }}</time>
           <strong class="state-label" :data-kind="p.primary">
             {{ p.primary ? kinds[p.primary] : snapshot.seatId ? '无座位阻断' : '无整室阻断' }}
           </strong>

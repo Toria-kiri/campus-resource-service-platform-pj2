@@ -282,3 +282,12 @@ M1-CORE · 学生签到、提前结束、历史与违约。基于第 14 次本�
 - 本地 `uv run --locked ruff check .`、`uv run --locked ruff format --check .` 通过。`uv run --locked pytest -q --tb=short --basetemp tmp/m115-student` 183 项通过，含真实 SQLite、HTTP，已有 Starlette 弃用警告。重复运行请使用新的空临时路径。
 - `npm.cmd --prefix frontend run build` 通过，`npm.cmd --prefix frontend test` 55 项通过。新增四项覆盖签到起止、提前结束边界、首位零和错码、处理中与错误回执。
 - 本地 Edge 无头浏览器两组通过，Vite 代理访问真实 M1 与 D，隔离 SQLite，使用受控测试时间。390 像素宽度下检查短码禁用、102 教室码被 101 拒绝、正确签到。1140 像素宽度下核对 09:05 提前结束，筛选历史后再约 11:00 至 12:00，清除筛选后两笔都在。360 像素宽度下验证迟到维修更正后显示两次有效违约、允许新约、关联记录系统取消，查空月份仍显示当月资格。初次脚本未清除历史筛选且复用调试端口，修正后两组同轮通过。临时浏览器脚本不纳入 CI。
+
+## 第 17 次
+
+2026-12-16，M1-ADMIN，基线 `133c1ef`，对应 M1-R26、A17。[手动验收](../../frontend/README.md#管理员预约查询与资源状态)。
+
+- 从学生历史页拆出管理员查询，保留原地址。先由 M113 核实教室和查询条件，再读取 D06 的逐日状态。教室级只看整室，座位级同时看整室及指定座位。D06 反映查询时仍有效的资源记录，不能据此还原已解除占用的历史。预约历史以 M113 为准。未修改契约、后端、数据库或业务规则。
+- 本地 `uv run --locked ruff check .`、`uv run --locked ruff format --check .` 通过。`uv run --locked pytest -q --tb=short --basetemp tmp/m117-verified1` 183 项通过，含真实 HTTP 和 SQLite，已有 Starlette 弃用警告。复跑请另用空临时目录。
+- `npm.cmd --prefix frontend run build` 通过。`npm.cmd --prefix frontend test` 67 项通过。新增 6 项覆盖分页、跨日、筛选参数、授权、错误范围、故障和多来源状态。
+- 本地 Edge 通过 Vite 访问真实 M1、D 和隔离 SQLite，使用受控时间。101 不支持整室申请，改用 202。通过 D 的服务接口准备整室占用和维修数据，未运行完整 M2 审批、M3 工单流程。1140 像素下验证 11 条记录分 10+1 翻页、切日、点击座位。360 像素下验证 15 号个人占用与整室活动、16 号无个人记录仍显示维修停用、普通提示、状态筛选。浏览器临时注入 D06 503 后保留列表，恢复请求后重新核实成功。超出授权范围被拒，学生不能直接访问。临时浏览器脚本未纳入 CI，待人工审核。
