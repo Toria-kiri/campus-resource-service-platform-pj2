@@ -47,6 +47,7 @@ def test_lifecycle_upgrade_preserves_existing_reservation(tmp_path, monkeypatch)
         "m1_002_actions.sql",
         "m1_003_history.sql",
         "m1_004_background.sql",
+        "m1_005_stops.sql",
     )
     assert not migrate(path)
     with transaction(path) as db:

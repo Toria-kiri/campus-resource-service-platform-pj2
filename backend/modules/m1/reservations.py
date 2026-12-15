@@ -136,6 +136,15 @@ def error_code(status):
     }.get(status, "DEPENDENCY_UNAVAILABLE")
 
 
+def stopping(db, rid):
+    return (
+        db.execute(
+            "SELECT 1 FROM m1_stop_targets WHERE reservation_id=? AND done=0", (rid,)
+        ).fetchone()
+        is not None
+    )
+
+
 def allowed(row, instant):
     actions = ["VIEW"]
     start = datetime.fromisoformat(row["starts"])
@@ -174,7 +183,7 @@ def reservation(row, db, *, readonly=False):
         cancelReason=row["cancel_reason"],
         allowedActions=allowed(row, now()),
     )
-    if readonly:
+    if readonly or stopping(db, row["reservation_id"]):
         result["allowedActions"] = ["VIEW"]
         return result
     pending = db.execute(

@@ -36,6 +36,8 @@ def owned(db, actor, rid):
 
 
 def validate(db, row, version, action, instant):
+    if r.stopping(db, row["reservation_id"]):
+        raise HTTPException(409, "该预约正在办理停用取消")
     if row["version"] != version:
         raise HTTPException(409, "预约已变更，请刷新后重试")
     if db.execute(

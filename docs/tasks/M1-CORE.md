@@ -203,3 +203,30 @@ uv run --locked pytest -v backend/modules/m1 tests/test_m1_http.py
 ```
 
 本地验证覆盖 15 分钟和 10 分钟边界、已签到后旧提醒不发送、D09 释放失败重试、第三次违约清理、重复扫描不重复违约及通知失败。未实现 D18 的真实邮件投递、邮箱服务商联调、M1 页面提醒中心和复杂重试。
+
+
+## 第 11 次
+
+2026-12-15，分支 `feat/M114-M115-stop-correction`，基线 `origin/main cf41484`。对应 M1-R18～R22、A06、A14。按现有契约实现，M1 新迁移和代码待人工评审。
+
+D42 管理员停用整室或 D10 紧急维修后，D 用 M114 通知 M1。M1 比对 D31 原始事件和 D11 当前限制的实际解除时间，保存事件、请求编号和命中的预约。普通提示和计划施工不触发取消。首次返回 202，D 通过 M115 查询进度。M1 关闭在途请求，核对每笔原占用并只释放剩余时段，确认清理和本地通知记录后才返回 COMPLETED。重试时通过 D08 核实已释放部分。邮件失败不回滚取消。
+
+例如 09:00 开始，09:17 收到 09:12 或 09:15 生效的停用，保留原计划和更正记录，撤销该次违约。09:15:01 才生效则保留违约。M110、M111 和创建校验均按更正后的记录查询，旧预约不会复活。已签到的预约保留签到时刻，并记录实际终止时间。只向页面显示取消原因，原始事件和来源留在 M1 内部。
+
+### 开发验证
+
+在独立开发环境按根 README 配置并初始化 D。D 与 M1 配置一致的 D_M1_SERVICE_TOKEN 和 M1_D_SERVICE_TOKEN，两方向凭据必须不同。检查 M1_BASE_URL 与 D_BASE_URL 能从对方进程访问。备份已有 M1 开发库后执行以下命令，两个服务分终端运行。
+
+```powershell
+uv run --locked python -m backend.modules.m1.migrate --env-file .env.development
+uv run --locked python -m backend.runtime d --env-file .env.development
+uv run --locked python -m backend.runtime m1 --env-file .env.development
+```
+
+m1_005 仅增加 M1 表及索引。失败时检查迁移版本、路径和写权限后重试，已共享版本用新脚本向前修复，不删库降级。
+
+- `uv run --locked pytest -q --tb=short --basetemp tmp/m111-full` 183 项通过。细分更正通知后重跑 `uv run --locked pytest -q tests/test_m1_http.py backend/modules/m1/tests --tb=short --basetemp tmp/m111-final` 27 项通过。两次都有既有 Starlette 弃用警告。复跑请换用未占用的临时目录。
+- `uv run --locked pytest -q tests/test_m1_http.py -k test_stop` 可复核隔离 SQLite、真实 D/M1 HTTP、自动投递及 D30 进度、跨座位隔离、多来源、乱序解除、重复与伪造、截止边界、资格恢复和在途创建。测试注入 D09 执行成功后响应丢失，确认回执先保持处理中，恢复后每笔占用只释放一次。
+- `uv run --locked ruff check .` 和 `uv run --locked ruff format --check .` 通过。前端 `npm.cmd --prefix frontend run build` 通过，`npm.cmd --prefix frontend test` 35 项通过。
+- Edge 无头浏览器连接 Vite 与隔离的真实 D、M1，在受控时间下用合成学生账号登录 /#/seats，确认当月剩 2 次违约。选择“违约与更正”查询，打开已更正的关联预约，显示系统取消且不计违约。
+- D18 尚未提供真实邮件服务。M1 保存系统取消或违约更正通知并尝试交接，未验证实际邮件投递。未改公共契约、D、M2、M3 或页面。

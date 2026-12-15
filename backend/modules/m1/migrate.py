@@ -21,6 +21,7 @@ VERSIONS = (
     "m1_002_actions.sql",
     "m1_003_history.sql",
     "m1_004_background.sql",
+    "m1_005_stops.sql",
 )
 
 

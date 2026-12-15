@@ -11,9 +11,9 @@
 | D-RESOURCE 占用限制、冲突、来源、恢复、协调 | M1 | D-ID/D-DATA；数据库另评审 | D06 已实现脱敏查询；[占用恢复](D-D07-D14.md)已合入 #46；[维修限制和停用协调](D10-D31-restrictions.md)分支待审，M1/M3 全流程待联调，A10～A12/A14 |
 | [D-CODE 教室每日码](D-CODE.md) | M1 | D-ID/D-DATA | D17/D35，A03/A09/A17 的 D 部分已验证，待人工评审 |
 | D-MAIL-AUDIT 邮件单渠道及审计 | M3 | D-ID提供邮箱、真实邮件测试配置 | D18–D21，A08/A13 |
-| M1-CORE 预约签到取消结束、历史再约 | M1 | D-RESOURCE/D-CODE | [第 7 次查询、创建和恢复](M1-CORE.md) 及[第 8 次取消、签到、结束](M1-CORE.md#第-8-次) 和[第 9 次历史再约、资格及违约查询](M1-CORE.md#第-9-次) 分项验证，完整违约结算仍待 M1-JOBS |
+| M1-CORE 预约签到取消结束、历史再约 | M1 | D-RESOURCE/D-CODE | [第 7 次查询、创建和恢复](M1-CORE.md) 及[第 8 次取消、签到、结束](M1-CORE.md#第-8-次) 和[第 9 次历史再约、资格及违约查询](M1-CORE.md#第-9-次) 分项验证，违约处理见 M1-JOBS |
 | M1-ADMIN 管理员教室座位预约查询 | M1 | D-ID/M1-CORE | [M113、A17 查询及授权范围验证](M1-CORE.md#第-9-次)，待人工审核 |
-| M1-JOBS 提醒复查、未签到、月违约、恢复 | M1 | M1-CORE/D-MAIL-AUDIT | 第10次后台提醒与违约已实现，D18真实邮件待联调 |
+| M1-JOBS 提醒复查、未签到、月违约、恢复 | M1 | M1-CORE/D-MAIL-AUDIT | 第 10 次提醒与违约、[第 11 次 M114/M115 停用与更正](M1-CORE.md#第-11-次)，A02/A06/A08/A14/A15，真实邮件待 D18 联调 |
 | M2-FLOW 两级审批/截止、整室占用与撤销 | M2 | D-ID/D-RESOURCE/D-MAIL-AUDIT | 原M2-T01～T33及网络集成 |
 | M3-FLOW 报修派单维修验收、安全恢复 | M3 | D-ID/D-RESOURCE/D-MAIL-AUDIT | 原M3-T（09:15新边界）、A11/A14 |
 | FINAL-MGMT 登记/新增/注销教室座位、独立座位管理 | M1 | 本期主线；存量政策及契约后续补齐 | 课程必需，最终交付前完成；A16 |
