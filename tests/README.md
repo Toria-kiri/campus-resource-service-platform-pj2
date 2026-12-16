@@ -1,5 +1,7 @@
 # 验证组织
 
+[第 18 次四服务验收](../docs/tasks/DELIVERY.md)使用 `test_course_delivery.py` 跑真实网络和 SQLite。手动运行 `python -m tests.course_demo` 启动隔离环境，`python -m tests.course_demo --check` 检查尚未接通的依赖，`python -m tests.course_browser` 验证 Edge 下的 M1 与 M2 页面。后两项不随 pytest 自动执行。
+
 D 查询、分页、插座筛选和错误处理测试放在模块内的 [test_queries.py](../backend/modules/d/tests/test_queries.py)。本目录的 [test_d_queries_http.py](test_d_queries_http.py)负责独立 D 进程的真实 HTTP 检查、响应字段契约检查和隔离入口保护；[test_foundation.py](test_foundation.py)保留公共基础及数据库迁移验证。手动步骤和证据见[查询任务](../docs/tasks/D-DATA-query.md)。[d_query_sandbox.py](d_query_sandbox.py)是网络检查配套的身份替身，不是 M2 身份服务，生产入口不导入它。
 
 2026-12-08补充：main已包含M3业务测试，旧“只有健康测试”是初始状态。INIT-003新增[test_foundation.py](test_foundation.py)，使用真实隔离SQLite、SQL故障注入及真实回环HTTP，覆盖迁移/初始化/配置/生产拦截。任务证据见[INIT-003](../docs/tasks/INIT-003-common-foundation.md)。原CI的pytest自动发现，无新依赖；原M3的D替身不作为真实D联调证明。

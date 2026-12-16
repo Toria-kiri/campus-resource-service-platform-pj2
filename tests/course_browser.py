@@ -1,0 +1,122 @@
+"""Explicit local browser check. Requires installed frontend dependencies and Edge."""
+
+import os
+import secrets
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+
+from backend.modules.m1 import reservations
+from tests.course_demo import approve, lab
+
+
+@contextmanager
+def child(command, **options):
+    process = subprocess.Popen(command, **options)
+    try:
+        yield process
+    finally:
+        if process.poll() is None:
+            process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def wait_for(process, read):
+    for _ in range(150):
+        if process.poll() is not None:
+            raise RuntimeError("演示进程启动失败，请检查端口和依赖。")
+        if value := read():
+            return value
+        time.sleep(0.1)
+    raise TimeoutError("等待本地演示进程超时")
+
+
+def main():
+    edge = os.environ.get(
+        "COURSE_EDGE", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+    )
+    if not Path(edge).is_file():
+        raise SystemExit("请用 COURSE_EDGE 指定 Edge 可执行文件。")
+    password = secrets.token_urlsafe(16)
+    with (
+        tempfile.TemporaryDirectory() as folder,
+        lab(Path(folder), password) as (clients, tokens),
+        tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile,
+    ):
+        _, body = approve(clients["m2"], tokens)
+        start = datetime.fromisoformat(body["startAt"])
+        env = os.environ.copy()
+        for key, client in clients.items():
+            env["CAMPUS_" + key.upper() + "_URL"] = str(client.base_url).rstrip("/")
+        base = "http://127.0.0.1:18367"
+
+        def vite_ready():
+            try:
+                return httpx.get(base, timeout=0.5, trust_env=False).status_code == 200
+            except httpx.HTTPError:
+                return False
+
+        port_file = Path(profile) / "DevToolsActivePort"
+        with (
+            patch.object(reservations, "now", lambda: start - timedelta(hours=1)),
+            child(
+                [
+                    "node",
+                    "node_modules/vite/bin/vite.js",
+                    "--port",
+                    "18367",
+                    "--strictPort",
+                    "--host",
+                    "127.0.0.1",
+                ],
+                cwd="frontend",
+                env=env,
+            ) as vite,
+        ):
+            wait_for(vite, vite_ready)
+            with child(
+                [
+                    edge,
+                    "--edge-skip-compat-layer-relaunch",
+                    "--headless=new",
+                    "--no-first-run",
+                    "--disable-gpu",
+                    "--user-data-dir=" + profile,
+                    "--remote-debugging-port=0",
+                    base + "/#/seats",
+                ],
+                stderr=subprocess.DEVNULL,
+            ) as browser:
+                port = wait_for(
+                    browser,
+                    lambda: (
+                        port_file.exists()
+                        and port_file.read_text().partition("\n")[0].strip()
+                    ),
+                )
+                subprocess.run(
+                    ["node", "tests/course_browser.mjs"],
+                    env=dict(
+                        os.environ,
+                        DEMO_DAY=body["startAt"][:10],
+                        DEMO_PASS=password,
+                        DEMO_PORT=port,
+                    ),
+                    check=True,
+                    timeout=150,
+                )
+                browser.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()
