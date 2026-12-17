@@ -43,7 +43,7 @@ uv run pytest -q backend/modules/m3
 
 用 `M3_D_BASE_URL` 配置可信 D 服务地址。M3 通过 D01 核验用户 Bearer 凭据，教室和座位使用 D03～D05。配置 `M3_D_SERVICE_TOKEN` 后，M3 按模块、用户、动作和教室生成委托引用，由 D02 服务接口核验写入权限以及管理视图的教室范围。前端在报修入口使用 D 的登录与退出接口，登录凭据存放在页面内存中。
 
-[接口测试](tests/test_intake.py) 使用临时 SQLite 和回环 HTTP 的 D 测试替身，覆盖契约示例 09、同键并发和冲突、授权、查询筛选、隐私与失败路径。[四服务 HTTP 回归](../../../tests/test_course_delivery.py)使用真实 D 登录，验证报修提交、工单详情、资源提示、越权拒绝及退出失效。D03 报修教室范围仍待确认，完整浏览器报修流程有待该接口接通。
+[接口测试](tests/test_intake.py) 使用临时 SQLite 和回环 HTTP 的 D 测试替身，覆盖契约示例 09、同键并发和冲突、授权、查询筛选、隐私与失败路径。[四服务 HTTP 回归](../../../tests/test_course_delivery.py)使用真实 D 登录，验证报修提交、工单详情、资源提示、越权拒绝及退出失效。M301 使用 D03 的 REPAIR 查询，已验证停用教室仍可报修。真实浏览器选房、选座和建单见[验收记录](../../../docs/tasks/DELIVERY.md)。
 
 
 ## 调度流程和联调条件
