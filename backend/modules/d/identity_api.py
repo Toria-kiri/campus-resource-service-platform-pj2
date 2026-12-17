@@ -141,6 +141,7 @@ def authorization(request: Request, body: AuthorizationCheck, key: Key):
         body.action,
         body.roomId,
         body.delegation.authorizationRef,
+        key,
     )
 
 

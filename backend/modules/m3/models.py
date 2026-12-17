@@ -77,7 +77,7 @@ class Room(BaseModel):
     effectiveCapacity: Literal[50]
     purposes: list[Literal["PERSONAL", "WHOLE_ROOM", "REPAIR"]]
     openingWindows: list[OpeningWindow]
-    disabled: Literal[False]
+    disabled: StrictBool
     archived: Literal[False]
     version: Annotated[int, Field(ge=1)]
 

@@ -56,6 +56,7 @@ def test_migrations_seed_and_preserve_changes(configured):
         "d_006_restrictions.sql",
         "d_007_room_codes.sql",
         "d_008_notifications.sql",
+        "d_009_audit.sql",
     ]
     assert migrate(path) == []
     check_ready(path)
@@ -118,6 +119,8 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_restrictions",
             "d_notifications",
             "d_notification_requests",
+            "d_audit_authorizations",
+            "d_audit_events",
         }
 
 

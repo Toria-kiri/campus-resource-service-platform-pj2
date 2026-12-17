@@ -20,6 +20,7 @@ D_MIGRATIONS = (
     "d_006_restrictions.sql",
     "d_007_room_codes.sql",
     "d_008_notifications.sql",
+    "d_009_audit.sql",
 )
 
 

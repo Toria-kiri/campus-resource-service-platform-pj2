@@ -1,5 +1,11 @@
 # D-DATA：教室和座位查询
 
+## D03 报修查询更新（2026-12-17）
+
+依据 [M3 报修要求](../requirements/M3-requirements.md)和 [M301](../../contracts/operation-details.md)，`purpose=REPAIR` 按 D 身份层返回的 `M3_REPORT` 教室范围查询。先限制范围和楼栋，再分页。保留已停用的授权教室，返回原有预约用途和停用标记。无权限仍返回 403。未增加数据库字段或改变预约规则。
+
+[身份测试](../../backend/modules/d/tests/test_identity.py)覆盖授权、分页、楼栋与撤权。[四服务联调](DELIVERY.md)覆盖停用后报修。下文的 REPAIR 503 及相应 PowerShell 预期均为修复前记录。
+
 > 以下记录保留 D-DATA 当时状态。UserBearer 接入及仍待联调的服务查询范围见 [D-ID](D-ID.md)。
 
 2026-12-08，现有 D-DATA 任务的 D03～D05 部分。AI 实现待人工验收，未提交、推送或创建 PR。

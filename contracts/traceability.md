@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48, D49 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-02 | 见对应模块规格 | D03, D04, D05, D42, D43 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-03 | [D18/D19 分支验证](../docs/tasks/D-MAIL-AUDIT.md) | D18, D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-03 | [D18/D19 邮件](../docs/tasks/D-MAIL-AUDIT.md)、[D20/D21 审计](../docs/tasks/D20-D21-audit.md) | D18, D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-R03 | 见对应模块规格 | D10, D11, D12, D42 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
 | D-R07 | 见对应模块规格 | D40, D41 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-06 | 见对应模块规格 | M113 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
@@ -106,7 +106,7 @@
 | M3-R21 | 多来源与重复乱序 | D11, D12, D14, D31 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R22 | 部分失败与可恢复性 | D13, D14, D30, M317, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R23 | 操作与错误处理 | D13, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R24 | 后台任务与审计 | D20, M305, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R24 | [后台任务与审计](../docs/tasks/D20-D21-audit.md) | D20, M305, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | Q01 | 见对应模块规格 | D01, D06, D07, D10 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | Q02 | 见对应模块规格 | D17, D18, D35, M108 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | Q03 | 见对应模块规格 | D10 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
@@ -227,7 +227,7 @@ D-R09：登记/注销教室座位及独立座位管理由M1主要实现，课程
 
 ### M3 报修入口实现
 
-M301～M304 对应 M3-F01/F02、R01～R05 的报修与查询部分。见 [实现与对接条件](../backend/modules/m3/README.md) 和 [接口测试](../backend/modules/m3/tests/test_intake.py)。真实 D 联调和人工验收待完成。
+M301～M304 对应 M3-F01/F02、R01～R05 的报修与查询部分。见 [实现与对接条件](../backend/modules/m3/README.md) 和 [接口测试](../backend/modules/m3/tests/test_intake.py)。真实 D 选房和提交见[四服务联调记录](../docs/tasks/DELIVERY.md)，人工验收待完成。
 
 ### M3 调度、评估与派单
 
@@ -295,7 +295,7 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 
 ### M3-FLOW 统一登录接入
 
-[四服务 HTTP 回归](../tests/test_course_delivery.py)使用真实 D 登录，验证 M302 报修提交、M304 工单查询、M314 普通提示、M318 回执、越权拒绝及退出失效。管理视图按 D02 的教室权限读取。M301 仍依赖 D03 的 REPAIR 用途范围确认，完整报修流程待复验。
+[四服务 HTTP 回归](../tests/test_course_delivery.py)使用真实 D 登录，验证 M302 报修提交、M304 工单查询、M314 普通提示、M318 回执、越权拒绝及退出失效。管理视图按 D02 的教室权限读取。M301 通过 D03 的 REPAIR 查询只列出有报修权限的教室。已验证停用教室仍可提交报修，见[联调记录](../docs/tasks/DELIVERY.md)。
 
 ### M3-T53 评估和派单分段计时
 

@@ -313,13 +313,21 @@ def simulated_d():
                 return self.reply(503, {})
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             actor = body["delegation"]["actorId"]
+            key = self.headers.get("Idempotency-Key", "")
             allowed = (
                 state.allowed
                 and self.headers.get("Idempotency-Key")
                 and body["action"] in state.scopes[actor][0]
                 and body["roomId"] in state.scopes[actor][1]
                 and body["delegation"]["authorizationRef"]
-                == reference(actor, "M3", actor, body["action"], body["roomId"])
+                == reference(
+                    actor,
+                    "M3",
+                    actor,
+                    body["action"],
+                    body["roomId"],
+                    audit_binding=key if key.startswith("audit.") else None,
+                )
             )
             self.reply(
                 200,

@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import identity, queries
+from . import audit, identity, queries
 from .identity_api import RoomId, bearer
 
 router = APIRouter(prefix="/api/v1/d")
@@ -62,8 +62,8 @@ def _change(db, actor, action, target, key, fields, updater):
     before, after = updater(db, fields)
     db.execute(
         """INSERT INTO d_configuration_changes(
-            actor_id,action,target_id,request_key,input_digest,before_value,after_value,reason
-        ) VALUES (?,?,?,?,?,?,?,?)""",
+            actor_id,action,target_id,request_key,input_digest,before_value,after_value,reason,audit_status
+        ) VALUES (?,?,?,?,?,?,?,?,'RECORDED')""",
         (
             actor,
             action,
@@ -75,6 +75,7 @@ def _change(db, actor, action, target, key, fields, updater):
             fields["reason"],
         ),
     )
+    audit.administrative(db, actor, action, target, before, after, fields["reason"])
     return after
 
 

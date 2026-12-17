@@ -206,6 +206,7 @@ def test_lab_refuses_existing_files(tmp_path):
     assert existing.read_bytes() == b"keep"
 
 
+
 def test_shared_login_across_modules(campus):
     clients, tokens = campus
     student = tokens["learner"]
@@ -250,6 +251,35 @@ def test_shared_login_across_modules(campus):
     for name, url in [("m1", M1 + "/rooms"), ("m2", "/api/v1/m2/rooms"), ("m3", path)]:
         assert clients[name].get(url, headers=headers).status_code == 401
 
+def test_m301_lists_disabled_room_and_m302_accepts_report(campus):
+    clients, tokens = campus
+    d, m3 = clients["d"], clients["m3"]
+    student = tokens["learner"]
+    actor = bearer(student)
+    room = D + "/rooms/101"
+    original = checked(d.get(room, headers=actor))
+    change = dict(disabled=True, reason="教室检修", expectedVersion=original["version"])
+    checked(write(d, room + "/status", tokens["manager"], "disable", change, "PUT"))
+
+    page = checked(m3.get("/api/v1/m3/rooms", headers=actor, params={"size": 1}))
+    selected = page["items"][0]
+    assert page["hasMore"] and selected["roomId"] == "101"
+    assert selected["disabled"] is True
+    assert selected["purposes"] == original["purposes"]
+    report = dict(
+        roomId=selected["roomId"],
+        seatId="10115",
+        category="ELECTRICAL",
+        title="前排插座破损",
+        description="已停用教室的插座需要维修。",
+        suspectedSafetyIssue=True,
+    )
+    orders = "/api/v1/m3/work-orders"
+    order = checked(write(m3, orders, student, "report-disabled", report), 201)
+    assert checked(m3.get(orders + "/" + order["workOrderId"], headers=actor)) == order
+    assert checked(d.get(room, headers=actor))["disabled"] is True
+
+
 
 def test_m3_uses_d_bearer_for_report_and_resource_impact(campus):
     clients, tokens = campus
@@ -274,7 +304,9 @@ def test_m3_uses_d_bearer_for_report_and_resource_impact(campus):
     d_room_list = d.get(
         D + "/rooms", params={"purpose": "REPAIR"}, headers=bearer(student)
     )
-    assert room_list.status_code == d_room_list.status_code
+    assert checked(room_list) == checked(d_room_list)
+    assert report["roomId"] in {room["roomId"] for room in room_list.json()["items"]}
+    assert m3.get(root + "/rooms", headers=bearer(repair)).status_code == 403
     order = checked(write(m3, root + "/work-orders", student, "report", report), 201)
     detail = root + "/work-orders/" + order["workOrderId"]
     assert checked(m3.get(detail, headers=bearer(student))) == order

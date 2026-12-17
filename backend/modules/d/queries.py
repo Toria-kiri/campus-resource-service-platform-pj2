@@ -16,10 +16,6 @@ class RoomNotFound(LookupError):
     """The authorized room does not exist."""
 
 
-class QueryPolicyUnavailable(RuntimeError):
-    """A contract filter needs provider/caller clarification before use."""
-
-
 @contextmanager
 def snapshot(path: Path):
     # Refuse missing/old/newer schemas without creating or upgrading anything.
@@ -76,10 +72,8 @@ def offset(page, size):
 
 
 def list_rooms(path, *, room_ids, purpose=None, building=None, page=1, size=20):
-    if purpose == "REPAIR":
-        raise QueryPolicyUnavailable(
-            "REPAIR用途筛选尚需确认，不能推定全部教室支持该用途"
-        )
+    # REPAIR is scoped by M3_REPORT in query_access. Booking flags and
+    # administrative closure do not restrict reporting a fault.
     ids = sorted(room_ids)
     where = ["r.room_id IN (" + ",".join("?" for _ in ids) + ")"]
     values = list(ids)
