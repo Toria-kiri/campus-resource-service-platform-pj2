@@ -67,6 +67,9 @@ def identities(d, path, password):
         "final": ["M2_APPROVE_L2"],
         "manager": ["M1_REPORT_READ", "ROOM_MANAGE", "ROOM_CODE_DISPLAY"],
         "repair": ["M3_RESOURCE_CONTROL"],
+        "dispatcher": ["M3_DISPATCH"],
+        "technician": ["M3_WORK"],
+        "reviewer": ["M3_ACCEPT"],
     }.items():
         if name == "learner":
             account = write(
@@ -100,7 +103,7 @@ def lab(folder, password, fixed=False):
         raise ValueError("仅允许新建的空临时目录。")
     apps = {"d": directory_app, "m1": seat_app, "m2": approval_app, "m3": repair_app}
     with ExitStack() as stack:
-        env = {"CAMPUS_ENV": "test"}
+        env = {"CAMPUS_ENV": "test", "D_M3_DISPATCH_ROOMS": ",".join(ROOMS)}
         sockets = {}
         for index, name in enumerate(apps):
             listener = stack.enter_context(socket.socket())
@@ -196,7 +199,7 @@ def main():
                 raise SystemExit("维修或邮件前置条件未满足，完整联调未通过。")
             print("依赖检查通过。仍需实际测试报修流程和邮件收件箱。")
             return
-        print("账号 learner / first / final / manager，临时演示口令", password)
+        print("账号", " / ".join(tokens), "临时演示口令", password)
         input("另开终端启动前端。按回车关闭四个服务并清理临时数据。")
 
 

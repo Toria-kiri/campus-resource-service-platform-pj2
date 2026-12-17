@@ -251,3 +251,94 @@ def test_m3_uses_d_bearer_for_report_and_resource_impact(campus):
     )
     checked(write(d, D + "/sessions/logout", student, "logout", None))
     assert m3.get(detail, headers=bearer(student)).status_code == 401
+
+
+def test_m3_seat_repair_through_independent_recovery(campus, monkeypatch):
+    """Known room, M302 onwards. M301/D03 is checked separately."""
+    clients, tokens = campus
+    m3, d, m1 = clients["m3"], clients["d"], clients["m1"]
+    learner = tokens["learner"]
+    start = (reservations.now() + timedelta(days=2)).replace(
+        hour=9, minute=0, second=0, microsecond=0
+    )
+    monkeypatch.setattr(reservations, "now", lambda: start - timedelta(hours=1))
+    seat = dict(
+        roomId="101",
+        seatId="10115",
+        startAt=start.isoformat(),
+        endAt=(start + timedelta(hours=1)).isoformat(),
+    )
+    reservation = checked(write(m1, M1 + "/reservations", learner, "book", seat), 201)
+
+    def available(seat_id):
+        return checked(
+            m1.get(
+                M1 + "/availability",
+                headers=bearer(learner),
+                params=dict(seat, seatId=seat_id),
+            )
+        )["available"]
+
+    root = "/api/v1/m3/work-orders"
+    report = dict(
+        roomId="101",
+        seatId="10115",
+        category="ELECTRICAL",
+        title="座位插座破损",
+        description="插座外壳破裂，疑似有漏电风险。",
+        suspectedSafetyIssue=True,
+    )
+    order = checked(write(m3, root, learner, "seat-report", report), 201)
+    detail = root + "/" + order["workOrderId"]
+
+    def submit(actor, action, **fields):
+        body = dict(expectedVersion=order["version"], **fields)
+        return write(
+            m3, detail + "/" + action, tokens[actor], actor + "-" + action, body
+        )
+
+    order = checked(
+        submit(
+            "dispatcher", "assessment", valid=True, urgency="URGENT", reason="现场核实"
+        )
+    )
+    order = checked(
+        submit(
+            "repair",
+            "resource-impact",
+            impact="EMERGENCY_STOP",
+            scope="SEAT",
+            seatId="10115",
+            publicReason="插座检修",
+        )
+    )
+    assert order["resourceSync"][0]["status"] == "ACTIVE"
+    booking = M1 + "/reservations/" + reservation["reservationId"]
+    eventually(lambda: m1.get(booking, headers=bearer(learner)), "SYSTEM_CANCELLED")
+    assert not available("10115") and available("10116")
+
+    technician = bearer(tokens["technician"])
+    worker = checked(d.get(D + "/context", headers=technician))["userId"]
+    order = checked(
+        submit("dispatcher", "assignments", workerId=worker, reason="安排现场检修")
+    )
+    tasks = checked(
+        m3.get("/api/v1/m3/tasks", params={"view": "WORK"}, headers=technician)
+    )
+    assert [row["workOrderId"] for row in tasks["items"]] == [order["workOrderId"]]
+    order = checked(submit("technician", "start"))
+    order = checked(submit("technician", "progress", content="已断电拆除损坏插座"))
+    order = checked(submit("technician", "finish", result="已更换插座并完成绝缘检查"))
+    decision = dict(round=order["round"], decision="PASS")
+    assert submit("technician", "acceptance", **decision).status_code == 403
+    order = checked(submit("reviewer", "acceptance", **decision))
+    assert order["status"] == "PENDING_ACCEPTANCE" and not available("10115")
+    assert submit("reviewer", "recovery", reason="复核").status_code == 403
+    order = checked(submit("repair", "recovery", reason="现场确认可以安全通电"))
+    assert order["status"] == "COMPLETED" and available("10115")
+    assert (
+        checked(m1.get(booking, headers=bearer(learner)))["status"]
+        == "SYSTEM_CANCELLED"
+    )
+    order = checked(submit("learner", "evaluation", score=5, comment="问题已解决"))
+    assert checked(m3.get(detail, headers=bearer(learner)))["evaluation"]["score"] == 5
