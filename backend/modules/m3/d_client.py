@@ -1,9 +1,7 @@
 """Access D over its public HTTP interfaces. Credentials never come from report DTOs."""
 
 import os
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from hmac import compare_digest
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -11,7 +9,7 @@ import httpx
 from fastapi import Request
 from pydantic import BaseModel
 
-from backend.runtime.delegation import reference as delegation_reference
+from backend.runtime.delegation import reference
 
 from .models import (
     ApiError,
@@ -27,44 +25,10 @@ from .models import (
 )
 
 
-@dataclass(frozen=True)
-class WriteSession:
-    """Trusted per-request D session metadata supplied by the app's auth adapter."""
-
-    actor: str
-    csrf_token: str
-    allowed_origins: frozenset[str]
-    authorization_ref: str
-
-
-def write_reference(request: Request, actor: str) -> str | None:
-    # Explicit bearer sessions are verified by D01. Bind the D02 proof
-    # only after the order's real room and required action are known.
-    if "authorization" in request.headers:
-        return None
-    csrf = request.headers.get("x-csrf-token")
-    origin = request.headers.get("origin")
-    if not csrf or not origin:
-        raise forbidden()
-    # U01 does not specify how D issues delegation or exposes a CSRF verifier.
-    # Only trusted server middleware may populate this request-local state.
-    grant = getattr(request.state, "m3_write_session", None)
-    if not isinstance(grant, WriteSession) or not grant.authorization_ref:
-        raise unavailable()
-    if (
-        grant.actor != actor
-        or origin not in grant.allowed_origins
-        or not compare_digest(csrf.encode(), grant.csrf_token.encode())
-    ):
-        raise forbidden()
-    return grant.authorization_ref
-
-
 class Directory:
-    def __init__(self, http: httpx.Client, session: str, *, bearer=False):
-        self.bearer = bearer
+    def __init__(self, http: httpx.Client, token: str):
         self.http = http
-        self.session = session
+        self.token = token
 
     def call[T: BaseModel](self, model: type[T], method: str, path: str, **kwargs) -> T:
         try:
@@ -87,9 +51,7 @@ class Directory:
             "GET",
             "/api/v1/d/" + path,
             params=params,
-            headers={"Authorization": "Bearer " + self.session}
-            if self.bearer
-            else {"Cookie": "campus_session=" + self.session},
+            headers={"Authorization": "Bearer " + self.token},
         )
 
     def context(self):
@@ -123,9 +85,8 @@ class Directory:
             raise unavailable()
         return "Bearer " + token
 
-    def authorize(self, actor, reference, room_id, action):
-        if self.bearer:
-            reference = delegation_reference(self.session, "M3", actor, action, room_id)
+    def allowed(self, actor, room_id, action):
+        proof = reference(self.token, "M3", actor, action, room_id)
         result = self.call(
             Authorization,
             "POST",
@@ -137,13 +98,16 @@ class Directory:
             json={
                 "action": action,
                 "roomId": room_id,
-                "delegation": {"actorId": actor, "authorizationRef": reference},
+                "delegation": {"actorId": actor, "authorizationRef": proof},
             },
         )
-        if not result.allowed:
-            raise forbidden()
+        return proof if result.allowed else None
 
-        return reference
+    def authorize(self, actor, room_id, action):
+        proof = self.allowed(actor, room_id, action)
+        if proof is None:
+            raise forbidden()
+        return proof
 
     def check_emergency_blocks(self, order, emergency_keys):
         now = datetime.now(UTC)
@@ -223,23 +187,17 @@ class Directory:
 
 
 def directory(request: Request):
-    bearer = "authorization" in request.headers
-    if bearer:
-        scheme, _, session = request.headers["authorization"].partition(" ")
-        if scheme.lower() != "bearer":
-            raise ApiError(401, "UNAUTHORIZED", "会话无效")
-    else:
-        session = request.cookies.get("campus_session")
-    if not session:
-        raise ApiError(401, "UNAUTHORIZED", "请先登录")
-    if not session.isascii() or any(
-        ord(ch) < 33 or ord(ch) >= 127 or ch in '";,\\' for ch in session
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    if (
+        scheme.lower() != "bearer"
+        or not token
+        or any(not 33 <= ord(char) <= 126 for char in token)
     ):
-        raise ApiError(401, "UNAUTHORIZED", "会话无效")
+        raise ApiError(401, "UNAUTHORIZED", "请先登录")
     base = os.environ.get("M3_D_BASE_URL")
     if not base:
         raise unavailable()
     with httpx.Client(
         base_url=base, timeout=5, follow_redirects=False, trust_env=False
     ) as client:
-        yield Directory(client, session, bearer=bearer)
+        yield Directory(client, token)

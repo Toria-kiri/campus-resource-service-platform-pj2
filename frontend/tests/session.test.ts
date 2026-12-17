@@ -7,9 +7,9 @@ import { call } from '../src/m2/api.ts'
 test('账号权限决定入口，学生、审批员和教室管理员互不代替', () => {
   for (const role of ['M2_APPLY','M2_APPROVE_L1','M2_APPROVE_L2'])
     assert.equal(canOpen('#/room-approval',[role]),true)
-  for (const route of ['#/my','#/my/1','#/report','#/room-approval'])
+  for (const route of ['#/report','#/room-approval'])
     assert.equal(canOpen(route,['ROOM_MANAGE']),false)
-  assert.equal(canOpen('#/my',['M3_REPORT']),true)
+  for (const route of ['#/my','#/my/1']) assert.equal(canOpen(route,['ROOM_MANAGE']),true)
 })
 
 test('同一登录跨模块复用，403 和故障保留身份，401 只清除对应账号', async t => {
@@ -20,7 +20,7 @@ test('同一登录跨模块复用，403 和故障保留身份，401 只清除对
   t.after(()=>Reflect.deleteProperty(globalThis,'sessionStorage'))
   let status = 200
   const fetcher = t.mock.method(globalThis,'fetch',async (url:string, options:RequestInit)=>{
-    if (url.endsWith('/sessions')) return Response.json({accessToken:'valid'})
+    if (url.endsWith('/sessions')) return Response.json({accessToken:'valid',userId:'id'})
     assert.equal(new Headers(options.headers).get('Authorization'),'Bearer valid')
     if (url.endsWith('/context')) return Response.json({userId:'id',permissions:['M3_REPORT'],roomScopes:['101']})
     if (url.includes('PERSONAL')) return Response.json({items:[]})

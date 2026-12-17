@@ -19,7 +19,7 @@ const roomId = ref(''),
 const title = ref(''),
   description = ref(''),
   safety = ref(false)
-const roomError = ref(''),
+const roomError = ref(false),
   seatError = ref(''),
   error = ref('')
 const loadingRooms = ref(true),
@@ -30,11 +30,11 @@ const scope = new AbortController()
 let seatLoad: AbortController | undefined
 async function loadRooms() {
   loadingRooms.value = true
-  roomError.value = ''
+  roomError.value = false
   try {
     rooms.value = await allItems<Room>(base + '/rooms', scope.signal)
-  } catch (e) {
-    if (!scope.signal.aborted) roomError.value = (e as Error).message
+  } catch {
+    if (!scope.signal.aborted) roomError.value = true
   } finally {
     loadingRooms.value = false
   }
@@ -66,7 +66,7 @@ onUnmounted(() => {
   seatLoad?.abort()
 })
 async function submit() {
-  if (saving.value || !category.value) return
+  if (saving.value || !category.value || loadingRooms.value || !room.value) return
   const summary = title.value.trim(),
     notes = description.value.trim()
   if (
@@ -101,11 +101,6 @@ async function submit() {
 }
 </script>
 <template>
-  <div class="page-title">
-    <p class="kicker">物业服务 / 故障报修</p>
-    <h1>教室故障报修</h1>
-    <p>告诉我们故障的位置和现象，方便维修人员准确定位。</p>
-  </div>
   <div class="layout">
     <form class="panel form" @submit.prevent="submit">
       <fieldset :disabled="saving">
@@ -131,10 +126,11 @@ async function submit() {
             </select>
           </label>
         </div>
-        <p v-if="roomError" role="alert" class="error">
-          {{ roomError }}
+        <div v-if="roomError" role="alert" class="error room-error">
+          <strong>暂时无法加载可报修教室</strong>
+          <span>请稍后重试，选好教室后才能提交。重试会保留已填写的故障信息。</span>
           <button type="button" class="text-btn" @click="loadRooms">重试教室查询</button>
-        </p>
+        </div>
         <p v-else-if="!loadingRooms && !rooms.length" class="hint">当前账号没有可报修的教室。</p>
         <p v-if="seatError" role="alert" class="error">
           {{ seatError }}
@@ -153,12 +149,12 @@ async function submit() {
         </fieldset>
         <label>
           报修标题
-          <small>5～80 字</small>
+          <small>5～80 字 · 已填 {{ [...title.trim()].length }} 字</small>
           <input v-model="title" required placeholder="例如：教室后排照明灯持续闪烁" />
         </label>
         <label>
           故障描述
-          <small>10～1000 字</small>
+          <small>10～1000 字 · 已填 {{ [...description.trim()].length }} 字</small>
           <textarea
             v-model="description"
             rows="4"
@@ -175,23 +171,24 @@ async function submit() {
         </label>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
         <div class="actions">
-          <button class="primary" :disabled="saving || !roomId">
+          <button class="primary" :disabled="saving || loadingRooms || !room">
             {{ saving ? '正在提交…' : '提交报修' }}
           </button>
         </div>
       </fieldset>
     </form>
     <aside>
-      <div class="location">
+      <div v-if="room" class="location">
         <span>报修位置</span>
-        <strong>{{ room?.roomId || '—' }}</strong>
-        <div>{{ room ? room.building + ' · ' + room.name : '尚未选择教室' }}</div>
+        <strong>{{ room.roomId }}</strong>
+        <div>{{ room.building }} · {{ room.name }}</div>
         <div v-if="seatId">座位 {{ seats.find((s) => s.seatId === seatId)?.code }}</div>
       </div>
       <section class="guide">
-        <h2>提交后如何跟进</h2>
+        <h2>报修说明</h2>
         <ol>
-          <li>提交后保存工单编号。</li>
+          <li>请先选择教室。故障涉及单个座位时，可补充座位号。</li>
+          <li>请写明具体位置和故障现象，提交后保存工单编号。</li>
           <li>在“我的报修”查看派单、维修与验收进展。</li>
         </ol>
         <a href="#/my">查看我的报修 →</a>
@@ -199,3 +196,9 @@ async function submit() {
     </aside>
   </div>
 </template>
+
+
+<style scoped>
+.room-error { margin-top: 16px; display: grid; gap: 4px; font-size: 14px }
+.room-error button { justify-self: start; padding-inline: 0 }
+</style>

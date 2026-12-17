@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48, D49 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-02 | 见对应模块规格 | D03, D04, D05, D42, D43 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-03 | 见对应模块规格 | D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-03 | [D18/D19 分支验证](../docs/tasks/D-MAIL-AUDIT.md) | D18, D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-R03 | 见对应模块规格 | D10, D11, D12, D42 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
 | D-R07 | 见对应模块规格 | D40, D41 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-06 | 见对应模块规格 | M113 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
@@ -89,11 +89,11 @@
 | M3-R04 | 报修内容校验 | D04, D05, M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R05 | 幂等提交与操作 | M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R06 | 故障评估 | M306 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R07 | 派单与改派 | D29, M309 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R08 | 开始维修与进度 | M310, M311 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R09 | 提交完工 | M312 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R10 | 验收通过与退回 | M313 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R11 | 报修人取消与管理驳回 | M307, M308 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R07 | 派单与改派 | D29, M309, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R08 | 开始维修与进度 | M310, M311, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R09 | 提交完工 | M312, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R10 | 验收通过与退回 | M313, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R11 | 报修人取消与管理驳回 | M307, M308, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R12 | 完成后评价 | M316 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R13 | 时间口径 | D10, D12, M314 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R14 | 处理时限（确认文件 Q07） | M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
@@ -292,3 +292,13 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 ### M3-T52 紧急停用时间核实
 
 [回归用例](../backend/modules/m3/tests/test_impact.py)通过 M314 提交早于确认时刻的发现记录，核对 SQLite 中的发现时间、授权确认时间、请求生效时间和 D 返回的建立时间。客户端直接指定历史生效时间会被拒绝。模拟 D10 成功后丢响应，D13 返回成功，但 D11 返回不同生效时间或找不到限制时，M318 保持待核实。D11 恢复为匹配记录后，原操作确认成功，全程只发送一次 D10。该测试使用 D HTTP 契约替身；历史更正及 M1/M2 下游核实仍待跨组契约启用。
+
+### M3-FLOW 统一登录接入
+
+[四服务 HTTP 回归](../tests/test_course_delivery.py)使用真实 D 登录，验证 M302 报修提交、M304 工单查询、M314 普通提示、M318 回执、越权拒绝及退出失效。管理视图按 D02 的教室权限读取。M301 仍依赖 D03 的 REPAIR 用途范围确认，完整报修流程待复验。
+
+### M3-T53 评估和派单分段计时
+
+[超时回归](../backend/modules/m3/tests/test_overdue.py)通过 M302、M306 和 M314 分别验证先评估与先确认资源影响的顺序。普通工单每段 120 分钟，紧急工单每段 15 分钟。两项确认齐备后记录首次评估完成时间，重复评估和同键重试保留原派单截止。后台晚扫时，上一阶段的超时仍保留，待派单超时只记录一次。
+
+在临时副本中把重复评估改为覆盖首次完成时间，新增四种组合均因起点被推迟而失败。原实现的相同用例全部通过。

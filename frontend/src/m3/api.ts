@@ -1,4 +1,3 @@
-import { session, expire } from '../session.ts'
 import type { impactCommand } from './impact'
 import type { RepairCommand } from './work'
 export const categories = {
@@ -96,25 +95,36 @@ export const formatTime = (value: string) =>
     minute: '2-digit',
   }).format(new Date(value))
 
+let session: { token: string; userId: string; expired: () => void } | undefined
+
+export function setSession(token: string, expired: () => void, userId: string) {
+  session = { token, expired, userId }
+}
+
+export function clearSession() {
+  session = undefined
+}
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = session.value?.token
-  const headers = new Headers(options.headers)
-  if (token) {
-    if (!path.startsWith('/api/v1/m3/') && !/^\/api\/v1\/d\/rooms\/[^/?]+\/seats(?:\?|$)/.test(path)) throw new Error('无效的服务地址。')
-    headers.set('Authorization', 'Bearer ' + token)
-  }
+  const current = session
+  if (current && !path.startsWith('/api/v1/m3/') && !/^\/api\/v1\/d\/rooms\/[^/?]+\/seats(?:\?|$)/.test(path))
+    throw new Error('\u65e0\u6548\u7684\u670d\u52a1\u5730\u5740\u3002')
   let res: Response
   try {
-    res = await fetch(path, { ...options, headers, credentials: token ? 'omit' : 'same-origin', redirect:'error',cache: 'no-store' })
+    const headers = new Headers(options.headers)
+    if (current) headers.set('Authorization', 'Bearer ' + current.token)
+    res = await fetch(path, { ...options, headers, credentials: 'omit', redirect: 'error', cache: 'no-store' })
   } catch (error) {
     if (options.signal?.aborted) throw error
     throw new Error('网络连接中断，请恢复连接后重试。')
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
+    if (res.status === 401) {
+      if (current && current === session) current.expired()
+      throw new Error(data?.message || '登录已过期，请重新登录。')
+    }
     if (res.status === 403) throw new Error('没有访问权限')
-    if (res.status === 401 && token) expire(token)
-    if (res.status === 401) throw new Error('登录已过期，请先通过校园统一认证登录。')
     if (res.status === 409 && data?.code === 'VERSION_CONFLICT')
       throw new Error('工单已更新，请刷新详情后再操作。')
     throw new Error(data?.message || '服务暂不可用，请稍后重试。')
@@ -160,23 +170,24 @@ export async function writeOrder<T = Order>(
     | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
     | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string },
 ) {
-  const actor = session.value
-  const csrf = actor ? undefined : document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content
-  if (!actor && !csrf) throw new Error('当前页面缺少会话令牌，请从已登录的校园服务入口重新打开。')
+  const current = session
+  if (!current?.userId) throw new Error('请先登录后再提交。')
   const body = JSON.stringify(payload)
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((actor?.context.userId ?? '') + ':' + path + '\n' + body))
+  const input = JSON.stringify([current.userId, path, body])
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input))
+  if (session !== current) throw new Error('登录账号已变更，未提交本次操作。')
   const fingerprint =
     'campus.m3.' +
     Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-  if (actor !== session.value) throw new Error('账号已切换，请重新操作。')
   const key = sessionStorage.getItem(fingerprint) || crypto.randomUUID()
   sessionStorage.setItem(fingerprint, key)
   const result = await request<T>(path, {
     method: 'POST',
     body,
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, ...(csrf ? {'X-CSRF-Token': csrf} : {}) },
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
   })
-  sessionStorage.removeItem(fingerprint)
+  if (session !== current) throw new Error('登录账号已变更，请使用原账号核实操作结果。')
+  if (sessionStorage.getItem(fingerprint) === key) sessionStorage.removeItem(fingerprint)
   return result
 }
 

@@ -74,6 +74,9 @@ def identities(d, path, password, clock=None):
         "final": ["M2_APPROVE_L2"],
         "manager": ["M1_REPORT_READ", "ROOM_MANAGE", "ROOM_CODE_DISPLAY"],
         "repair": ["M3_RESOURCE_CONTROL"],
+        "dispatcher": ["M3_DISPATCH"],
+        "technician": ["M3_WORK"],
+        "reviewer": ["M3_ACCEPT"],
     }.items():
         if name == "learner":
             account = write(
@@ -129,7 +132,7 @@ def lab(folder, password, fixed=False, *, clock=None, ports=None):
         raise ValueError("仅允许新建的空临时目录。")
     apps = {"d": directory_app, "m1": seat_app, "m2": approval_app, "m3": repair_app}
     with ExitStack() as stack:
-        env = {"CAMPUS_ENV": "test"}
+        env = {"CAMPUS_ENV": "test", "D_M3_DISPATCH_ROOMS": ",".join(ROOMS)}
         sockets = {}
         for index, name in enumerate(apps):
             listener = stack.enter_context(socket.socket())
@@ -360,7 +363,12 @@ def main():
     ) as (clients, tokens, clock, _):
         print("仅本机合成演示。D、M1、M2、M3 分别使用 8000 至 8003。")
         dependencies(clients, tokens)
-        print("账号 learner / first / final / manager，临时演示口令", password)
+        print(
+            "账号",
+            " / ".join(name for name in tokens if name not in STUDENTS),
+            "临时演示口令",
+            password,
+        )
         print("多账号场景另有", " / ".join(STUDENTS))
         print("时间控制口令", clock.secret)
         input("另开终端启动前端。按回车关闭四个服务并清理临时数据。")

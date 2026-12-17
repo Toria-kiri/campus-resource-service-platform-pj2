@@ -229,7 +229,7 @@ m1_005 仅增加 M1 表及索引。失败时检查迁移版本、路径和写权
 - `uv run --locked pytest -q tests/test_m1_http.py -k test_stop` 可复核隔离 SQLite、真实 D/M1 HTTP、自动投递及 D30 进度、跨座位隔离、多来源、乱序解除、重复与伪造、截止边界、资格恢复和在途创建。测试注入 D09 执行成功后响应丢失，确认回执先保持处理中，恢复后每笔占用只释放一次。
 - `uv run --locked ruff check .` 和 `uv run --locked ruff format --check .` 通过。前端 `npm.cmd --prefix frontend run build` 通过，`npm.cmd --prefix frontend test` 35 项通过。
 - Edge 无头浏览器连接 Vite 与隔离的真实 D、M1，在受控时间下用合成学生账号登录 /#/seats，确认当月剩 2 次违约。选择“违约与更正”查询，打开已更正的关联预约，显示系统取消且不计违约。
-- D18 尚未提供真实邮件服务。M1 保存系统取消或违约更正通知并尝试交接，未验证实际邮件投递。未改公共契约、D、M2、M3 或页面。
+- 该阶段 D18 尚未接通，后续已完成[本地邮件验证](D-MAIL-AUDIT.md)。M1 保存系统取消或违约更正通知并尝试交接，未验证实际邮件投递。未改公共契约、D、M2、M3 或页面。
 
 ## 第 12 次
 

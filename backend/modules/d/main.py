@@ -12,6 +12,7 @@ from backend.modules.d.config_api import router as config_router
 from backend.modules.d.coordination import delivery_worker
 from backend.modules.d.identity import IdentityError
 from backend.modules.d.identity_api import router as identity_router
+from backend.modules.d.notifications import router as notification_router
 from backend.modules.d.occupancy_api import router as occupancy_router
 from backend.modules.d.query_api import install_queries, query_error
 from backend.modules.d.restrictions import router as restriction_router
@@ -31,6 +32,7 @@ install_queries(app)
 app.include_router(availability_router)
 app.add_exception_handler(IdentityError, query_error)
 app.include_router(identity_router)
+app.include_router(notification_router)
 app.include_router(config_router)
 app.include_router(checkin_router)
 app.include_router(occupancy_router)

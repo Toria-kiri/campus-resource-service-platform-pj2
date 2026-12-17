@@ -93,11 +93,11 @@ INIT-003版本原则：旧数据库通过新增版本化SQL及代码清单向前
 
 当前 M2 任务分支补充 D49 学号查询与 M205/M207 审批展示，待技术评审合入。见 [M2-FLOW 学号展示](docs/tasks/M2-FLOW.md#审批人查看申请人学号)。
 
-czr 分支准备了 [D-ID](docs/tasks/D-ID.md)及 [M2-FLOW](docs/tasks/M2-FLOW.md)，含 D 的 UserBearer、角色授权及 M2 的申请、审批、历史和页面。D-RESOURCE、D-MAIL-AUDIT 与 M3 旧认证的正式联调仍待完成。以下阶段记录保留当时状态，以任务记录为本轮验证入口。
+czr 分支准备了 [D-ID](docs/tasks/D-ID.md)及 [M2-FLOW](docs/tasks/M2-FLOW.md)，含 D 的 UserBearer、角色授权及 M2 的申请、审批、历史和页面。[M3 联调](docs/tasks/DELIVERY.md)已覆盖 D 登录、指定教室工单、单座停用和恢复。[D18/D19 及工单邮件](docs/tasks/D-MAIL-AUDIT.md)已验证本地收件。报修选房、外部收件及 D20/D21 仍待完成。以下阶段记录保留当时状态，以任务记录为本轮验证入口。
 
 D-DATA 本轮已准备 D03～D05 SQLite 查询、分页和插座筛选，正式入口仍等待 M2 身份接入，不能宣称受保护查询已完整可用。用户同意先预留身份接入位置；[查询任务及手动检查](docs/tasks/D-DATA-query.md)区分真实数据库/网络与身份替身。以下 INIT-003 状态保留原阶段记录。
 
-本文件建立时仅健康入口。此后main已有M3业务、前端和六份SQLite迁移；INIT-003分支新增D资料数据库、显式迁移/演示初始化、配置及health/ready。D业务查询、身份、资源占用、邮件仍未实现，M1/M2业务仍待开发。ready只证明基础结构可用，不证明数据已导入或业务联调成功；M3已有D替身测试不等于真实D联通。
+本文件建立时仅健康入口。此后main已有M3业务、前端和六份SQLite迁移；INIT-003分支新增D资料数据库、显式迁移/演示初始化、配置及health/ready。当时尚未实现 D 业务查询、身份、资源占用、邮件和 M1/M2 业务，后续进展见上文。ready只证明基础结构可用，不证明数据已导入或业务联调成功；M3已有D替身测试不等于真实D联通。
 
 - [INIT-003共同基础及验证](docs/tasks/INIT-003-common-foundation.md)、[统一启动配置](backend/runtime/README.md)。
 

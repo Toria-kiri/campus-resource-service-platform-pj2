@@ -20,8 +20,6 @@ EXAMPLE = json.loads(
 BODY = EXAMPLE["request"]["body"]
 HEADERS = {
     "Idempotency-Key": "report-key",
-    "X-CSRF-Token": "test-csrf",
-    "Origin": "https://campus.test",
 }
 
 
@@ -76,7 +74,7 @@ def test_scope_visibility_and_worker_projection(env):
     c, d, path = env
     order = submit(c).json()
     detail = BASE + "/work-orders/" + order["workOrderId"]
-    c.cookies.set("campus_session", "bob")
+    c.headers["Authorization"] = "Bearer bob"
     hidden = c.get(detail)
     assert hidden.status_code == c.get(BASE + "/work-orders/unknown").status_code == 404
     assert hidden.json()["code"] == "NOT_FOUND"
@@ -185,15 +183,12 @@ def test_filters_deadlines_and_text_boundaries(env):
 
 def test_dependency_and_authorization_fail_closed(env):
     c, d, _ = env
-    c.cookies.clear()
-    assert submit(c).status_code == 401
+    del c.headers["Authorization"]
     c.cookies.set("campus_session", "alice")
-    for headers in (
-        {"Idempotency-Key": "one"},
-        {**HEADERS, "Origin": "https://wrong.test"},
-        {**HEADERS, "X-CSRF-Token": "bad"},
-    ):
-        assert submit(c, headers=headers).status_code == 403
+    assert submit(c).status_code == 401
+    for auth in ("Basic alice", "Bearer forged", "Bearer alice bob"):
+        assert submit(c, headers={**HEADERS, "Authorization": auth}).status_code == 401
+    c.headers["Authorization"] = "Bearer alice"
     assert (
         submit(
             c, headers={k: v for k, v in HEADERS.items() if k != "Idempotency-Key"}

@@ -4,16 +4,17 @@ import os
 import re
 import sqlite3
 from datetime import date
+from functools import partial
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Header, Query, Request
+from fastapi import Depends, FastAPI, Header, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BeforeValidator
 
 from . import cleanup
-from .d_client import Directory, directory, write_reference
+from .d_client import Directory, directory
 from .impact import ResourceImpact, begin_impact, lookup, process, result_for
 from .models import (
     Acceptance,
@@ -123,14 +124,12 @@ def rooms(d: D, building: str | None = None, page: Page = 1, size: Size = 20):
     response_model_exclude_unset=True,
 )
 def submit(
-    request: Request,
     report: Report,
     d: D,
     store: Orders,
     key: Annotated[Id, Header(alias="Idempotency-Key")],
 ):
     context = d.context()
-    reference = write_reference(request, context.userId)
     fingerprint = payload_hash(report)
     previous = store.previous(context.userId, key, fingerprint)
     if previous:
@@ -141,7 +140,7 @@ def submit(
     ):
         raise forbidden()
     d.check_location(report.roomId, report.seatId)
-    d.authorize(context.userId, reference, report.roomId, "M3_REPORT")
+    d.authorize(context.userId, report.roomId, "M3_REPORT")
     return store.create(context.userId, key, report, fingerprint)
 
 
@@ -174,10 +173,10 @@ def mine(
     response_model_exclude_unset=True,
 )
 def detail(workOrderId: Id, d: D, store: Orders):
-    return visible_detail(d.context(), store.detail(workOrderId))
+    return visible_detail(d.context(), store.detail(workOrderId), directory=d)
 
 
-def visible_detail(context, record, snapshot=None):
+def visible_detail(context, record, snapshot=None, *, directory=None):
     if record is None:
         raise not_found()
     reporter, current = record
@@ -185,10 +184,11 @@ def visible_detail(context, record, snapshot=None):
     if reporter == context.userId:
         return result
     managing = {"M3_DISPATCH", "M3_ACCEPT", "M3_RESOURCE_CONTROL"}
-    if current["roomId"] in context.roomScopes and managing.intersection(
-        context.permissions
-    ):
-        return result
+    room = current["roomId"]
+    if room in context.roomScopes:
+        for permission in sorted(managing.intersection(context.permissions)):
+            if directory is None or directory.allowed(context.userId, room, permission):
+                return result
     if current.get("workerId") == context.userId and "M3_WORK" in context.permissions:
         return {key: value for key, value in result.items() if key != "evaluation"}
     raise not_found()
@@ -232,6 +232,14 @@ def tasks(
         "impact": impact,
         "suspectedSafetyIssue": suspectedSafetyIssue,
     }
+    if view != "WORK":
+        rooms = [
+            room
+            for room in context.roomScopes
+            if (roomId is None or room == roomId)
+            and d.allowed(context.userId, room, permissions[view])
+        ]
+        context = context.model_copy(update={"roomScopes": rooms})
     return store.tasks(context, view, filters, overdue, page, size)
 
 
@@ -240,11 +248,8 @@ ORDER = BASE + "/work-orders/{workOrderId}"
 ORDER_RESPONSE = {"response_model": WorkOrder, "response_model_exclude_unset": True}
 
 
-def order_action(
-    request, d, store, order_id, key, operation, command, restriction_id=None
-):
+def order_action(d, store, order_id, key, operation, command, restriction_id=None):
     context = d.context()
-    reference = write_reference(request, context.userId)
     record = store.detail(order_id)
     order = visible_detail(context, record)
     room = order["roomId"]
@@ -276,7 +281,7 @@ def order_action(
             }.get(operation, "M3_DISPATCH")
             if permission not in context.permissions or room not in context.roomScopes:
                 raise forbidden()
-        reference = d.authorize(context.userId, reference, room, permission)
+        reference = d.authorize(context.userId, room, permission)
         if isinstance(command, Assignment):
             d.check_worker(room, command.workerId)
         if operation in {"M310", "M311", "M312"}:
@@ -291,9 +296,7 @@ def order_action(
         if operation == "M313" and command.confirmSafetyRecovery:
             if "M3_RESOURCE_CONTROL" not in context.permissions:
                 raise forbidden()
-            reference = d.authorize(
-                context.userId, reference, room, "M3_RESOURCE_CONTROL"
-            )
+            reference = d.authorize(context.userId, room, "M3_RESOURCE_CONTROL")
         previous = store.apply(
             order_id,
             operation,
@@ -326,84 +329,77 @@ def order_action(
 def assessment(
     workOrderId: Id,
     command: Assessment,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M306", command)
+    return order_action(d, store, workOrderId, key, "M306", command)
 
 
 @app.post(ORDER + "/reject", operation_id="M307", **ORDER_RESPONSE)
 def reject(
     workOrderId: Id,
     command: ReasonCommand,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M307", command)
+    return order_action(d, store, workOrderId, key, "M307", command)
 
 
 @app.post(ORDER + "/cancel", operation_id="M308", **ORDER_RESPONSE)
 def cancel(
     workOrderId: Id,
     command: ReasonCommand,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M308", command)
+    return order_action(d, store, workOrderId, key, "M308", command)
 
 
 @app.post(ORDER + "/assignments", operation_id="M309", **ORDER_RESPONSE)
 def assign(
     workOrderId: Id,
     command: Assignment,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M309", command)
+    return order_action(d, store, workOrderId, key, "M309", command)
 
 
 @app.post(ORDER + "/start", operation_id="M310", **ORDER_RESPONSE)
 def start_work(
     workOrderId: Id,
     command: VersionCommand,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M310", command)
+    return order_action(d, store, workOrderId, key, "M310", command)
 
 
 @app.post(ORDER + "/progress", operation_id="M311", **ORDER_RESPONSE)
 def work_progress(
     workOrderId: Id,
     command: ProgressCommand,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M311", command)
+    return order_action(d, store, workOrderId, key, "M311", command)
 
 
 @app.post(ORDER + "/finish", operation_id="M312", **ORDER_RESPONSE)
 def finish_work(
     workOrderId: Id,
     command: FinishCommand,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M312", command)
+    return order_action(d, store, workOrderId, key, "M312", command)
 
 
 @app.post(
@@ -415,24 +411,22 @@ def finish_work(
 def accept_work(
     workOrderId: Id,
     command: Acceptance,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M313", command)
+    return order_action(d, store, workOrderId, key, "M313", command)
 
 
 @app.post(ORDER + "/evaluation", operation_id="M316", **ORDER_RESPONSE)
 def evaluate_work(
     workOrderId: Id,
     command: EvaluationCreate,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M316", command)
+    return order_action(d, store, workOrderId, key, "M316", command)
 
 
 @app.post(
@@ -444,12 +438,11 @@ def evaluate_work(
 def recover_order(
     workOrderId: Id,
     command: ReasonCommand,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(request, d, store, workOrderId, key, "M315", command)
+    return order_action(d, store, workOrderId, key, "M315", command)
 
 
 @app.post(
@@ -462,27 +455,22 @@ def withdraw_plan(
     workOrderId: Id,
     restrictionId: Id,
     command: ReasonCommand,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
-    return order_action(
-        request, d, store, workOrderId, key, "M317", command, restrictionId
-    )
+    return order_action(d, store, workOrderId, key, "M317", command, restrictionId)
 
 
 @app.post(ORDER + "/resource-impact", operation_id="M314", **ORDER_RESPONSE)
 def resource_impact(
     workOrderId: Id,
     command: ResourceImpact,
-    request: Request,
     d: D,
     store: Orders,
     key: Key,
 ):
     context = d.context()
-    reference = write_reference(request, context.userId)
     record = store.detail(workOrderId)
     order = visible_detail(context, record)
     fingerprint = payload_hash(command, action="M314", order_id=workOrderId)
@@ -493,9 +481,7 @@ def resource_impact(
             or order["roomId"] not in context.roomScopes
         ):
             raise forbidden()
-        reference = d.authorize(
-            context.userId, reference, order["roomId"], "M3_RESOURCE_CONTROL"
-        )
+        reference = d.authorize(context.userId, order["roomId"], "M3_RESOURCE_CONTROL")
         if command.seatId:
             d.check_location(order["roomId"], command.seatId)
         accepted = begin_impact(
@@ -536,4 +522,4 @@ def resource_impact(
 
 @app.get(BASE + "/operations/{requestId:path}", operation_id="M318")
 def operation_progress(requestId: Id, d: D, store: Orders):
-    return lookup(store, d.context(), requestId, visible_detail)
+    return lookup(store, d.context(), requestId, partial(visible_detail, directory=d))

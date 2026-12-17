@@ -253,11 +253,13 @@ await set('input[autocomplete=username]','manager')
 await set('input[autocomplete=current-password]',process.env.DEMO_PASS)
 await click('登录')
 await has('没有访问权限')
-for (const label of ['整室申请','预约资源','故障报修','我的报修']) {
+for (const label of ['整室申请','预约资源','故障报修']) {
   await click(label)
   await has('没有访问权限')
   await wait("document.querySelector('.account strong')?.textContent==='manager'")
 }
+await click('我的报修')
+await has('没有符合条件的报修记录')
 await click('座位预约')
 await has('教室预约与资源状态')
 await click('退出登录')

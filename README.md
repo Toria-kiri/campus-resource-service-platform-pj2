@@ -1,6 +1,6 @@
 # 校园资源服务平台
 
-[课程演示启动与验收记录](docs/tasks/DELIVERY.md) · 运行 `uv run --locked python -m tests.course_demo` 可启动四个本地服务，使用独立临时库和合成账号。默认暂停在当天北京时间 08:00，追加 `--examples` 可从 10:05 开始[多账号演示](docs/tasks/DELIVERY.md)，开发页面顶部可用终端打印的时间控制口令解锁并向前调时。M1、D、M2 已完成整室占用与停用联调。五个板块共用登录，支持刷新恢复和切换账号。M3 本人记录已接入，报修教室列表和真实邮件仍受阻。
+[课程演示启动与验收记录](docs/tasks/DELIVERY.md) · 运行 `uv run --locked python -m tests.course_demo` 可启动四个本地服务，使用独立临时库和合成账号。默认暂停在当天北京时间 08:00，追加 `--examples` 可从 10:05 开始[多账号演示](docs/tasks/DELIVERY.md)，开发页面顶部可用终端打印的时间控制口令解锁并向前调时。M1、D、M2 已完成整室占用与停用联调。五个板块共用登录，支持刷新恢复和切换账号。M3 已验证指定教室报修、派单、维修、独立验收、资源恢复和评价。[D18/D19 及工单邮件](docs/tasks/D-MAIL-AUDIT.md)已通过本地收件验证。网页报修选房和外部邮箱收件仍待验收。
 
 六人协作的《软件过程管理与工程伦理》课程实践项目（PJ）。以自习座位预约为核心，连接校园空间申请与物业维护，提升资源利用率，并形成可审查的人机协作、测试、发布和伦理实践证据。
 
@@ -18,9 +18,9 @@ czr 分支 [D-ID](docs/tasks/D-ID.md) 和 [M2-FLOW](docs/tasks/M2-FLOW.md)准备
 
 D-DATA 本轮增加 D03～D05 的真实 SQLite 查询和接口处理；M2 身份尚未实现，正式入口拒绝未核实身份。可按[查询检查说明](docs/tasks/D-DATA-query.md)亲自通过 HTTP 检查九室、450 席和插座筛选；该隔离检查仅身份使用测试替身，不代表真实登录联调完成。REPAIR 用途筛选仍需明确含义，未擅自决定。
 
-2026-12-08 INIT-003分支已增加D独立SQLite资料库、版本迁移、显式演示初始化及网络health/ready；详见[共同基础](docs/tasks/INIT-003-common-foundation.md)。尚未提供D业务查询/身份/占用/邮件。以下M3进展保留，不能再将全仓库描述成无数据库实现。
+2026-12-08 INIT-003分支已增加D独立SQLite资料库、版本迁移、显式演示初始化及网络health/ready；详见[共同基础](docs/tasks/INIT-003-common-foundation.md)。该阶段只交付基础设施，后续进展见上方联调记录。以下M3进展保留，不能再将全仓库描述成无数据库实现。
 
-已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，真实 D 联调待完成。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，第 12 次已用真实 M103/M202 验证资源查询。[M1 已接入真实 D 查询、预约创建和结果恢复](docs/tasks/M1-CORE.md)，[座位预约导航与登录](frontend/README.md#座位预约导航)复用 D 身份。验证证据见 [INIT-002 任务记录](docs/tasks/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
+已初始化 Python 3.12 + uv 统一后端环境、M1/M2/M3 最小 FastAPI 入口、健康检查、pytest 与 Ruff，以及 Windows/Ubuntu 双平台基础 CI 配置。[M3 已实现 M301～M318](backend/modules/m3/README.md)，含本地 SQLite 迁移和接口测试，已通过真实 D 验证指定教室工单流程。[M3 前端](frontend/README.md) 已接入报修提交、本人记录、取消、调度、维修、验收及评价，支持从派单到完工、独立验收、资源恢复和报修人评分。F06 提供座位和整室的[只读资源查询入口](frontend/README.md#m3-f06-预约页面维修提示)，第 12 次已用真实 M103/M202 验证资源查询。[M1 已接入真实 D 查询、预约创建和结果恢复](docs/tasks/M1-CORE.md)，[座位预约导航与登录](frontend/README.md#座位预约导航)复用 D 身份。验证证据见 [INIT-002 任务记录](docs/tasks/INIT-002-dev-environment.md)，Ubuntu CI 是否通过以 GitHub Actions 实际运行结果为准。AI 变更待人工验收。
 
 
 已整理 [统一接口契约草案](contracts/README.md)：先评审接口清单和未决问题，再阅读 D/M1/M2/M3 OpenAPI、跨模块协议、示例及需求追踪。当前为 `0.4.0-draft`（2026-12-04业务决定及公共分工同步），待提供方与调用方共同评审；静态校验不代表业务实现、真实集成或接口冻结。
