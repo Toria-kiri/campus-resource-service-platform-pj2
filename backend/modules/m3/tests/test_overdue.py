@@ -10,15 +10,18 @@ from threading import Event
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.modules.m3 import recovery
+from backend.modules.m3 import impact, recovery
+from backend.modules.m3 import store as order_store
 from backend.modules.m3.models import Report
 from backend.modules.m3.overdue import CAMPUS_TIME, scan_due_stages
 from backend.modules.m3.store import MIGRATION_DIR, Store, migrate, payload_hash
 from backend.modules.m3.tests.test_dispatch import REPORT, fixture_document
+from backend.modules.m3.tests.test_impact import action, write
 from backend.modules.m3.tests.test_repair import (
     accept,
     current,
     finished,
+    ok,
     staff,
     wait_until,
 )
@@ -219,3 +222,105 @@ def test_upgrade_preserves_old_escalation_without_guessing_assignee(tmp_path):
             "STAGE_DEADLINE_REACHED",
         )
     ]
+
+
+@pytest.mark.parametrize("minutes", [120, 15], ids=["normal", "urgent"])
+@pytest.mark.parametrize("impact_first", [False, True])
+def test_assessment_and_assignment_clock_origins(
+    service_env, monkeypatch, minutes, impact_first
+):
+    asgi, d, path = service_env
+    staff(d)
+    now = DEADLINE
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(order_store, "datetime", Clock)
+    monkeypatch.setattr(impact, "datetime", Clock)
+    store = Store(path)
+    duration = timedelta(minutes=minutes)
+    urgent = minutes == 15
+    assessment = (
+        "assessment",
+        "dispatch",
+        {
+            "valid": True,
+            "reason": "已核实",
+            "urgency": "URGENT" if urgent else "NORMAL",
+        },
+    )
+    resource = (
+        "resource-impact",
+        "safety",
+        {"impact": "NOTICE_ONLY", "publicReason": "照明检修"},
+    )
+    initial, final = (resource, assessment) if impact_first else (assessment, resource)
+
+    # Leave the periodic worker stopped so the transition must record the missed stage.
+    with closing(TestClient(asgi, headers={"Authorization": "Bearer alice"})) as c:
+        reply = write(
+            c, "/work-orders", "alice", {**REPORT, "suspectedSafetyIssue": urgent}
+        )
+        assert reply.status_code == 201
+        order = reply.json()
+        order_id = order["workOrderId"]
+        assessment_deadline = now + duration
+        assert order["phase"] == "AWAITING_ASSESSMENT"
+        assert order["deadlineAt"] == assessment_deadline.isoformat()
+
+        now += timedelta(minutes=1)
+        order = ok(action(c, order, *initial[:2], **initial[2]))
+        assert order["phase"] == "AWAITING_ASSESSMENT"
+        assert order["deadlineAt"] == assessment_deadline.isoformat()
+        assert "assessmentCompletedAt" not in store.detail(order_id)[1]
+
+        now = completed_at = assessment_deadline + timedelta(seconds=1)
+        assigned_phase = ok(action(c, order, *final[:2], **final[2]))
+        assignment_deadline = now + duration
+        assert assigned_phase["phase"] == "AWAITING_ASSIGNMENT"
+        assert assigned_phase["deadlineAt"] == assignment_deadline.isoformat()
+        assert (
+            store.detail(order_id)[1]["assessmentCompletedAt"]
+            == completed_at.isoformat()
+        )
+        (old_stage,) = records(store)
+        assert old_stage[:5] == (
+            order_id,
+            "AWAITING_ASSESSMENT",
+            1,
+            assessment_deadline.isoformat(),
+            completed_at.isoformat(),
+        )
+
+        now += timedelta(minutes=2)
+        route, actor, command = assessment
+        repeated = ok(
+            action(c, assigned_phase, route, actor, key="reassess", **command)
+        )
+        assert repeated["deadlineAt"] == assignment_deadline.isoformat()
+        assert (
+            store.detail(order_id)[1]["assessmentCompletedAt"]
+            == completed_at.isoformat()
+        )
+        assert (
+            ok(action(c, assigned_phase, route, actor, key="reassess", **command))
+            == repeated
+        )
+
+        scan(store, assignment_deadline - timedelta(seconds=1))
+        assert records(store) == [old_stage]
+        late_scan = assignment_deadline + timedelta(minutes=1)
+        scan(store, late_scan)
+        scan(store, late_scan + timedelta(minutes=1))
+        old, waiting = records(store)
+        assert old == old_stage
+        assert waiting[:5] == (
+            order_id,
+            "AWAITING_ASSIGNMENT",
+            1,
+            assignment_deadline.isoformat(),
+            late_scan.isoformat(),
+        )
