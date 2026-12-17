@@ -93,7 +93,7 @@
 | M3-R08 | 开始维修与进度 | M310, M311, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R09 | 提交完工 | M312, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R10 | 验收通过与退回 | M313, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R11 | 报修人取消与管理驳回 | M307, M308, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R11 | 报修人取消与管理驳回 | M307, M308, M319, M320, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R12 | 完成后评价 | M316 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R13 | 时间口径 | D10, D12, M314 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R14 | 处理时限（确认文件 Q07） | M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
@@ -102,7 +102,7 @@
 | M3-R17 | 计划施工 | D10, M314, M317 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R18 | 紧急整室停用 | D10, M314 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R19 | M1 与 M2 的受影响预约 | D30, M114, M210 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R20 | 验收后的恢复与关闭 | D11, D12, D16, M315 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R20 | 验收后的恢复与关闭 | D11, D12, D16, M315, M319, M320 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R21 | 多来源与重复乱序 | D11, D12, D14, D31 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R22 | 部分失败与可恢复性 | D13, D14, D30, M317, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R23 | 操作与错误处理 | D13, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
@@ -191,7 +191,7 @@ D-R09：登记/注销教室座位及独立座位管理由M1主要实现，课程
 | M3-T44 | D02/D04/D11/D13、M318 | 依赖失败或未知清楚区分，不伪造权限、停用或恢复成功 |
 | M3-T45/T46 | 未来迁移与定向故障注入 | 本次没有Schema或业务实现，留待空库/升级/重复迁移与关键规则变异验证 |
 | M3-T47 | M301–M318、D资源接口与M1/M2协调 | 浏览器走真实API完成闭环，前端状态/时间与资源事实一致；示例不替代该证据 |
-| M3-T49 | M307/M308/M315、D12/D14 | 错误停用先独立核实、安全清理，再取消/驳回，停用历史不删除 |
+| M3-T49 | M319/M320/M315/M307/M308、D12/D14 | 错误停用先独立核实、安全清理，再取消/驳回，停用历史不删除 |
 | M3-T50 | M318、D13及QUEUED操作 | 未发送请求重启后同源恢复，不谎称已发送；未确认不准开工/完成 |
 | M3-T51 | M318、D10/D12及错误字典 | 明确拒绝进入失败/调度处置，保留最后确认资源状态，不伪装未知 |
 | M3-T52 | M314、D10/D31、U04/U05 | 分别保存发现/确认/生效/D建立时刻；首轮无历史追溯写入端点，不以单表回填宣称下游已更正 |
@@ -243,7 +243,7 @@ M3-R03/R08/R09/R10/R12/R20 的[公开接口测试](../backend/modules/m3/tests/t
 
 ### M315、M317 分人安全恢复与计划撤回
 
-[接口测试](../backend/modules/m3/tests/test_withdraw_recovery.py)覆盖 M3-R17/R20/R22 中的分人授权、恢复前置条件、按来源撤回、D14 确认及中断恢复，对应 T28/T36/T40 的 M3 行为。真实 D 的关闭屏障和生效边界仍需联调。派单前误停用的独立核实入口（T49）仍待契约明确。
+[接口测试](../backend/modules/m3/tests/test_withdraw_recovery.py)覆盖 M3-R17/R20/R22 中的分人授权、恢复前置条件、按来源撤回、D14 确认及中断恢复，对应 T28/T36/T40 的 M3 行为。[T40 真实 D 联调](../docs/tasks/DELIVERY.md#m3-t40-创建结果未知时撤回计划)覆盖 D14 封存迟到创建、清理已建限制和丢回执后重试。D12/D14 的生效时刻并发仍待跨服务验证。[T49 更正回归](../backend/modules/m3/tests/test_correction.py)和[四服务联调](../tests/test_course_delivery.py)覆盖 M319/M320 独立核实、M315 安全清理和另行终结。
 
 ### M3-R15/R24 后台超时升级
 

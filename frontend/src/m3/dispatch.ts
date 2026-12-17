@@ -1,4 +1,5 @@
 import { allItems, base, request, type Order, type Page, type Resource } from './api.ts'
+import { canRequestCorrection, correcting } from './review.ts'
 export const impacts = {
   UNASSESSED: '待确认',
   NOTICE_ONLY: '普通维修提示',
@@ -36,7 +37,7 @@ export function failureReviewHref(order: Order, source: Resource) {
   if (source.status === 'RELEASED') return
   const type = source.operation?.operationType
   if (type === 'M313' || type === 'M315') {
-    if (order.status === 'PENDING_ACCEPTANCE') return '#/acceptance/' + id
+    if (order.status === 'PENDING_ACCEPTANCE' || correcting(order)) return '#/acceptance/' + id
   } else if (
     type === 'M314' ||
     type === 'M317' ||
@@ -46,11 +47,13 @@ export function failureReviewHref(order: Order, source: Resource) {
   }
 }
 export function availableActions(order: Order) {
-  const actions: ('assessment' | 'assignments' | 'reject')[] = []
+  const actions: ('assessment' | 'assignments' | 'reject' | 'stop-corrections')[] = []
+  if (correcting(order)) return actions
   if (order.status === 'SUBMITTED') {
     actions.push('assessment')
     if (order.phase === 'AWAITING_ASSIGNMENT') actions.push('assignments')
-    actions.push('reject')
+    if (canRequestCorrection(order)) actions.push('stop-corrections')
+    if (order.impact === 'UNASSESSED') actions.push('reject')
   } else if (order.status === 'ASSIGNED' || order.status === 'IN_PROGRESS')
     actions.push('assignments')
   return actions

@@ -2232,7 +2232,7 @@
       "post": {
         "operationId": "M315",
         "summary": "确认安全恢复并请求同源解除",
-        "description": "确认安全恢复并请求同源解除。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "description": "安全确认后请求 D 同源解除。派单前更正须经 M320 通过，全部来源清理后仍为 SUBMITTED，按 M307/M308 单独终结。",
         "tags": [
           "M3"
         ],
@@ -2244,7 +2244,7 @@
         "x-requirements": [
           "M3-R20"
         ],
-        "x-permission": "资源管控；独立验收条件已满足",
+        "x-permission": "资源管控，已通过技术验收或派单前独立更正核实",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -2389,10 +2389,10 @@
         "x-state-authority": "M3业务事实；D为资源事实唯一权威",
         "x-callers": "USER",
         "x-preconditions": [
-          "资源管控；独立验收条件已满足；当前合法业务阶段与版本；详见操作原说明"
+          "资源管控，已通过技术验收或派单前独立更正核实，工单版本匹配"
         ],
         "x-state-effects": [
-          "确认安全恢复并请求同源解除。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
+          "安全确认后请求 D 同源解除。派单前更正须经 M320 通过，全部来源清理后仍为 SUBMITTED，按 M307/M308 单独终结。"
         ],
         "x-implementation-owner": "M3",
         "x-business-decision": "CONFIRMED_2026_12_04"
@@ -2860,6 +2860,312 @@
         ],
         "x-implementation-owner": "M3",
         "x-business-decision": "CONFIRMED_2026_12_04"
+      }
+    },
+    "/api/v1/m3/work-orders/{workOrderId}/stop-corrections": {
+      "post": {
+        "operationId": "M319",
+        "summary": "申请派单前停用更正",
+        "description": "记录更正原因并等待独立核实。暂停评估、派单和撤回，保留停用。",
+        "tags": [
+          "M3"
+        ],
+        "security": [
+          {
+            "UserBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R03",
+          "M3-R11",
+          "M3-R20"
+        ],
+        "x-permission": "调度 M3_DISPATCH，未派单且有已确认的停用来源，无在途操作",
+        "x-phase": "P0",
+        "x-review-blockers": [],
+        "parameters": [
+          {
+            "name": "workOrderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/WorkOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/ReasonCommand"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "M3",
+        "x-state-authority": "M3业务事实；D为资源事实唯一权威",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "调度 M3_DISPATCH，未派单且有已确认的停用来源，无在途操作，工单版本匹配"
+        ],
+        "x-state-effects": [
+          "记录更正原因并等待独立核实。暂停评估、派单和撤回，保留停用。"
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "M3_T49_PENDING_JOINT_REVIEW"
+      }
+    },
+    "/api/v1/m3/work-orders/{workOrderId}/stop-corrections/review": {
+      "post": {
+        "operationId": "M320",
+        "summary": "独立核实停用更正",
+        "description": "记录核实依据。通过后仍须 M315 安全确认，拒绝则保留停用并恢复调度。新增隐患使旧核实失效。",
+        "tags": [
+          "M3"
+        ],
+        "security": [
+          {
+            "UserBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R03",
+          "M3-R11",
+          "M3-R20"
+        ],
+        "x-permission": "验收 M3_ACCEPT，待核实且非报修人、申请人或当前停用确认人",
+        "x-phase": "P0",
+        "x-review-blockers": [],
+        "parameters": [
+          {
+            "name": "workOrderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/WorkOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/CorrectionReview"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "M3",
+        "x-state-authority": "M3业务事实；D为资源事实唯一权威",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "验收 M3_ACCEPT，待核实且非报修人、申请人或当前停用确认人，工单版本匹配"
+        ],
+        "x-state-effects": [
+          "记录核实依据。通过后仍须 M315 安全确认，拒绝则保留停用并恢复调度。新增隐患使旧核实失效。"
+        ],
+        "x-implementation-owner": "M3",
+        "x-business-decision": "M3_T49_PENDING_JOINT_REVIEW"
       }
     }
   },

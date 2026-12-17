@@ -59,6 +59,8 @@ INIT-003版本原则：旧数据库通过新增版本化SQL及代码清单向前
 
 D20/D21 的[接入与验证记录](docs/tasks/D20-D21-audit.md)包含独立审计授权、D02 事件绑定和 D、M3 升级顺序。
 
+[M3 派单前误停用更正](docs/tasks/M3-T49.md)接入 M319、M320，复用 M315 和 D 同源解除。接口方案待共同复核。
+
 | 开发任务 | 必读需求 | 接口入口及主要依赖 |
 | --- | --- | --- |
 | M1 | [M1需求](docs/requirements/M1-requirements.md) | [M1接口](contracts/openapi/m1.json)；调用 D 身份、主数据、资源、码、邮件、审计 |

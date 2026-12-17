@@ -6,7 +6,9 @@ import sqlite3
 import time
 from contextlib import closing
 from datetime import datetime, timedelta
+from threading import Event
 
+import httpx
 import pytest
 
 from backend.modules.m1 import reservations
@@ -680,3 +682,292 @@ def test_m3_t28_withdraw_plan_keeps_work_order_and_adjacent_slots(campus):
     assert create() == plan and withdraw() == result
     assert checked(m3.get(detail, headers=bearer(learner))) == result
     assert available() and fact() == released
+
+
+def test_m3_t49_pre_dispatch_correction_releases_only_its_source(campus, monkeypatch):
+    clients, tokens = campus
+    m3, m1 = clients["m3"], clients["m1"]
+    learner = tokens["learner"]
+    start = (reservations.now() + timedelta(days=2)).replace(
+        hour=10, minute=0, second=0, microsecond=0
+    )
+    monkeypatch.setattr(reservations, "now", lambda: start - timedelta(hours=1))
+    seat = dict(
+        roomId="101",
+        seatId="10115",
+        startAt=start.isoformat(),
+        endAt=(start + timedelta(hours=1)).isoformat(),
+    )
+    reserved = checked(write(m1, M1 + "/reservations", learner, "initial", seat), 201)
+    booking = M1 + "/reservations/" + reserved["reservationId"]
+    root = "/api/v1/m3/work-orders"
+
+    def available():
+        return checked(
+            m1.get(M1 + "/availability", params=seat, headers=bearer(learner))
+        )["available"]
+
+    def advance(order, actor, route, **body):
+        oid = order["workOrderId"]
+        return write(
+            m3,
+            root + "/" + oid + "/" + route,
+            tokens[actor],
+            oid + "-" + route.replace("/", "-"),
+            dict(body, expectedVersion=order["version"]),
+        )
+
+    def stop(key):
+        order = checked(
+            write(
+                m3,
+                root,
+                learner,
+                key,
+                dict(
+                    roomId="101",
+                    seatId="10115",
+                    title="教室座位插座松动",
+                    description="现场反馈座位插座疑似松动。",
+                    category="ELECTRICAL",
+                    suspectedSafetyIssue=True,
+                ),
+            ),
+            201,
+        )
+        return checked(
+            advance(
+                order,
+                "repair",
+                "resource-impact",
+                impact="EMERGENCY_STOP",
+                scope="SEAT",
+                seatId="10115",
+                publicReason="插座核查",
+            )
+        )
+
+    first, second = stop("first"), stop("second")
+    eventually(lambda: m1.get(booking, headers=bearer(learner)), "SYSTEM_CANCELLED")
+    for index, order in enumerate((first, second)):
+        requested = checked(
+            advance(order, "dispatcher", "stop-corrections", reason="报修地点误填")
+        )
+        assert (
+            advance(
+                requested,
+                "repair",
+                "stop-corrections/review",
+                approved=True,
+                reason="未独立核实",
+            ).status_code
+            == 403
+        )
+        reviewed = checked(
+            advance(
+                requested,
+                "reviewer",
+                "stop-corrections/review",
+                approved=True,
+                reason="已到场独立核实位置和安全条件",
+            )
+        )
+        assert not available()
+        assert (
+            advance(reviewed, "learner", "cancel", reason="提前操作").status_code == 409
+        )
+        cleared = checked(
+            advance(reviewed, "repair", "recovery", reason="确认可以解除本来源")
+        )
+        assert cleared["stopCorrection"]["state"] == "CLEARED"
+        assert cleared["resourceSync"][0]["status"] == "RELEASED"
+        assert cleared["status"] == "SUBMITTED" and "acceptances" not in cleared
+        assert available() == (index == 1)
+        cancelled = checked(
+            advance(cleared, "learner", "cancel", reason="报修地点有误")
+        )
+        assert cancelled["status"] == "CANCELLED"
+    assert (
+        checked(m1.get(booking, headers=bearer(learner)))["status"]
+        == "SYSTEM_CANCELLED"
+    )
+
+
+@pytest.mark.parametrize(
+    "create_reaches_d", [False, True], ids=["late-create", "lost-receipt"]
+)
+def test_m3_t40_unconfirmed_plan_is_fenced_by_real_d(
+    campus, monkeypatch, create_reaches_d
+):
+    """D14 must cover both an unseen create and an already-established plan."""
+    clients, tokens = campus
+    d, m1, m3 = (clients[name] for name in ("d", "m1", "m3"))
+    learner, repair = tokens["learner"], tokens["repair"]
+    d_token = os.environ["M3_D_SERVICE_TOKEN"]
+    service_root = "/service/v1/d"
+    create_path = service_root + "/restrictions"
+    start = (datetime.now(reservations.CAMPUS) + timedelta(days=1)).replace(
+        hour=10, minute=0, second=0, microsecond=0
+    )
+    params = dict(
+        roomId="101",
+        seatId="10115",
+        startAt=start.isoformat(),
+        endAt=(start + timedelta(hours=1)).isoformat(),
+    )
+    root = "/api/v1/m3/work-orders"
+    report = dict(
+        roomId="101",
+        seatId="10115",
+        category="ELECTRICAL",
+        title="座位插座待检修",
+        description="插座面板松动，需要安排检修。",
+        suspectedSafetyIssue=False,
+    )
+    order = checked(write(m3, root, learner, "report", report), 201)
+    detail = root + "/" + order["workOrderId"]
+
+    def available():
+        return checked(
+            m1.get(M1 + "/availability", params=params, headers=bearer(learner))
+        )["available"]
+
+    real_send = httpx.Client.send
+    allow_close_receipt = Event()
+    create_requests = []
+    close_receipts = []
+
+    def send(client, request, **kwargs):
+        # Inject loss only between M3 and D. All D writes and direct probes use real HTTP.
+        if (
+            client is not d
+            and request.url.host == d.base_url.host
+            and request.url.port == d.base_url.port
+        ):
+            path = request.url.path
+            if request.method == "POST" and path == create_path:
+                response = (
+                    real_send(client, request, **kwargs) if create_reaches_d else None
+                )
+                create_requests.append((request, response))
+                raise httpx.ReadTimeout("create receipt unavailable", request=request)
+            if request.method == "GET" and any(
+                path
+                == service_root + "/operations/" + captured.headers["Idempotency-Key"]
+                for captured, _ in create_requests
+            ):
+                raise httpx.ReadTimeout(
+                    "create lookup unavailable to M3", request=request
+                )
+            if request.method == "POST" and path.endswith("/close"):
+                response = real_send(client, request, **kwargs)
+                close_receipts.append((request.headers["Idempotency-Key"], response))
+                if not allow_close_receipt.is_set():
+                    raise httpx.ReadTimeout(
+                        "close receipt unavailable", request=request
+                    )
+                return response
+        return real_send(client, request, **kwargs)
+
+    assert available()
+    monkeypatch.setattr(httpx.Client, "send", send)
+    plan = write(
+        m3,
+        detail + "/resource-impact",
+        repair,
+        "plan",
+        dict(
+            expectedVersion=order["version"],
+            impact="PLANNED_STOP",
+            scope="SEAT",
+            seatId="10115",
+            publicReason="检修插座",
+            plannedStartAt=params["startAt"],
+            plannedEndAt=params["endAt"],
+        ),
+    )
+    assert checked(plan, 202)["status"] == "RESULT_UNKNOWN"
+    original, receipt = create_requests[0]
+    d_key = original.headers["Idempotency-Key"]
+    operation_path = service_root + "/operations/" + d_key
+    if create_reaches_d:
+        restriction = checked(receipt, 201)
+        assert (
+            checked(d.get(operation_path, headers=bearer(d_token)))["resultId"]
+            == restriction["restrictionId"]
+        )
+        assert not available()
+    else:
+        assert receipt is None
+        assert d.get(operation_path, headers=bearer(d_token)).status_code == 404
+        assert available()
+
+    pending = checked(m3.get(detail, headers=bearer(repair)))
+    source = pending["resourceSync"][0]
+    assert source["status"] == "CREATE_PENDING" and "restrictionId" not in source
+    route = detail + "/planned-restrictions/" + source["resourceKey"] + "/withdraw"
+    command = dict(expectedVersion=pending["version"], reason="取消原检修窗口")
+    withdrawal = write(m3, route, repair, "withdraw", command)
+    assert checked(withdrawal, 202)["status"] == "RESULT_UNKNOWN"
+    location = withdrawal.headers["Location"]
+    assert (
+        checked(m3.get(location, headers=bearer(repair)))["status"] == "RESULT_UNKNOWN"
+    )
+    proof = checked(close_receipts[0][1])
+    assert proof["creationRequestId"] == d_key
+    assert proof["source"] == dict(
+        module="M3", businessId=order["workOrderId"], resourceKey=source["resourceKey"]
+    )
+    assert proof["creationFenced"] is True and proof["resourceCleared"] is True
+    if create_reaches_d:
+        fact = checked(
+            d.get(
+                create_path + "/" + restriction["restrictionId"],
+                headers=bearer(d_token),
+            )
+        )
+        assert fact["status"] == "RELEASED"
+        assert fact["source"] == proof["source"]
+    assert available()
+    resolving = checked(m3.get(detail, headers=bearer(learner)))
+    assert resolving["resourceSync"][0]["status"] == "RELEASE_PENDING"
+    assert (
+        write(
+            m3,
+            detail + "/cancel",
+            learner,
+            "too-soon",
+            dict(expectedVersion=resolving["version"], reason="等待撤回确认"),
+        ).status_code
+        == 409
+    )
+
+    # Deliver the captured D10 after D14, including a retry under a different key.
+    for key in (d_key, "different-key-for-same-source"):
+        response = d.post(
+            create_path,
+            content=original.content,
+            headers={
+                "Authorization": "Bearer " + d_token,
+                "Idempotency-Key": key,
+                "Content-Type": "application/json",
+            },
+        )
+        assert (
+            response.status_code == 409 and response.json()["code"] == "CREATION_CLOSED"
+        )
+    assert available()
+
+    allow_close_receipt.set()
+    eventually(lambda: m3.get(location, headers=bearer(repair)), "SUCCEEDED")
+    result = checked(write(m3, route, repair, "withdraw", command))
+    assert result["status"] == "SUBMITTED" and result["impact"] == "UNASSESSED"
+    assert result["resourceSync"][0]["status"] == "RELEASED"
+    assert (
+        checked(m3.get(plan.headers["Location"], headers=bearer(repair)))["status"]
+        == "FAILED"
+    )
+    assert len(close_receipts) >= 2
+    assert len({key for key, _ in close_receipts}) == 1
+    assert all(checked(response) == proof for _, response in close_receipts)
+    assert available()

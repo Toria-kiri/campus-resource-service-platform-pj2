@@ -55,7 +55,22 @@ export interface Resource {
     error?: { code: string; message: string }
   }
 }
+export const correctionLabels = {
+  REQUESTED: '等待独立核实',
+  VERIFIED: '已核实，等待安全恢复',
+  DECLINED: '更正未通过，保留停用',
+  RELEASING: '正在解除本工单的限制',
+  CLEARED: '本工单的停用已解除',
+  SUPERSEDED: '资源影响已变化，请重新核实',
+}
 export interface Order {
+  stopCorrection?: {
+    state: keyof typeof correctionLabels
+    requestedAt: string
+    reviewedAt?: string
+    requestReason?: string
+    reviewReason?: string
+  }
   workOrderId: string
   roomId: string
   seatId?: string
@@ -166,7 +181,7 @@ export async function writeOrder<T = Order>(
       }
     | { expectedVersion: number; score: number; comment?: string }
     | RepairCommand
-    | { expectedVersion: number; reason: string }
+    | { expectedVersion: number; reason: string; approved?: boolean }
     | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
     | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string },
 ) {

@@ -1,6 +1,9 @@
 import { orderPath, type Order, type Resource } from './api.ts'
 
+import { correcting } from './review.ts'
+
 export function withdrawalTarget(order: Order, source: Resource) {
+  if (correcting(order)) return undefined
   if (order.status !== 'SUBMITTED' && order.status !== 'ASSIGNED') return undefined
   // An emergency may have been added after a plan. M317 checks the selected source's original intent.
   const mayIncludePlan =

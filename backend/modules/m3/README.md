@@ -27,6 +27,8 @@
 | M316 | `POST /api/v1/m3/work-orders/{workOrderId}/evaluation` | 报修人对已完成工单评价一次，提交整数 1～5 分及可选文字 |
 | M317 | `POST /api/v1/m3/work-orders/{workOrderId}/planned-restrictions/{restrictionId}/withdraw` | 撤回尚未生效和开工的单个计划，保留工单及其他来源 |
 | M318 | `GET /api/v1/m3/operations/{requestId}` | 查询当前操作及结果；原操作者或有权查看工单的用户可访问 |
+| M319 | `POST /api/v1/m3/work-orders/{workOrderId}/stop-corrections` | 申请派单前停用更正，调度 M3_DISPATCH，未派单且有已确认的停用来源，无在途操作 |
+| M320 | `POST /api/v1/m3/work-orders/{workOrderId}/stop-corrections/review` | 独立核实停用更正，验收 M3_ACCEPT，待核实且非报修人、申请人或当前停用确认人 |
 
 字段和错误以 [M3 OpenAPI](../../../contracts/openapi/m3.json) 为准。M302 保存首次返回的快照，以便相同请求重放。疑似安全问题进入紧急待评估队列，截止时间为提交后 15 分钟，普通报修为 2 小时。
 
@@ -82,7 +84,7 @@ M315 和 M317 均需当前教室的 `M3_RESOURCE_CONTROL`、Bearer 凭据、幂�
 
 M317 对已建立的计划使用 D 返回的 `restrictionId`，经 D11 核实来源、版本和起始时刻后通过 D12 撤回。创建结果未知、尚无 D 编号时，本版支持在同一路径传该工单公开的 `resourceSync[].resourceKey`。此寻址约定待 D 组共同确认。M3 通过 D14 封存原创建请求，只在收到同来源、同创建号且两项保证均成立的 CloseResult 后确认已撤回。202 可通过 Location 查询 M318。撤回保留原工单，其他来源继续独立生效。
 
-D 组需要验证 D12/D14 在生效边界的原子裁决、D14 对迟到旧创建的拦截，以及重启后按原键查询或重放。派单前误停用（T49）仍需确定独立核实的公开入口。[报修、调度、维修、验收与评价页面](../../../frontend/README.md)已接入。真实 D 单座紧急停用和分人恢复已在[分支联调](../../../docs/tasks/DELIVERY.md)验证，选房及计划撤回边界仍待复验。[分人恢复及撤回测试](tests/test_withdraw_recovery.py)
+[T40 联调](../../../docs/tasks/DELIVERY.md#m3-t40-创建结果未知时撤回计划)已验证真实 D14 拦截迟到创建及回执丢失后按原键确认。D12/D14 在计划生效时刻的并发裁决仍待跨服务验证。派单前误停用走 [T49 更正流程](../../../docs/tasks/M3-T49.md)，核实更正不会生成技术验收记录。[报修、调度、维修、验收与评价页面](../../../frontend/README.md)已接入。真实 D 单座紧急停用和分人恢复已在[分支联调](../../../docs/tasks/DELIVERY.md)验证，选房及计划撤回边界仍待复验。[分人恢复及撤回测试](tests/test_withdraw_recovery.py)
 
 ## M3-FLOW 维修邮件
 
