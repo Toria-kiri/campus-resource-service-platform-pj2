@@ -157,6 +157,7 @@ uv run --locked python -m tests.course_demo --check
 - `uv run --locked python -m pytest -q backend/modules/m3/tests tests/test_course_delivery.py` 对应的 Python 3.12 测试通过 77 项。前端 70 项测试和生产构建通过。邮件接入后的全量后端回归通过 196 项，此后新增的单座流程已包含在 77 项里，不能把两次结果相加。
 - `uv run --locked python -m tests.course_demo --check` 仍返回非零。M301 和 D03 的 REPAIR 查询均为 503，D18、D19 已注册。[本地邮件验证](D-MAIL-AUDIT.md)不代表外部收件。可报修教室范围待共同确认，不能以通用教室列表替代，也未从浏览器成功提交新工单。
 
+
 ## 2026-12-17 统一登录与 M3 工作台合并检查
 
 本地整合 main `6a6c780`，保留统一登录、演示时钟、角色工作台和工单筛选回退。登录后可以查询本人的报修记录。提交新报修另查 M3_REPORT 权限。工作人员从故障报修入口进入授权工作台。外部收件和网页选房仍按上节单独跟踪。
@@ -165,3 +166,25 @@ uv run --locked python -m tests.course_demo --check
 - `npm.cmd --prefix frontend run build` 通过，`npm.cmd --prefix frontend test` 通过 77 项。
 - Edge 检查 `uv run --locked python -m tests.course_browser` 三次在连续预约时遇到连接失败或部分座位状态未知。另用临时副本增加可选的页面重试操作，保留全部断言，完整通过且本次没有触发重试。已检查跨板块登录、拒绝访问后返回、本人报修、切换账号和退出。座位查询稳定性仍需排查，未将临时副本纳入仓库。
 - `uv run --locked python -m tests.course_demo --check` 返回非零，M301 和 D03 的 REPAIR 查询返回 503，D18、D19 已注册。
+
+## M3-T38 多来源恢复与旧请求重放
+
+在 main `54a43ab` 上使用隔离的四服务环境。运行 `uv run --locked pytest -q tests/test_course_delivery.py -k t38`。测试从已知教室和座位提交工单，不覆盖 M301 选房。
+
+1. 先预约 101 教室 15 号座位，分别以插座损坏和线路过热建立两张真实维修工单，逐张评估、紧急停用、派单、开工、完工和技术验收。D11 核实两条不同的限制及各自的工单与来源编号，原预约系统取消，16 号座位仍可用。
+2. 叠加管理员整室停用，再由资源管理员确认第一张工单安全恢复。第一条限制解除，第二条保持原状，两座仍不可用。
+3. 管理员启用教室，重放第一次恢复。16 号恢复，15 号仍不可用，尝试预约返回 409。确认第二张工单安全恢复后 15 号可用，原预约仍为系统取消，违约次数为零。
+4. 重放第一张工单的旧 M314 请求。核实返回原限制编号，当前工单、D11 解除记录和座位可用性未改变。这只覆盖旧请求晚到，不代表 T39 的全部事件乱序场景已验收。
+
+## M3-T28 计划停用撤回和 T46 回归有效性
+
+在 main `6a6c780` 上同步复核。使用 `uv run --locked pytest -q tests/test_course_delivery.py -k t28` 验证 101 教室 15 号座位次日 10:00～11:00 的计划停用。检查相邻座位、前后一小时均可用，调度权限无法撤回。第一次撤回后不使用响应内容，以原键取得结果。核对 D11 已解除、M304 工单保留、座位可用，迟到的原创建请求和撤回重放均不改变现状。此处验证客户端丢弃响应，未在真实 D 上注入网络断线或模拟生效时刻竞争。
+
+另在 `42f1880` 临时副本逐项完成 T46，先跑对应测试，再单独改变一个判断并复测，恢复源码后重跑。未改原工作区的业务代码。四个用例原始和恢复后都通过。
+
+| 临时改动 | 检查用例 | 故障结果 |
+| --- | --- | --- |
+| 跳过本轮维修人自验收限制 | test_transferred_participants_and_concurrent_reviews | 未得到预期的 SELF_ACCEPTANCE_FORBIDDEN，测试失败 |
+| 解除请求使用无关来源编号 | test_m3_t38_recovery_keeps_other_repairs_and_room_stop | 恢复请求返回 403，测试失败 |
+| 截止时刻按未逾期处理 | test_exact_cutoff_parallel_scans_and_repair_rounds | 整秒、微秒两个用例均检出缺失的逾期记录 |
+

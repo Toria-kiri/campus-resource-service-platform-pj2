@@ -417,3 +417,235 @@ def test_m3_seat_repair_through_independent_recovery(mail_campus, monkeypatch):
     assert checked(m3.get(detail, headers=bearer(learner)))["evaluation"]["score"] == 5
     expect_mail("报修工单已完成", "learner")
     assert len(repair_mail()) == 4
+
+
+def test_m3_t38_recovery_keeps_other_repairs_and_room_stop(campus, monkeypatch):
+    """Two M3 sources on one seat plus D42. No release may clear a different source."""
+    clients, tokens = campus
+    m3, d, m1 = clients["m3"], clients["d"], clients["m1"]
+    learner = tokens["learner"]
+    student = bearer(learner)
+    worker = checked(d.get(D + "/context", headers=bearer(tokens["technician"])))[
+        "userId"
+    ]
+    start = (reservations.now() + timedelta(days=2)).replace(
+        hour=9, minute=0, second=0, microsecond=0
+    )
+    monkeypatch.setattr(reservations, "now", lambda: start - timedelta(hours=1))
+    seat = dict(
+        roomId="101",
+        seatId="10115",
+        startAt=start.isoformat(),
+        endAt=(start + timedelta(hours=1)).isoformat(),
+    )
+    booking = checked(write(m1, M1 + "/reservations", learner, "original", seat), 201)
+    reservation = M1 + "/reservations/" + booking["reservationId"]
+
+    def available(seat_id):
+        return checked(
+            m1.get(
+                M1 + "/availability", headers=student, params=dict(seat, seatId=seat_id)
+            )
+        )["available"]
+
+    root = "/api/v1/m3/work-orders"
+
+    def advance(order, actor, action, **fields):
+        oid = order["workOrderId"]
+        return checked(
+            write(
+                m3,
+                f"{root}/{oid}/{action}",
+                tokens[actor],
+                f"{oid}-{action}",
+                dict(expectedVersion=order["version"], **fields),
+            )
+        )
+
+    def impose(order, fault):
+        return advance(
+            order,
+            "repair",
+            "resource-impact",
+            scope="SEAT",
+            seatId="10115",
+            impact="EMERGENCY_STOP",
+            publicReason=fault,
+        )
+
+    def stop_and_repair(key, fault):
+        report = dict(
+            roomId="101",
+            seatId="10115",
+            category="ELECTRICAL",
+            title=fault,
+            description=f"第十五号座位发现{fault}，请检查并排除隐患。",
+            suspectedSafetyIssue=True,
+        )
+        order = checked(write(m3, root, learner, key, report), 201)
+        order = advance(
+            order,
+            "dispatcher",
+            "assessment",
+            valid=True,
+            urgency="URGENT",
+            reason="已到场核实",
+        )
+        assessed = order
+        order = impose(assessed, fault)
+        order = advance(
+            order, "dispatcher", "assignments", workerId=worker, reason="安排专业检修"
+        )
+        order = advance(order, "technician", "start")
+        order = advance(order, "technician", "finish", result=f"已排除{fault}并复测")
+        passed = advance(
+            order, "reviewer", "acceptance", round=order["round"], decision="PASS"
+        )
+        assert passed["status"] == "PENDING_ACCEPTANCE"
+        return passed, assessed
+
+    def source(order):
+        item = order["resourceSync"][0]
+        result = checked(
+            d.get(
+                "/service/v1/d/restrictions/" + item["restrictionId"],
+                headers=bearer(os.environ["M3_D_SERVICE_TOKEN"]),
+            )
+        )
+        assert result["source"] == dict(
+            module="M3",
+            businessId=order["workOrderId"],
+            resourceKey=item["resourceKey"],
+        )
+        return result
+
+    def recover(order):
+        return advance(order, "repair", "recovery", reason="该项隐患已排除")
+
+    a, first_assessment = stop_and_repair("socket", "插座面板破裂")
+    eventually(lambda: m1.get(reservation, headers=student), "SYSTEM_CANCELLED")
+    b, _ = stop_and_repair("wiring", "供电线路过热")
+    first, second = source(a), source(b)
+    assert first["restrictionId"] != second["restrictionId"]
+    assert first["status"] == second["status"] == "ESTABLISHED"
+    assert not available("10115") and available("10116")
+
+    room = D + "/rooms/101"
+
+    def room_status(disabled, version):
+        change = dict(disabled=disabled, reason="教室整体检修", expectedVersion=version)
+        return checked(
+            write(
+                d,
+                room + "/status",
+                tokens["manager"],
+                f"room-{disabled}",
+                change,
+                "PUT",
+            )
+        )["room"]
+
+    disabled = room_status(True, checked(d.get(room, headers=student))["version"])
+    closed = recover(a)
+    assert closed["status"] == "COMPLETED"
+    assert source(a)["status"] == "RELEASED" and source(b) == second
+    assert not available("10115") and not available("10116")
+    assert room_status(False, disabled["version"])["disabled"] is False
+    assert recover(a) == closed
+    assert source(b) == second and not available("10115") and available("10116")
+    assert (
+        write(m1, M1 + "/reservations", learner, "still-blocked", seat).status_code
+        == 409
+    )
+    assert recover(b)["status"] == "COMPLETED"
+    assert source(b)["status"] == "RELEASED" and available("10115")
+    assert checked(m1.get(reservation, headers=student))["status"] == "SYSTEM_CANCELLED"
+    assert checked(m1.get(M1 + "/eligibility", headers=student))["violationCount"] == 0
+
+    # A delayed retry of the original create may return its historical receipt.
+    # Both the current M3 order and D's release must remain unchanged.
+    released = source(a)
+    replay = impose(first_assessment, "插座面板破裂")
+    assert replay["resourceSync"][0]["restrictionId"] == first["restrictionId"]
+    assert source(a) == released and available("10115")
+    assert checked(m3.get(root + "/" + a["workOrderId"], headers=student)) == closed
+
+
+def test_m3_t28_withdraw_plan_keeps_work_order_and_adjacent_slots(campus):
+    """A future single-seat plan is half-open. Its withdrawal is not a cancellation."""
+    clients, tokens = campus
+    m3, m1, d = clients["m3"], clients["m1"], clients["d"]
+    learner, repair = tokens["learner"], tokens["repair"]
+    start = (datetime.now(reservations.CAMPUS) + timedelta(days=1)).replace(
+        hour=10, minute=0, second=0, microsecond=0
+    )
+    hour = timedelta(hours=1)
+
+    def available(seat="10115", at=start):
+        params = dict(
+            roomId="101",
+            seatId=seat,
+            startAt=at.isoformat(),
+            endAt=(at + hour).isoformat(),
+        )
+        return checked(
+            m1.get(M1 + "/availability", headers=bearer(learner), params=params)
+        )["available"]
+
+    assert available()
+    root = "/api/v1/m3/work-orders"
+    report = dict(
+        roomId="101",
+        seatId="10115",
+        category="LIGHTING",
+        title="座位灯架松动",
+        description="第十五号座位的灯架螺丝松动，需要检修。",
+        suspectedSafetyIssue=False,
+    )
+    order = checked(write(m3, root, learner, "report", report), 201)
+    detail = root + "/" + order["workOrderId"]
+    request = dict(
+        expectedVersion=order["version"],
+        impact="PLANNED_STOP",
+        scope="SEAT",
+        seatId="10115",
+        publicReason="计划检修",
+        plannedStartAt=start.isoformat(),
+        plannedEndAt=(start + hour).isoformat(),
+    )
+
+    def create():
+        return checked(write(m3, detail + "/resource-impact", repair, "plan", request))
+
+    plan = create()
+    target = plan["resourceSync"][0]["restrictionId"]
+
+    def fact():
+        return checked(
+            d.get(
+                "/service/v1/d/restrictions/" + target,
+                headers=bearer(os.environ["M3_D_SERVICE_TOKEN"]),
+            )
+        )
+
+    assert fact()["status"] == "ESTABLISHED"
+    assert not available() and available("10116")
+    assert available(at=start - hour) and available(at=start + hour)
+    route = detail + "/planned-restrictions/" + target + "/withdraw"
+    command = dict(expectedVersion=plan["version"], reason="改用现场检查")
+    assert write(m3, route, tokens["dispatcher"], "deny", command).status_code == 403
+    assert not available()
+
+    def withdraw():
+        return checked(write(m3, route, repair, "withdraw", command))
+
+    # Discard the first response and recover the receipt via the same key.
+    assert write(m3, route, repair, "withdraw", command).status_code == 200
+    released = fact()
+    result = withdraw()
+    assert result["status"] == "SUBMITTED" and result["impact"] == "UNASSESSED"
+    assert result["resourceSync"][0]["status"] == "RELEASED"
+    assert released["status"] == "RELEASED" and available()
+    assert create() == plan and withdraw() == result
+    assert checked(m3.get(detail, headers=bearer(learner))) == result
+    assert available() and fact() == released
