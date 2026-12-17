@@ -30,6 +30,8 @@
 
 保留m3_001_intake～m3_006_overdue_scan.sql、原文件路径和版本记录，仍由`python -m backend.modules.m3.store`管理，见[M3说明](../../backend/modules/m3/README.md)。D工具不会代跑M3迁移，D测试不代表M3旧数据升级验收。
 
+[m3_007](m3_007_repair_mail.sql) 依赖 m3_006，新增 M3 本地维修通知交接记录。停止旧进程、备份并按 M3 命令升级，保留原有工单，不回填旧邮件。迁移失败先核对版本再重试，已发送的事件保留记录并向前修复，不通过删表回退。
+
 INIT-003 不创建 M1/M2 业务库。后续 [M1-CORE](../../docs/tasks/M1-CORE.md) 使用独立的 [m1_001](m1_001_reservations.sql) 和版本表，禁止在 D 库执行。[m1_002](m1_002_actions.sql) 追加取消、签到和提前结束操作记录，保留既有预约。[m1_003](m1_003_history.sql) 增加查询索引、违约更正依据和按月清理进度，按 [M1-CORE](../../docs/tasks/M1-CORE.md#第-9-次) 显式升级。[m1_004](m1_004_background.sql) 增加提醒、超时裁决、第三次违约清理和通知交接记录，按第 10 次说明显式升级。运行和验证见[INIT-003](../../docs/tasks/INIT-003-common-foundation.md)。
 
 [m1_005](m1_005_stops.sql) 依赖 m1_004，增加 M1 停用事件、请求编号绑定和逐预约清理进度。只在 M1 库执行，见[第 11 次](../../docs/tasks/M1-CORE.md#第-11-次)。

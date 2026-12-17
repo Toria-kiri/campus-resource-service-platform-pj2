@@ -210,6 +210,8 @@ def test_upgrade_preserves_old_escalation_without_guessing_assignee(tmp_path):
     migrate(path)
     migrate(path)
     store = Store(path)
+    with closing(store.connect()) as db:
+        assert db.execute("SELECT COUNT(*) FROM m3_repair_mail").fetchone() == (0,)
     scan(store, DEADLINE + timedelta(days=3))
     assert records(store) == [
         (
