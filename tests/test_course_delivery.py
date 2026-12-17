@@ -524,3 +524,83 @@ def test_m3_t38_recovery_keeps_other_repairs_and_room_stop(campus, monkeypatch):
     assert replay["resourceSync"][0]["restrictionId"] == first["restrictionId"]
     assert source(a) == released and available("10115")
     assert checked(m3.get(root + "/" + a["workOrderId"], headers=student)) == closed
+
+
+def test_m3_t28_withdraw_plan_keeps_work_order_and_adjacent_slots(campus):
+    """A future single-seat plan is half-open. Its withdrawal is not a cancellation."""
+    clients, tokens = campus
+    m3, m1, d = clients["m3"], clients["m1"], clients["d"]
+    learner, repair = tokens["learner"], tokens["repair"]
+    start = (datetime.now(reservations.CAMPUS) + timedelta(days=1)).replace(
+        hour=10, minute=0, second=0, microsecond=0
+    )
+    hour = timedelta(hours=1)
+
+    def available(seat="10115", at=start):
+        params = dict(
+            roomId="101",
+            seatId=seat,
+            startAt=at.isoformat(),
+            endAt=(at + hour).isoformat(),
+        )
+        return checked(
+            m1.get(M1 + "/availability", headers=bearer(learner), params=params)
+        )["available"]
+
+    assert available()
+    root = "/api/v1/m3/work-orders"
+    report = dict(
+        roomId="101",
+        seatId="10115",
+        category="LIGHTING",
+        title="座位灯架松动",
+        description="第十五号座位的灯架螺丝松动，需要检修。",
+        suspectedSafetyIssue=False,
+    )
+    order = checked(write(m3, root, learner, "report", report), 201)
+    detail = root + "/" + order["workOrderId"]
+    request = dict(
+        expectedVersion=order["version"],
+        impact="PLANNED_STOP",
+        scope="SEAT",
+        seatId="10115",
+        publicReason="计划检修",
+        plannedStartAt=start.isoformat(),
+        plannedEndAt=(start + hour).isoformat(),
+    )
+
+    def create():
+        return checked(write(m3, detail + "/resource-impact", repair, "plan", request))
+
+    plan = create()
+    target = plan["resourceSync"][0]["restrictionId"]
+
+    def fact():
+        return checked(
+            d.get(
+                "/service/v1/d/restrictions/" + target,
+                headers=bearer(os.environ["M3_D_SERVICE_TOKEN"]),
+            )
+        )
+
+    assert fact()["status"] == "ESTABLISHED"
+    assert not available() and available("10116")
+    assert available(at=start - hour) and available(at=start + hour)
+    route = detail + "/planned-restrictions/" + target + "/withdraw"
+    command = dict(expectedVersion=plan["version"], reason="改用现场检查")
+    assert write(m3, route, tokens["dispatcher"], "deny", command).status_code == 403
+    assert not available()
+
+    def withdraw():
+        return checked(write(m3, route, repair, "withdraw", command))
+
+    # Discard the first response and recover the receipt via the same key.
+    assert write(m3, route, repair, "withdraw", command).status_code == 200
+    released = fact()
+    result = withdraw()
+    assert result["status"] == "SUBMITTED" and result["impact"] == "UNASSESSED"
+    assert result["resourceSync"][0]["status"] == "RELEASED"
+    assert released["status"] == "RELEASED" and available()
+    assert create() == plan and withdraw() == result
+    assert checked(m3.get(detail, headers=bearer(learner))) == result
+    assert available() and fact() == released
