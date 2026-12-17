@@ -7,11 +7,10 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
 
 from pydantic import BaseModel
 
-from . import notifications
+from . import audit, notifications
 from .cleanup import start_cleanup
 from .dispatch import transition
 from .models import ApiError, Report, not_found
@@ -39,6 +38,7 @@ def migrate(path: Path):
             "m3_005_recovery_withdraw.sql",
             "m3_006_overdue_scan.sql",
             "m3_007_repair_mail.sql",
+            "m3_008_public_audit.sql",
         ):
             if db.execute(
                 "SELECT 1 FROM m3_migrations WHERE name=?", (name,)
@@ -80,7 +80,7 @@ class Store:
         with closing(self.connect()) as db:
             return self.replay(db, actor, key, fingerprint)
 
-    def create(self, actor: str, key: str, report: Report, fingerprint: str):
+    def create(self, actor: str, key: str, report: Report, fingerprint: str, event):
         with closing(self.connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             existing = self.replay(db, actor, key, fingerprint)
@@ -93,7 +93,7 @@ class Store:
                 **report.model_dump(exclude_unset=True),
                 "title": report.title.strip(),
                 "description": report.description.strip(),
-                "workOrderId": uuid4().hex,
+                "workOrderId": event["businessId"],
                 "status": "SUBMITTED",
                 "version": 1,
                 "urgency": "URGENT" if urgent else "NORMAL",
@@ -120,6 +120,7 @@ class Store:
                 "INSERT INTO m3_request_receipts VALUES (?,?,?,?,?)",
                 (actor, key, fingerprint, order["workOrderId"], document),
             )
+            audit.enqueue(db, event)
             db.commit()
             return order
 
@@ -233,6 +234,8 @@ class Store:
         fingerprint,
         reference=None,
         restriction_id=None,
+        *,
+        event,
     ):
         with closing(self.connect()) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -287,6 +290,7 @@ class Store:
                 "INSERT INTO m3_request_receipts VALUES (?,?,?,?,?)",
                 (actor, key, fingerprint, order_id, document),
             )
+            audit.enqueue(db, event)
             if operation in notifications.EVENTS:
                 notifications.enqueue(db, order, notifications.EVENTS[operation])
             elif operation == "M313" and command.decision == "RETURN":

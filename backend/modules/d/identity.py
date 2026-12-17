@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import sqlite3
 import time
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from backend.modules.d import audit
 from backend.runtime.delegation import proof_key, signature
 from database.migrate import D_MIGRATIONS, check_known_versions, connect_existing
 
@@ -25,6 +27,7 @@ PERMISSIONS = {
     "M2_APPLY": "申请整间教室",
     "M2_APPROVE_L1": "一级审批",
     "M2_APPROVE_L2": "二级审批",
+    "D_AUDIT_READ": "按授权教室只读查询公共审计",
     "M2_AUDIT_READ": "只读审核整室申请历史",
     "M3_REPORT": "提交报修",
     "M3_DISPATCH": "调度工单",
@@ -266,7 +269,9 @@ def access(path, token):
         return access_for(db, session(db, token))
 
 
-def delegated_access(db, module, actor, action, room, reference, *, applicant_id=None):
+def delegated_access(
+    db, module, actor, action, room, reference, *, applicant_id=None, audit_binding=None
+):
     version, separator, remainder = reference.partition(".")
     selector, separator2, proof = remainder.partition(".")
     if (
@@ -298,6 +303,7 @@ def delegated_access(db, module, actor, action, room, reference, *, applicant_id
                 action,
                 room,
                 applicant_id=applicant_id,
+                audit_binding=audit_binding,
             ).encode(),
         )
     ):
@@ -305,10 +311,34 @@ def delegated_access(db, module, actor, action, room, reference, *, applicant_id
     return access_for(db, row)
 
 
-def authorize(path, module, actor, action, room, reference):
-    with transaction(path) as db:
-        principal = delegated_access(db, module, actor, action, room, reference)
+def authorize(path, module, actor, action, room, reference, key):
+    bind = bool(re.fullmatch(r"audit\.[a-f0-9]{64}", key))
+    with transaction(path, write=bind) as db:
+        principal = delegated_access(
+            db,
+            module,
+            actor,
+            action,
+            room,
+            reference,
+            audit_binding=key if bind else None,
+        )
         allowed = principal.allows(action, room)
+        if bind and allowed:
+            # Keep only the verified facts for deferred delivery. A failed business
+            # transaction may leave a binding, but never creates an audit record.
+            db.execute(
+                """INSERT INTO d_audit_authorizations VALUES (?,?,?,?,?)
+                   ON CONFLICT(module,event_hash) DO NOTHING""",
+                (module, key, actor, action, room),
+            )
+            saved = db.execute(
+                """SELECT actor_id,permission,room_id FROM d_audit_authorizations
+                   WHERE module=? AND event_hash=?""",
+                (module, key),
+            ).fetchone()
+            if tuple(saved) != (actor, action, room):
+                raise conflict()
         scope = {
             name: sorted(rooms) for name, rooms in principal.permission_rooms.items()
         }
@@ -440,6 +470,15 @@ def modify(path, token, key, action, target, fields, change):
                 encode(after),
                 fields.get("reason", "维护通知邮箱"),
             ),
+        )
+        audit.administrative(
+            db,
+            actor,
+            action,
+            target,
+            before,
+            after,
+            fields.get("reason", "维护通知邮箱"),
         )
         return after
 

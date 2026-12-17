@@ -9,7 +9,7 @@ import httpx
 from fastapi import Request
 from pydantic import BaseModel
 
-from backend.runtime.delegation import reference
+from backend.runtime.delegation import audit_key, reference
 
 from .models import (
     ApiError,
@@ -85,15 +85,18 @@ class Directory:
             raise unavailable()
         return "Bearer " + token
 
-    def allowed(self, actor, room_id, action):
-        proof = reference(self.token, "M3", actor, action, room_id)
+    def allowed(self, actor, room_id, action, event=None):
+        binding = audit_key(event) if event else None
+        proof = reference(
+            self.token, "M3", actor, action, room_id, audit_binding=binding
+        )
         result = self.call(
             Authorization,
             "POST",
             "/service/v1/d/authorization-checks",
             headers={
                 "Authorization": self.service_token(),
-                "Idempotency-Key": uuid4().hex,
+                "Idempotency-Key": binding or uuid4().hex,
             },
             json={
                 "action": action,
@@ -101,10 +104,13 @@ class Directory:
                 "delegation": {"actorId": actor, "authorizationRef": proof},
             },
         )
-        return proof if result.allowed else None
+        if not result.allowed:
+            return None
+        # D10/D12 and other resource writes use a separate, ordinary proof.
+        return reference(self.token, "M3", actor, action, room_id) if binding else proof
 
-    def authorize(self, actor, room_id, action):
-        proof = self.allowed(actor, room_id, action)
+    def authorize(self, actor, room_id, action, event=None):
+        proof = self.allowed(actor, room_id, action, event)
         if proof is None:
             raise forbidden()
         return proof

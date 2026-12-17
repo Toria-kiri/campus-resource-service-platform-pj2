@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48, D49 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-02 | 见对应模块规格 | D03, D04, D05, D42, D43 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-03 | [D18/D19 分支验证](../docs/tasks/D-MAIL-AUDIT.md) | D18, D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-03 | [D18/D19 邮件](../docs/tasks/D-MAIL-AUDIT.md)、[D20/D21 审计](../docs/tasks/D20-D21-audit.md) | D18, D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-R03 | 见对应模块规格 | D10, D11, D12, D42 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
 | D-R07 | 见对应模块规格 | D40, D41 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-06 | 见对应模块规格 | M113 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
@@ -106,7 +106,7 @@
 | M3-R21 | 多来源与重复乱序 | D11, D12, D14, D31 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R22 | 部分失败与可恢复性 | D13, D14, D30, M317, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R23 | 操作与错误处理 | D13, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R24 | 后台任务与审计 | D20, M305, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R24 | [后台任务与审计](../docs/tasks/D20-D21-audit.md) | D20, M305, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | Q01 | 见对应模块规格 | D01, D06, D07, D10 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | Q02 | 见对应模块规格 | D17, D18, D35, M108 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | Q03 | 见对应模块规格 | D10 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |

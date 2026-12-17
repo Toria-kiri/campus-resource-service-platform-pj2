@@ -9,7 +9,7 @@ from threading import Event, Thread
 
 import httpx
 
-from . import cleanup, notifications
+from . import audit, cleanup, notifications
 from .impact import pending_ids, process
 from .overdue import scan_due_stages
 from .store import Store, database_path
@@ -57,7 +57,7 @@ def recover(stop):
             logger.warning("M3 资源同步等待本地数据库可用")
 
 
-def deliver_mail(stop):
+def deliver_events(stop, send_next, name):
     base = os.environ.get("M3_D_BASE_URL")
     token = os.environ.get("M3_D_SERVICE_TOKEN")
     if not base or not token:
@@ -66,12 +66,10 @@ def deliver_mail(stop):
     with httpx.Client(base_url=base, timeout=8, trust_env=False) as client:
         while not stop.is_set():
             try:
-                if store.path.is_file() and notifications.send_next(
-                    store, client, token
-                ):
+                if store.path.is_file() and send_next(store, client, token):
                     continue
             except sqlite3.Error:
-                logger.warning("M3 邮件交接等待本地数据库可用")
+                logger.warning("M3 %s交接等待本地数据库可用", name)
             stop.wait(1)
 
 
@@ -84,7 +82,19 @@ async def lifespan(app):
     deadlines = Thread(
         target=monitor_deadlines, args=(stop,), name="m3-overdue-scan", daemon=True
     )
-    mail = Thread(target=deliver_mail, args=(stop,), name="m3-repair-mail", daemon=True)
+    mail = Thread(
+        target=deliver_events,
+        args=(stop, notifications.send_next, "邮件"),
+        name="m3-repair-mail",
+        daemon=True,
+    )
+    auditor = Thread(
+        target=deliver_events,
+        args=(stop, audit.send_next, "审计"),
+        name="m3-audit",
+        daemon=True,
+    )
+    auditor.start()
     mail.start()
     thread.start()
     deadlines.start()
@@ -98,4 +108,5 @@ async def lifespan(app):
             asyncio.to_thread(thread.join),
             asyncio.to_thread(deadlines.join),
             asyncio.to_thread(mail.join),
+            asyncio.to_thread(auditor.join),
         )
