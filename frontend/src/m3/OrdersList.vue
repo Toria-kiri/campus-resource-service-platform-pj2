@@ -10,18 +10,11 @@ import {
   type Order,
   type Page,
 } from './api'
+import { orderHref } from './workspace'
 const props = defineProps<{ work?: boolean; acceptance?: boolean; query: string }>()
 const route = computed(() => (props.acceptance ? '#/acceptance' : props.work ? '#/work' : '#/my'))
 const staff = computed(() => props.work || props.acceptance)
 const filters = reactive({ status: '', roomId: '', dateFrom: '', dateTo: '', urgency: '' })
-function detailLink(id: string) {
-  return (
-    route.value +
-    '/' +
-    encodeURIComponent(id) +
-    (staff.value && props.query ? '?' + props.query : '')
-  )
-}
 const orders = ref<Order[]>([]),
   page = ref(1),
   more = ref(false),
@@ -86,12 +79,8 @@ watch(() => [route.value, props.query], load, { immediate: true })
 onUnmounted(() => active?.abort())
 </script>
 <template>
-  <div class="page-title">
-    <p v-if="!staff" class="kicker">物业服务 / 我的报修</p>
-    <h1>{{ acceptance ? '待验收工单' : work ? '维修工作台' : '我的报修' }}</h1>
-    <p v-if="!staff">查询本人提交的工单，跟进维修进度。</p>
-  </div>
   <section class="panel records">
+    <h2 v-if="acceptance">待验收工单</h2>
     <form class="filters" @submit.prevent="search()">
       <label v-if="!acceptance">
         工单状态
@@ -146,7 +135,7 @@ onUnmounted(() => active?.abort())
     </p>
     <ul v-else class="order-list">
       <li v-for="order in orders" :key="order.workOrderId">
-        <a :href="detailLink(order.workOrderId)">
+        <a :href="orderHref(route, query, order.workOrderId)">
           <div>
             <small>
               {{ order.roomId }} 教室 · {{ categories[order.category] }}

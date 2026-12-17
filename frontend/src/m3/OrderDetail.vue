@@ -126,7 +126,7 @@ onMounted(load)
 onUnmounted(() => controller?.abort())
 </script>
 <template>
-  <div class="page-title">
+  <p>
     <a :href="backHref || '#/my'" class="back">
       ←
       {{
@@ -141,8 +141,7 @@ onUnmounted(() => controller?.abort())
                 : '我的报修'
       }}
     </a>
-    <h1>工单详情</h1>
-  </div>
+  </p>
   <p v-if="notice" class="success" role="status">{{ notice }}</p>
   <div v-if="loading" class="panel state" role="status">正在读取工单…</div>
   <div v-else-if="error" class="panel error" role="alert">
