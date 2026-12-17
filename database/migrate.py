@@ -19,6 +19,7 @@ D_MIGRATIONS = (
     "d_005_claim_recovery.sql",
     "d_006_restrictions.sql",
     "d_007_room_codes.sql",
+    "d_008_notifications.sql",
 )
 
 

@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48, D49 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-02 | 见对应模块规格 | D03, D04, D05, D42, D43 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-03 | 见对应模块规格 | D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-03 | [D18/D19 分支验证](../docs/tasks/D-MAIL-AUDIT.md) | D18, D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-R03 | 见对应模块规格 | D10, D11, D12, D42 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
 | D-R07 | 见对应模块规格 | D40, D41 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-06 | 见对应模块规格 | M113 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |

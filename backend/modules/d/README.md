@@ -1,5 +1,7 @@
 # D模块
 
+M3 负责的 [D18/D19 即时邮件与回执](../../../docs/tasks/D-MAIL-AUDIT.md)已在分支接入。先执行 d_008 迁移，再按说明配置 SMTP。独立审计授权与 D20/D21 待联调。
+
 模块内部测试位于 [tests/test_queries.py](tests/test_queries.py)，覆盖查询、分页、筛选和错误处理。独立进程网络检查位于根目录 [tests/test_d_queries_http.py](../../../tests/test_d_queries_http.py)，迁移验证保留在根目录 tests。两类测试由现有 pytest 配置自动发现，不需要分别安装环境。
 
 D-DATA 提供 D03～D05 SQLite 查询及分页，并已接入 D-ID 的 UserBearer。范围内可读，未经验证的凭据返回 401。分页及插座筛选见[查询任务与 PowerShell 检查](../../../docs/tasks/D-DATA-query.md)。

@@ -55,6 +55,7 @@ def test_migrations_seed_and_preserve_changes(configured):
         "d_005_claim_recovery.sql",
         "d_006_restrictions.sql",
         "d_007_room_codes.sql",
+        "d_008_notifications.sql",
     ]
     assert migrate(path) == []
     check_ready(path)
@@ -115,6 +116,8 @@ def test_migrations_seed_and_preserve_changes(configured):
             "d_code_days",
             "d_code_checks",
             "d_restrictions",
+            "d_notifications",
+            "d_notification_requests",
         }
 
 
