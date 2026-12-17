@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { businessNow } from '../businessTime'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { RequestError, type Request } from './workspace'
 import { prepare, readSettings, root, saveChange, validDisplay,
@@ -22,7 +23,7 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dat
 function hide() { code.value = undefined }
 function visibility() { if (document.hidden) hide() }
 const timer = setInterval(() => {
-  if (code.value && !validDisplay(code.value,id.value,Date.now())) {
+  if (code.value && !validDisplay(code.value,id.value,businessNow())) {
     hide()
     error.value = '签到码已过期，请重新读取。'
   }
@@ -76,7 +77,7 @@ async function show() {
   try {
     const data = await props.request<DisplayCode>(root+'/rooms/'+encodeURIComponent(target)+'/check-in-code',
       undefined,undefined,signal())
-    if (!validDisplay(data,target,Date.now())) throw new Error()
+    if (!validDisplay(data,target,businessNow())) throw new Error()
     if (!document.hidden && !controller.signal.aborted && target === id.value) code.value = data
   } catch (e) {
     error.value = e instanceof RequestError ? e.message : '无法核实当日签到码，请校准设备时间后重试。'

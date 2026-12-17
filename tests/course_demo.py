@@ -17,6 +17,7 @@ from backend.modules.m3.main import app as repair_app
 from backend.modules.m3.store import migrate as migrate_repair
 from database.migrate import MIGRATIONS, migrate
 from database.seed_demo import seed
+from tests.demo_clock import DemoClock
 from tests.test_m2_http import (
     M2,
     ROOM,
@@ -42,7 +43,7 @@ def checked(response, status=200):
     return response.json()
 
 
-def identities(d, path, password):
+def identities(d, path, password, clock=None):
     def login(account):
         response = write(
             d,
@@ -93,11 +94,15 @@ def identities(d, path, password):
         )
         checked(write(d, D + "/grants/" + name, admin, "grant-" + name, grant, "PUT"))
         tokens[name] = login(name)
+    if clock is not None:
+        clock.aliases[
+            checked(d.get(D + "/context", headers=bearer(tokens["learner"])))["userId"]
+        ] = "learner"
     return tokens
 
 
 @contextmanager
-def lab(folder, password, fixed=False):
+def lab(folder, password, fixed=False, *, clock=None):
     """Reserve four sockets before starting callbacks. Never use inherited DB paths."""
     if not folder.is_absolute() or any(folder.iterdir()):
         raise ValueError("仅允许新建的空临时目录。")
@@ -107,7 +112,10 @@ def lab(folder, password, fixed=False):
         sockets = {}
         for index, name in enumerate(apps):
             listener = stack.enter_context(socket.socket())
-            listener.bind(("127.0.0.1", 8000 + index if fixed else 0))
+            if os.name != "nt":
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            port = 8000 + index if fixed else 0
+            listener.bind(("127.0.0.1", port))
             sockets[name] = listener
             env[name.upper() + "_BASE_URL"] = (
                 f"http://127.0.0.1:{listener.getsockname()[1]}"
@@ -123,6 +131,10 @@ def lab(folder, password, fixed=False):
         migrate_seats(folder / "m1.sqlite3")
         migrate_approval(folder / "m2.sqlite3", MIGRATIONS)
         migrate_repair(folder / "m3.sqlite3")
+        if clock is not None:
+            apps["d"] = stack.enter_context(
+                clock.install(folder, seat_app, approval_app, directory_app)
+            )
         clients = {
             name: stack.enter_context(network(app, sockets[name]))
             for name, app in apps.items()
@@ -130,7 +142,7 @@ def lab(folder, password, fixed=False):
         for client in clients.values():
             checked(client.get("/health"))
         checked(clients["d"].get("/ready"))
-        yield clients, identities(clients["d"], path, password)
+        yield clients, identities(clients["d"], path, password, clock)
 
 
 def approve(m2, tokens):
@@ -175,23 +187,24 @@ def dependencies(clients, tokens):
     return all(status == 200 for status in checks.values())
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="本机课程演示，使用临时 SQLite 和合成账号"
-    )
-    parser.add_argument(
-        "--check", action="store_true", help="使用随机端口检查依赖，发现缺口返回非零"
-    )
-    args = parser.parse_args()
-    password = secrets.token_urlsafe(16)
+@contextmanager
+def presentation(password, *, fixed=False):
+    clock = DemoClock()
     with (
         tempfile.TemporaryDirectory() as folder,
-        lab(Path(folder), password, fixed=not args.check) as (clients, tokens),
+        lab(Path(folder), password, fixed=fixed, clock=clock) as (clients, tokens),
     ):
         _, body = approve(clients["m2"], tokens)
-        print("仅本机演示，全部为合成数据。")
-        if not args.check:
-            print("D、M1、M2、M3 分别使用 8000 至 8003。")
+        yield clients, tokens, clock, body
+
+
+def main():
+    parser = argparse.ArgumentParser(description="本机合成演示，使用独立临时数据库")
+    parser.add_argument("--check", action="store_true", help="使用随机端口检查依赖")
+    args = parser.parse_args()
+    password = secrets.token_urlsafe(16)
+    with presentation(password, fixed=not args.check) as (clients, tokens, clock, body):
+        print("仅本机合成演示。北京时间", clock.now().isoformat(), "已暂停")
         print("202 整室已批准", body["startAt"], "至", body["endAt"])
         ready = dependencies(clients, tokens)
         if args.check:
@@ -199,7 +212,9 @@ def main():
                 raise SystemExit("维修或邮件前置条件未满足，完整联调未通过。")
             print("依赖检查通过。仍需实际测试报修流程和邮件收件箱。")
             return
+        print("D、M1、M2、M3 分别使用 8000 至 8003。")
         print("账号", " / ".join(tokens), "临时演示口令", password)
+        print("时间控制口令", clock.secret)
         input("另开终端启动前端。按回车关闭四个服务并清理临时数据。")
 
 

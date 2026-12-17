@@ -151,13 +151,13 @@ def update_window(db, fields):
         outside = db.execute(
             """
             SELECT 1 FROM d_claims WHERE room_id=? AND status='ACTIVE'
-              AND julianday(ends_at)>julianday('now')
+              AND julianday(ends_at)>julianday(?)
               AND (time(starts_at,'+8 hours') < time(?)
                 OR time(ends_at,'+8 hours') > time(?)
                 OR date(starts_at,'+8 hours') <> date(ends_at,'+8 hours'))
             LIMIT 1
             """,
-            (rid, start, end),
+            (rid, datetime.now(UTC).isoformat(), start, end),
         ).fetchone()
         if outside:
             raise identity.IdentityError(

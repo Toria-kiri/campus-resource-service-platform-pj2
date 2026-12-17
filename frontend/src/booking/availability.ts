@@ -1,3 +1,4 @@
+import { businessNow } from '../businessTime.ts'
 export type Mode = 'seat' | 'room'
 export interface WindowQuery {
   mode: Mode
@@ -38,7 +39,7 @@ export const campusDate = () =>
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date())
+  }).format(new Date(businessNow()))
 export function availabilityQuery(form: WindowQuery) {
   const roomId = form.roomId.trim()
   if (!/^[1-3]0[1-3]$/.test(roomId)) throw new Error('请输入有效教室编号，如 101。')

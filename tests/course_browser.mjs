@@ -24,13 +24,16 @@ function rpc(method,params) {
   })
 }
 async function run(expression) {
-  return (await rpc('Runtime.evaluate',{expression,returnByValue:true})).result.value
+  try {return (await rpc('Runtime.evaluate',{expression,returnByValue:true})).result.value}
+  catch (e) { throw new Error('浏览器操作失败', {cause:e}) }
 }
 async function wait(s) {
   for(let i=0;i<220;i++) {
-    if(await run(s)) return
+    // A full reload between demo rounds replaces the page's execution context.
+    if(await run(s).catch(()=>false)) return
     await pause(150)
   }
+  console.error(await run("JSON.stringify({path:location.hash,errors:[...document.querySelectorAll('main [role=alert]')].map(el=>el.textContent),seats:document.querySelectorAll('.seat.FREE').length,hours:[...document.querySelectorAll('.toolbar select')].map(el=>el.value)})"))
   throw new Error('页面检查超时 '+s)
 }
 const has = text => wait('document.body.innerText.includes(' + JSON.stringify(text) + ')')
@@ -44,14 +47,16 @@ async function fit() {
   if (!await run('document.documentElement.scrollWidth<=innerWidth'))
     throw new Error('页面宽度溢出 '+await run('innerWidth'))
 }
-function set(selector,value) {
+async function set(selector,value) {
+  await wait('!!document.querySelector('+JSON.stringify(selector)+')')
   return run(`(() => {
     const el = document.querySelector(${JSON.stringify(selector)})
     el.value = ${JSON.stringify(value)}
     for (const type of ['input','change']) el.dispatchEvent(new Event(type,{bubbles:true}))
   })()`)
 }
-function click(text) {
+async function click(text) {
+  await wait(`Array.from(document.querySelectorAll('button:enabled,a')).some(e=>e.innerText.trim()===${JSON.stringify(text)})`)
   return run(`Array.from(document.querySelectorAll('button,a'))
     .find(e=>e.innerText.trim()===${JSON.stringify(text)}).click()`)
 }
@@ -62,9 +67,33 @@ async function login() {
 }
 
 await has('登录校园账号')
+await run("window.firstLoginForm=document.querySelector('.credentials')")
+for (const label of ['整室申请','故障报修','我的报修','预约资源','座位预约']) {
+  await click(label)
+  await wait("location.hash===Array.from(document.querySelectorAll('header nav a')).find(a=>a.innerText.trim()==="+JSON.stringify(label)+").hash")
+  await wait("document.querySelectorAll('.credentials').length===1 && document.querySelector('.credentials')===window.firstLoginForm && !document.querySelector('.account')")
+}
 const day=process.env.DEMO_DAY
 await width(1140)
-await run("Date.now=()=>Date.parse('"+day+"T08:00:00+08:00')")
+await click('时间控制')
+await set('.demo input[type=password]',process.env.DEMO_KEY)
+await click('解锁面板')
+await run(`(() => {
+  const other=document.createElement('iframe')
+  other.id='observer'
+  other.hidden=true
+  other.src='/#/seats'
+  document.body.append(other)
+})()`)
+await wait("document.querySelector('#observer').contentDocument.querySelector('.demo time')!==null")
+await has('跳到指定时间')
+await set('.demo input[type=datetime-local]',day+'T08:00:00')
+await click('跳到指定时间')
+await has(day+' 08:00:00')
+await wait("document.querySelector('#observer').contentDocument.querySelector('.demo time').textContent==='"+day+" 08:00:00'")
+await run("document.querySelector('#observer').remove()")
+console.log('Second browser context followed clock OK')
+await click('收起面板')
 await login()
 await wait("document.querySelectorAll('.room').length===9")
 await set('.toolbar input',day)
@@ -93,17 +122,103 @@ await has('取消预约')
 await click('取消预约')
 await click('确认取消')
 await has('本人取消')
-console.log('Edge M1 9 rooms, 50 blocked by approved M2, 20 socket seats, create, cancel OK')
+await click('时间控制')
+await has('截止前 1 秒')
+await fit()
+await click('收起面板')
 await width(1140)
+await run("window.initialLogin=sessionStorage.getItem('campus.login')")
 await click('整室申请')
 await has('整间教室申请')
-await login()
+await click('座位预约')
+await wait("!!document.querySelector('nav[aria-label=座位预约功能]')")
+await click('整室申请')
+await has('整间教室申请')
+await wait("window.initialLogin && sessionStorage.getItem('campus.login')===window.initialLogin && !document.querySelector('.credentials')")
+await run("location.reload()")
+await wait("document.readyState==='complete' && !window.initialLogin && !!document.querySelector('#m2-title')")
+await wait("document.querySelector('.account strong')?.textContent==='learner' && !document.querySelector('.credentials')")
+console.log('Seat to room, immediate return and room reload kept learner login')
+
 await has('我的申请')
 await wait("!!document.querySelector('.m2-controls button:enabled')")
 await click('我的申请')
 await has('已批准')
 await fit()
-console.log('Edge M2 APPROVED OK')
+await click('时间控制')
+await set('.demo input[type=password]',process.env.DEMO_KEY)
+await click('解锁面板')
+await has('截止前 1 秒')
+await run("Array.from(document.querySelectorAll('.demo button')).find(b=>b.innerText.includes('截止前 1 秒')).click()")
+await has(day+' 11:14:59')
+await click('+1 秒')
+await has(day+' 11:15:00')
+await click('收起面板')
+await has('202 教室 · 已完成')
+console.log('Edge M2 approved to completed, clock jump and mobile layout OK')
 
+await click('预约资源')
+await has('查询范围')
+await click('故障报修')
+await has('教室故障报修')
+await click('我的报修')
+await has('没有符合条件的报修记录')
+await click('座位预约')
+await wait("document.querySelectorAll('.room').length===9")
+await run("location.hash='#/seats/display'")
+await has('没有访问权限')
+await click('座位预约')
+await wait("document.querySelectorAll('.room').length===9")
+await wait("document.querySelector('.account strong')?.textContent==='learner'")
+console.log('Shared session across all five sections and denied seat page OK')
+for (const hour of [12,13,14,15]) {
+  await wait("document.querySelectorAll('.room').length===9")
+  await set('.toolbar select',hour+':00')
+  await set('.toolbar label:nth-child(3) select',(hour+1)+':00')
+  await wait("document.querySelectorAll('.seat.FREE').length===50")
+  await run("document.querySelectorAll('.seat')[14].click()")
+  await click('预约此座位')
+  await has('确认座位预约')
+  await click('确认提交')
+  await has('预约成功')
+  await click('我的预约')
+  await wait("document.querySelectorAll('.results article').length>="+(hour-10))
+  if(hour<15) await click('找座位')
+}
+await click('时间控制')
+for (const hour of [12,13,14]) {
+  await set('.demo input[type=datetime-local]',day+'T'+hour+':15:00')
+  await click('跳到指定时间')
+  await has('已确认违约 '+(hour-11)+' 次')
+}
+await has('暂不可新约')
+await has('第三次违约清理')
+await click('下月 1 日零点')
+await has('已确认违约 0 次')
+await has('可提交预约')
+console.log('Edge M1 third no-show, cleanup and next-month eligibility OK')
+await click('收起面板')
+await click('切换账号')
+await has('登录校园账号')
+await set('input[autocomplete=username]','manager')
+await set('input[autocomplete=current-password]',process.env.DEMO_PASS)
+await click('登录')
+await has('没有访问权限')
+for (const label of ['整室申请','预约资源','故障报修']) {
+  await click(label)
+  await wait("location.hash===Array.from(document.querySelectorAll('header nav a')).find(a=>a.innerText.trim()==="+JSON.stringify(label)+").hash")
+  await has('没有访问权限')
+  await wait("document.querySelector('.account strong')?.textContent==='manager'")
+}
+await click('我的报修')
+await has('没有符合条件的报修记录')
+await click('座位预约')
+await has('教室预约与资源状态')
+await click('退出登录')
+await has('登录校园账号')
+await click('我的报修')
+await has('登录校园账号')
+await wait("!sessionStorage.getItem('campus.login')")
+console.log('Shared login, refresh, switch, access denial, return and logout OK')
 await rpc('Browser.close',{})
 ws.close()
