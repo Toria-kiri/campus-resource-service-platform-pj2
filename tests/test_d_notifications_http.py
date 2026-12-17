@@ -1,43 +1,16 @@
 """D-03/A08. Real HTTP and SMTP over loopback, including an ambiguous DATA reply."""
 
 from concurrent.futures import ThreadPoolExecutor
-from email import policy
-from email.parser import BytesParser
-from socketserver import StreamRequestHandler, ThreadingTCPServer
-from threading import Event, Thread
 
 import pytest
 
 from backend.modules.d.main import app
 from database.migrate import D_MIGRATIONS, migrate
+from tests.smtp_inbox import local_inbox
 from tests.test_m2_http import D, bearer, network, write
 
 URL = "/service/v1/d/notifications"
 TOKEN = "synthetic-mail-m3"
-
-
-class Inbox(StreamRequestHandler):
-    def handle(self):
-        self.connection.settimeout(5)
-        self.wfile.write(b"220 local test\r\n")
-        while line := self.rfile.readline():
-            if line.startswith(b"data"):
-                self.wfile.write(b"354 ready\r\n")
-                raw = bytearray()
-                while chunk := self.rfile.readline():
-                    if chunk == b".\r\n":
-                        break
-                    raw.extend(chunk)
-                self.server.messages.append(
-                    BytesParser(policy=policy.default).parsebytes(raw)
-                )
-                self.server.received.set()
-                self.server.release.wait(4)
-                if self.server.reply is None:
-                    return
-                self.wfile.write(self.server.reply)
-            else:
-                self.wfile.write(b"250 ok\r\n")
 
 
 @pytest.fixture
@@ -47,10 +20,6 @@ def inbox(monkeypatch, tmp_path):
     monkeypatch.setenv("D_DB_PATH", str(path))
     monkeypatch.setenv("M3_D_SERVICE_TOKEN", TOKEN)
     monkeypatch.setenv("M1_D_SERVICE_TOKEN", "synthetic-mail-m1")
-    monkeypatch.setenv("D_SMTP_HOST", "127.0.0.1")
-    monkeypatch.setenv("D_SMTP_FROM", "campus@example.invalid")
-    for name in ("D_SMTP_USERNAME", "D_SMTP_PASSWORD"):
-        monkeypatch.delenv(name, raising=False)
     migrate(path, names=D_MIGRATIONS[:7])
     with network(app) as client:
         account = write(
@@ -76,21 +45,8 @@ def inbox(monkeypatch, tmp_path):
         title="新维修任务",
         content="请查看维修工作台。",
     )
-    with ThreadingTCPServer(("127.0.0.1", 0), Inbox) as server:
-        monkeypatch.setenv("D_SMTP_PORT", str(server.server_address[1]))
-        server.messages = []
-        server.reply = b"250 accepted\r\n"
-        server.received = Event()
-        server.release = Event()
-        server.release.set()
-        thread = Thread(target=server.serve_forever, args=(0.05,))
-        thread.start()
-        try:
-            yield server, body
-        finally:
-            server.release.set()
-            server.shutdown()
-            thread.join(timeout=5)
+    with local_inbox(monkeypatch) as server:
+        yield server, body
 
 
 def test_concurrent_replay_restart_and_scope(inbox):

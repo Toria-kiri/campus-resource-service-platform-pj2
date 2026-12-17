@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
+from . import notifications
 from .cleanup import start_cleanup
 from .dispatch import transition
 from .models import ApiError, Report, not_found
@@ -37,6 +38,7 @@ def migrate(path: Path):
             "m3_004_acceptance.sql",
             "m3_005_recovery_withdraw.sql",
             "m3_006_overdue_scan.sql",
+            "m3_007_repair_mail.sql",
         ):
             if db.execute(
                 "SELECT 1 FROM m3_migrations WHERE name=?", (name,)
@@ -285,6 +287,10 @@ class Store:
                 "INSERT INTO m3_request_receipts VALUES (?,?,?,?,?)",
                 (actor, key, fingerprint, order_id, document),
             )
+            if operation in notifications.EVENTS:
+                notifications.enqueue(db, order, notifications.EVENTS[operation])
+            elif operation == "M313" and command.decision == "RETURN":
+                notifications.enqueue(db, order, "RETURN")
             if operation == "M315" or (
                 operation == "M313" and command.decision == "PASS"
             ):

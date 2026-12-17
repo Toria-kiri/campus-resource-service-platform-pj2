@@ -89,11 +89,11 @@
 | M3-R04 | 报修内容校验 | D04, D05, M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R05 | 幂等提交与操作 | M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R06 | 故障评估 | M306 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R07 | 派单与改派 | D29, M309 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R08 | 开始维修与进度 | M310, M311 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R09 | 提交完工 | M312 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R10 | 验收通过与退回 | M313 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R11 | 报修人取消与管理驳回 | M307, M308 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R07 | 派单与改派 | D29, M309, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R08 | 开始维修与进度 | M310, M311, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R09 | 提交完工 | M312, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R10 | 验收通过与退回 | M313, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R11 | 报修人取消与管理驳回 | M307, M308, D18 | [维修通知验证](../docs/tasks/D-MAIL-AUDIT.md)；[M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R12 | 完成后评价 | M316 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R13 | 时间口径 | D10, D12, M314 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R14 | 处理时限（确认文件 Q07） | M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |

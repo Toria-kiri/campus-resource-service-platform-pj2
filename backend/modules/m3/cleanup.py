@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import httpx
 
-from . import withdraw
+from . import notifications, withdraw
 from .dispatch import conflict
 from .models import ApiError
 from .overdue import record_due_stage
@@ -144,6 +144,7 @@ def finish(db, row, order, state, code=None, message=None):
                 deadlineAt=None,
                 version=order["version"] + 1,
             )
+            notifications.enqueue(db, order, "COMPLETE")
         snapshot = json.dumps(order)
         db.execute(
             "UPDATE m3_work_orders SET status=?,document=? WHERE id=?",
