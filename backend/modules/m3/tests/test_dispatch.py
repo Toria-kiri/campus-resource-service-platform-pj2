@@ -22,7 +22,6 @@ REPORT = {
 }
 ASSESS = {"valid": True, "urgency": "NORMAL", "reason": "现场核实"}
 ASSIGN = {"workerId": "worker", "reason": "照明故障维修"}
-AUTH = {"X-CSRF-Token": "test-csrf", "Origin": "https://campus.test"}
 
 
 def post(c, path, actor, body, key=None):
@@ -30,8 +29,7 @@ def post(c, path, actor, body, key=None):
         BASE + path,
         json=body,
         headers={
-            **AUTH,
-            "Cookie": "campus_session=" + actor,
+            "Authorization": "Bearer " + actor,
             "Idempotency-Key": key or uuid4().hex,
         },
     )
@@ -49,7 +47,7 @@ def change(c, order, action, actor, body, key=None):
 
 def tasks(c, actor, **query):
     return c.get(
-        BASE + "/tasks", params=query, headers={"Cookie": "campus_session=" + actor}
+        BASE + "/tasks", params=query, headers={"Authorization": "Bearer " + actor}
     )
 
 

@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { allItems, base, orderPath, request, resourceState, writeOrder } from '../src/m3/api.ts'
+import { allItems, base, clearSession, orderPath, request, resourceState, setSession, writeOrder } from '../src/m3/api.ts'
 
-test('超时重试保留键、载荷与会话 CSRF，不在存储中保留故障描述', async (t) => {
+test('超时重试保留键、载荷与Bearer 凭据，不在存储中保留故障描述', async (t) => {
   const saved = new Map<string, string>()
   t.mock.method(globalThis, 'fetch', async () => {
     throw new Error('lost reply')
   })
-  Object.defineProperty(globalThis, 'document', {
-    configurable: true,
-    value: { querySelector: () => ({ content: 'test-grant' }) },
-  })
+  setSession('test-token', () => {})
   Object.defineProperty(globalThis, 'sessionStorage', {
     configurable: true,
     value: {
@@ -20,7 +17,7 @@ test('超时重试保留键、载荷与会话 CSRF，不在存储中保留故障
     },
   })
   t.after(() => {
-    Reflect.deleteProperty(globalThis, 'document')
+    clearSession()
     Reflect.deleteProperty(globalThis, 'sessionStorage')
   })
   const payload = {
@@ -37,10 +34,10 @@ test('超时重试保留键、载荷与会话 CSRF，不在存储中保留故障
   assert.ok(![...saved].flat().join('').includes(payload.title))
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     assert.equal(url, path)
-    assert.equal(init.credentials, 'same-origin')
+    assert.equal(init.credentials, 'omit')
     const headers = new Headers(init.headers)
     assert.equal(headers.get('Idempotency-Key'), firstKey)
-    assert.equal(headers.get('X-CSRF-Token'), 'test-grant')
+    assert.equal(headers.get('Authorization'), 'Bearer test-token')
     assert.deepEqual(JSON.parse(init.body as string), payload)
     return Response.json({ workOrderId: 'wo-1' }, { status: 201 })
   })
@@ -48,15 +45,10 @@ test('超时重试保留键、载荷与会话 CSRF，不在存储中保留故障
   assert.equal(saved.size, 0)
 })
 test('缺少令牌时不发送写操作', async (t) => {
-  Object.defineProperty(globalThis, 'document', {
-    configurable: true,
-    value: { querySelector: () => null },
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'document'))
   const call = t.mock.method(globalThis, 'fetch')
   await assert.rejects(
     writeOrder(orderPath('one') + '/cancel', { expectedVersion: 1, reason: '已处理' }),
-    /会话令牌/,
+    /请先登录/,
   )
   assert.equal(call.mock.callCount(), 0)
 })

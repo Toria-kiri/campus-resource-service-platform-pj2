@@ -203,3 +203,51 @@ def test_lab_refuses_existing_files(tmp_path):
     ):
         pytest.fail("不应启动")
     assert existing.read_bytes() == b"keep"
+
+
+def test_m3_uses_d_bearer_for_report_and_resource_impact(campus):
+    clients, tokens = campus
+    d, m3 = clients["d"], clients["m3"]
+    root = "/api/v1/m3"
+    student = tokens["learner"]
+    repair = tokens["repair"]
+    report = {
+        "roomId": "101",
+        "category": "LIGHTING",
+        "title": "教室照明损坏",
+        "description": "后排灯具持续闪烁，请检查线路",
+        "suspectedSafetyIssue": False,
+    }
+    assert (
+        m3.get(
+            root + "/work-orders/my", headers={"Cookie": "campus_session=" + student}
+        ).status_code
+        == 401
+    )
+    room_list = m3.get(root + "/rooms", headers=bearer(student))
+    d_room_list = d.get(
+        D + "/rooms", params={"purpose": "REPAIR"}, headers=bearer(student)
+    )
+    assert room_list.status_code == d_room_list.status_code
+    order = checked(write(m3, root + "/work-orders", student, "report", report), 201)
+    detail = root + "/work-orders/" + order["workOrderId"]
+    assert checked(m3.get(detail, headers=bearer(student))) == order
+    assert m3.get(detail, headers=bearer(tokens["first"])).status_code == 404
+    impact = {
+        "expectedVersion": order["version"],
+        "impact": "NOTICE_ONLY",
+        "publicReason": "照明检修",
+    }
+    assert (
+        write(m3, detail + "/resource-impact", student, "denied", impact).status_code
+        == 403
+    )
+    updated = checked(write(m3, detail + "/resource-impact", repair, "notice", impact))
+    source = updated["resourceSync"][0]
+    assert source["operation"]["status"] == "SUCCEEDED"
+    assert (
+        checked(m3.get(root + "/operations/notice", headers=bearer(student)))["status"]
+        == "SUCCEEDED"
+    )
+    checked(write(d, D + "/sessions/logout", student, "logout", None))
+    assert m3.get(detail, headers=bearer(student)).status_code == 401
