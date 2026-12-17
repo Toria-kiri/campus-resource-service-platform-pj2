@@ -95,10 +95,10 @@ export const formatTime = (value: string) =>
     minute: '2-digit',
   }).format(new Date(value))
 
-let session: { token: string; expired: () => void } | undefined
+let session: { token: string; userId: string; expired: () => void } | undefined
 
-export function setSession(token: string, expired: () => void) {
-  session = { token, expired }
+export function setSession(token: string, expired: () => void, userId: string) {
+  session = { token, expired, userId }
 }
 
 export function clearSession() {
@@ -167,9 +167,12 @@ export async function writeOrder<T = Order>(
     | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
     | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string },
 ) {
-  if (!session) throw new Error('请先登录后再提交。')
+  const current = session
+  if (!current?.userId) throw new Error('请先登录后再提交。')
   const body = JSON.stringify(payload)
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path + '\n' + body))
+  const input = JSON.stringify([current.userId, path, body])
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input))
+  if (session !== current) throw new Error('登录账号已变更，未提交本次操作。')
   const fingerprint =
     'campus.m3.' +
     Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
@@ -180,7 +183,8 @@ export async function writeOrder<T = Order>(
     body,
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
   })
-  sessionStorage.removeItem(fingerprint)
+  if (session !== current) throw new Error('登录账号已变更，请使用原账号核实操作结果。')
+  if (sessionStorage.getItem(fingerprint) === key) sessionStorage.removeItem(fingerprint)
   return result
 }
 

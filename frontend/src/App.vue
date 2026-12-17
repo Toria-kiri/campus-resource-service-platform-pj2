@@ -77,7 +77,7 @@ async function login() {
   authenticating.value = true
   authError.value = ''
   try {
-    const identity = await request<{ accessToken: string }>('/api/v1/d/sessions', {
+    const identity = await request<{ accessToken: string; userId: string }>('/api/v1/d/sessions', {
       method: 'POST',
       body: JSON.stringify({ account: account.value.trim(), password: password.value }),
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
@@ -86,12 +86,15 @@ async function login() {
     if (controller.signal.aborted) return
     if (typeof identity.accessToken !== 'string' || !identity.accessToken.trim())
       throw new Error('未收到有效的登录凭据，请重试。')
+    if (typeof identity.userId !== 'string' || !identity.userId.trim())
+      throw new Error('登录账号信息不完整，请重新登录。')
     setSession(identity.accessToken, () => {
       clear()
       authError.value = '登录已失效，请重新登录。'
-    })
+    }, identity.userId)
     try {
       const profile = await request<Context>('/api/v1/d/context', { signal: controller.signal })
+      if (profile.userId !== identity.userId) throw new Error('登录账号不一致，请重新登录。')
       if (!controller.signal.aborted) context.value = profile
     } catch (e) {
       await revoke().catch(() => {})
