@@ -200,17 +200,12 @@ async def invalid_data(request, error):
     )
 
 
-async def policy_unavailable(request, error):
-    return failure(request, 503, "QUERY_POLICY_UNAVAILABLE", str(error))
-
-
 def install_queries(app):
     app.include_router(router)
     app.add_exception_handler(QueryError, query_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.add_exception_handler(ResponseValidationError, invalid_data)
     app.add_exception_handler(queries.RoomNotFound, not_found)
-    app.add_exception_handler(queries.QueryPolicyUnavailable, policy_unavailable)
     for error_type in (sqlite3.Error, OSError, MigrationError):
         app.add_exception_handler(error_type, database_error)
 

@@ -194,12 +194,11 @@ def test_identity_substitute_denials_and_real_identity_rejects_unknown_token(cli
     assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED"
 
 
-def test_database_failure_no_implicit_writes_and_pending_repair(client, database):
+def test_database_failure_no_implicit_writes(client, database):
     original = database.read_bytes()
     collect(client, "/api/v1/d/rooms/101/seats")
+    assert len(collect(client, "/api/v1/d/rooms", purpose="REPAIR")) == len(ROOMS)
     assert database.read_bytes() == original
-    r = client.get("/api/v1/d/rooms?purpose=REPAIR")
-    assert r.status_code == 503 and r.json()["code"] == "QUERY_POLICY_UNAVAILABLE"
     with closing(sqlite3.connect(database)) as db:
         db.execute(
             "INSERT INTO d_foundation_migrations(name,checksum) VALUES ('future.sql','x')"

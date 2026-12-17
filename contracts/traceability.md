@@ -227,7 +227,7 @@ D-R09：登记/注销教室座位及独立座位管理由M1主要实现，课程
 
 ### M3 报修入口实现
 
-M301～M304 对应 M3-F01/F02、R01～R05 的报修与查询部分。见 [实现与对接条件](../backend/modules/m3/README.md) 和 [接口测试](../backend/modules/m3/tests/test_intake.py)。真实 D 联调和人工验收待完成。
+M301～M304 对应 M3-F01/F02、R01～R05 的报修与查询部分。见 [实现与对接条件](../backend/modules/m3/README.md) 和 [接口测试](../backend/modules/m3/tests/test_intake.py)。真实 D 选房和提交见[四服务联调记录](../docs/tasks/DELIVERY.md)，人工验收待完成。
 
 ### M3 调度、评估与派单
 
@@ -295,7 +295,7 @@ T46 故障注入在临时副本中把“恰好到期即升级”改为“超过�
 
 ### M3-FLOW 统一登录接入
 
-[四服务 HTTP 回归](../tests/test_course_delivery.py)使用真实 D 登录，验证 M302 报修提交、M304 工单查询、M314 普通提示、M318 回执、越权拒绝及退出失效。管理视图按 D02 的教室权限读取。M301 仍依赖 D03 的 REPAIR 用途范围确认，完整报修流程待复验。
+[四服务 HTTP 回归](../tests/test_course_delivery.py)使用真实 D 登录，验证 M302 报修提交、M304 工单查询、M314 普通提示、M318 回执、越权拒绝及退出失效。管理视图按 D02 的教室权限读取。M301 通过 D03 的 REPAIR 查询只列出有报修权限的教室。已验证停用教室仍可提交报修，见[联调记录](../docs/tasks/DELIVERY.md)。
 
 ### M3-T53 评估和派单分段计时
 
