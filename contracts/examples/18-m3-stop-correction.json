@@ -1,0 +1,105 @@
+{
+  "scenario": "调度申请更正，独立核实后仍保持同源限制，等待资源管理人员确认安全恢复。",
+  "steps": [
+    {
+      "operationId": "M319",
+      "serverClock": "2026-11-30T09:02:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m3/work-orders/wo-t49/stop-corrections",
+        "headers": {
+          "Idempotency-Key": "t49-dispatcher",
+          "Authorization": "Bearer <synthetic-dispatcher>"
+        },
+        "body": {
+          "expectedVersion": 2,
+          "reason": "误填了停用座位"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "workOrderId": "wo-t49",
+          "roomId": "101",
+          "seatId": "10115",
+          "category": "LIGHTING",
+          "title": "后排照明持续闪烁",
+          "description": "后排靠窗位置照明持续闪烁，影响阅读，请安排检查。",
+          "suspectedSafetyIssue": false,
+          "status": "SUBMITTED",
+          "version": 3,
+          "urgency": "URGENT",
+          "impact": "EMERGENCY_STOP",
+          "phase": "AWAITING_ASSESSMENT",
+          "round": 1,
+          "deadlineAt": "2026-11-30T09:15:00+08:00",
+          "resourceSync": [
+            {
+              "scope": "SEAT",
+              "seatId": "10115",
+              "resourceKey": "source-t49",
+              "restrictionId": "stop-t49",
+              "status": "ACTIVE"
+            }
+          ],
+          "createdAt": "2026-11-30T09:00:00+08:00",
+          "stopCorrection": {
+            "state": "REQUESTED",
+            "requestedAt": "2026-11-30T09:02:00+08:00"
+          }
+        }
+      }
+    },
+    {
+      "operationId": "M320",
+      "serverClock": "2026-11-30T09:03:00+08:00",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/m3/work-orders/wo-t49/stop-corrections/review",
+        "headers": {
+          "Idempotency-Key": "t49-reviewer",
+          "Authorization": "Bearer <synthetic-reviewer>"
+        },
+        "body": {
+          "expectedVersion": 3,
+          "reason": "现场独立核实该座位安全",
+          "approved": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "workOrderId": "wo-t49",
+          "roomId": "101",
+          "seatId": "10115",
+          "category": "LIGHTING",
+          "title": "后排照明持续闪烁",
+          "description": "后排靠窗位置照明持续闪烁，影响阅读，请安排检查。",
+          "suspectedSafetyIssue": false,
+          "status": "SUBMITTED",
+          "version": 4,
+          "urgency": "URGENT",
+          "impact": "EMERGENCY_STOP",
+          "phase": "AWAITING_ASSESSMENT",
+          "round": 1,
+          "deadlineAt": "2026-11-30T09:15:00+08:00",
+          "resourceSync": [
+            {
+              "scope": "SEAT",
+              "seatId": "10115",
+              "resourceKey": "source-t49",
+              "restrictionId": "stop-t49",
+              "status": "ACTIVE"
+            }
+          ],
+          "createdAt": "2026-11-30T09:00:00+08:00",
+          "stopCorrection": {
+            "state": "VERIFIED",
+            "requestedAt": "2026-11-30T09:02:00+08:00",
+            "reviewedAt": "2026-11-30T09:03:00+08:00"
+          }
+        }
+      }
+    }
+  ]
+}

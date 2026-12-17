@@ -21,7 +21,7 @@ from pydantic import (
     model_validator,
 )
 
-from . import audit, cleanup
+from . import audit, cleanup, correction
 from .dispatch import conflict
 from .models import ApiError, SeatId, WorkOrder, not_found
 from .overdue import record_due_stage
@@ -196,6 +196,25 @@ def begin_impact(store, order_id, actor, key, command, reference, event):
         if passed and not new_hazard:
             raise conflict("本轮验收已通过，新安全隐患请确认紧急停用")
         check_new_source(db, order, command)
+        if correction.state(order) in correction.OPEN:
+            # A new hazard outranks an old review, even if D is still replying.
+            pending = db.execute(
+                """SELECT * FROM m3_acceptance_cleanup WHERE order_id=? AND operation_type='M315'
+                   AND state IN ('QUEUED','IN_FLIGHT','RESULT_UNKNOWN')""",
+                (order_id,),
+            ).fetchone()
+            if pending:
+                cleanup.finish(
+                    db,
+                    pending,
+                    order,
+                    "FAILED",
+                    "STATE_CONFLICT",
+                    "资源来源已变更，须重新核实",
+                )
+            order["stopCorrection"]["state"] = "SUPERSEDED"
+        elif correction.state(order) in {"CLEARED", "DECLINED"}:
+            order.pop("stopCorrection")
         record_due_stage(db, order, now)
         source = {"module": "M3", "businessId": order_id, "resourceKey": uuid4().hex}
         if new_hazard:

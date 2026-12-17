@@ -1963,7 +1963,7 @@
     "requirements": [
       "M3-R20"
     ],
-    "permission": "资源管控；独立验收条件已满足",
+    "permission": "资源管控，已通过技术验收或派单前独立更正核实",
     "body": "Recovery",
     "result": "WorkOrder",
     "audience": "USER",
@@ -1971,7 +1971,7 @@
     "phase": "P0",
     "implementationOwner": "M3",
     "query": [],
-    "notes": "确认安全恢复并请求同源解除。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "notes": "安全确认后请求 D 同源解除。派单前更正须经 M320 通过，全部来源清理后仍为 SUBMITTED，按 M307/M308 单独终结。",
     "async_": true
   },
   {
@@ -2035,6 +2035,50 @@
     "implementationOwner": "M3",
     "query": [],
     "notes": "查询本模块操作进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "async_": false
+  },
+  {
+    "module": "M3",
+    "id": "M319",
+    "method": "post",
+    "path": "/api/v1/m3/work-orders/{workOrderId}/stop-corrections",
+    "title": "申请派单前停用更正",
+    "requirements": [
+      "M3-R03",
+      "M3-R11",
+      "M3-R20"
+    ],
+    "permission": "调度 M3_DISPATCH，未派单且有已确认的停用来源，无在途操作",
+    "body": "ReasonCommand",
+    "result": "WorkOrder",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M3",
+    "query": [],
+    "notes": "记录更正原因并等待独立核实。暂停评估、派单和撤回，保留停用。",
+    "async_": false
+  },
+  {
+    "module": "M3",
+    "id": "M320",
+    "method": "post",
+    "path": "/api/v1/m3/work-orders/{workOrderId}/stop-corrections/review",
+    "title": "独立核实停用更正",
+    "requirements": [
+      "M3-R03",
+      "M3-R11",
+      "M3-R20"
+    ],
+    "permission": "验收 M3_ACCEPT，待核实且非报修人、申请人或当前停用确认人",
+    "body": "CorrectionReview",
+    "result": "WorkOrder",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M3",
+    "query": [],
+    "notes": "记录核实依据。通过后仍须 M315 安全确认，拒绝则保留停用并恢复调度。新增隐患使旧核实失效。",
     "async_": false
   }
 ]

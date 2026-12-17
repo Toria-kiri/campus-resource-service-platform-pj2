@@ -10,9 +10,9 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from . import audit, notifications
+from . import audit, correction, notifications
 from .cleanup import start_cleanup
-from .dispatch import transition
+from .dispatch import conflict, transition
 from .models import ApiError, Report, not_found
 from .overdue import CAMPUS_TIME, record_due_stage
 from .repair import accept, evaluate, perform
@@ -146,7 +146,10 @@ class Store:
             conditions = ["room IN (SELECT value FROM json_each(?))"]
             args = [json.dumps(context.roomScopes)]
             if view == "ACCEPTANCE":
-                conditions.append("status='PENDING_ACCEPTANCE'")
+                conditions.append(
+                    "(status='PENDING_ACCEPTANCE' OR (status='SUBMITTED' AND "
+                    "json_extract(document,'$.stopCorrection.state') IN ('REQUESTED','VERIFIED','RELEASING')))"
+                )
         columns = {
             "roomId": "room",
             "status": "status",
@@ -217,6 +220,10 @@ class Store:
                 )
             }
 
+    def correction_notes(self, order):
+        with closing(self.connect()) as db:
+            return correction.evidence(db, order)
+
     def detail(self, order_id):
         with closing(self.connect()) as db:
             row = db.execute(
@@ -259,7 +266,15 @@ class Store:
             old_worker = order.get("workerId")
             record_due_stage(db, order, now)
             event_round = order["round"]
-            if operation in {"M310", "M311", "M312"}:
+            if correction.state(order) in correction.OPEN and operation in {
+                "M306",
+                "M309",
+                "M317",
+            }:
+                raise conflict("误停用更正处理中，请先核实更正结果")
+            if operation in {"M319", "M320"}:
+                correction.decide(db, order, operation, command, actor, now)
+            elif operation in {"M310", "M311", "M312"}:
                 perform(order, operation, command, actor, now)
             elif operation == "M313":
                 accept(db, order, command, actor, now)
@@ -267,6 +282,11 @@ class Store:
                 evaluate(order, command, now)
             elif operation not in {"M315", "M317"}:
                 transition(order, operation, command, last_valid, now)
+            if operation == "M315" and order["status"] == "SUBMITTED":
+                if correction.state(order) != "VERIFIED":
+                    raise conflict("派单前恢复须先由独立验收人员核实误停用")
+                correction.check_stop(order)
+                order["stopCorrection"]["state"] = "RELEASING"
             order["version"] += 1
             document = json.dumps(order, ensure_ascii=False)
             db.execute(

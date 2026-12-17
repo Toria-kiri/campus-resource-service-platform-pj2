@@ -3,6 +3,7 @@ import { computed, watch, onUnmounted, reactive, ref } from 'vue'
 import {
   base,
   categories,
+  correctionLabels,
   phases,
   formatTime,
   request,
@@ -80,7 +81,7 @@ onUnmounted(() => active?.abort())
 </script>
 <template>
   <section class="panel records">
-    <h2 v-if="acceptance">待验收工单</h2>
+    <h2 v-if="acceptance">待验收与停用更正</h2>
     <form class="filters" @submit.prevent="search()">
       <label v-if="!acceptance">
         工单状态
@@ -127,7 +128,7 @@ onUnmounted(() => active?.abort())
     <p v-else-if="!orders.length" class="state">
       {{
         acceptance
-          ? '当前没有符合条件的待验收工单。'
+          ? '当前没有符合条件的待验收或更正工单。'
           : work
             ? '当前没有符合条件的维修任务。'
             : '没有符合条件的报修记录。'
@@ -142,6 +143,7 @@ onUnmounted(() => active?.abort())
               <template v-if="staff">· {{ order.urgency === 'URGENT' ? '紧急' : '普通' }}</template>
             </small>
             <strong>{{ order.title }}</strong>
+            <small v-if="order.stopCorrection">停用更正 · {{ correctionLabels[order.stopCorrection.state] }}</small>
             <template v-if="staff">
               <small class="id">工单编号 {{ order.workOrderId }}</small>
               <time v-if="order.deadlineAt">阶段截止 {{ formatTime(order.deadlineAt) }}</time>

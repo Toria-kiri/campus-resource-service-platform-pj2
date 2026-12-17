@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   categories,
+  correctionLabels,
   formatTime,
   orderPath,
   phases,
@@ -17,7 +18,7 @@ import ImpactActions from './ImpactActions.vue'
 import ReviewActions from './ReviewActions.vue'
 import EvaluationForm from './EvaluationForm.vue'
 import type { Context } from './dispatch'
-import { hasStop, passed, releasePending, isMyOrder } from './review'
+import { correcting, hasStop, passed, releasePending, isMyOrder } from './review'
 import WorkActions from './WorkActions.vue'
 import DispatchActions from './DispatchActions.vue'
 import { impacts, syncFailure, failureReviewHref } from './dispatch'
@@ -199,7 +200,7 @@ onUnmounted(() => controller?.abort())
         <h3>{{ isDispatch || reviewContext ? '报修人评价' : '我的评价' }}</h3>
         <p>{{ order.evaluation.score }} 分 {{ order.evaluation.comment }}</p>
       </template>
-      <template v-if="!reviewContext && !isWork && !isDispatch && order.status === 'SUBMITTED'">
+      <template v-if="!reviewContext && !isWork && !isDispatch && order.status === 'SUBMITTED' && !hasStop(order)">
         <hr />
         <button v-if="!confirming" class="text-btn" @click="confirming = true">取消报修</button>
         <form v-else @submit.prevent="cancel">
@@ -235,7 +236,7 @@ onUnmounted(() => controller?.abort())
         @pending="saving = $event"
       />
       <WithdrawPlan
-        v-if="manageResources && selectedSource"
+        v-if="manageResources && selectedSource && !correcting(order)"
         :key="selectedSource.resourceKey"
         :source="selectedSource"
         :order="order"
@@ -264,6 +265,18 @@ onUnmounted(() => controller?.abort())
       />
       <section class="guide">
         <h2>资源影响</h2>
+        <div v-if="order.stopCorrection" class="event">
+          <strong>停用更正 · {{ correctionLabels[order.stopCorrection.state] }}</strong>
+          <a
+            v-if="manageResources && order.stopCorrection.state === 'VERIFIED'"
+            :href="'#/acceptance/' + encodeURIComponent(order.workOrderId)"
+          >前往确认安全恢复</a>
+          <p v-if="order.stopCorrection.requestReason" class="multiline">申请原因：{{ order.stopCorrection.requestReason }}</p>
+          <p v-if="order.stopCorrection.reviewReason" class="multiline">核实依据：{{ order.stopCorrection.reviewReason }}</p>
+          <p v-if="order.stopCorrection.state === 'CLEARED' && order.status === 'SUBMITTED'">
+            报修人可取消工单。调度人员可在确认报修无效后驳回。
+          </p>
+        </div>
         <p v-if="reviewContext && hasStop(order) && passed(order)">
           {{
             order.status === 'COMPLETED'
