@@ -52,7 +52,6 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <div class="page-title"><h1>调度工作台</h1></div>
   <section class="panel records">
     <div class="queue-tabs" aria-label="工单队列">
       <button
