@@ -148,6 +148,41 @@ def test_credential_lifecycle_and_real_room_queries(directory):
         assert stored_token != student
 
 
+def test_repair_room_scope_before_filtering_and_pagination(directory):
+    client, _, uid = directory
+    admin = login(client, "admin", "login-admin")
+    student = bearer(login(client, "fixture-student", "login-student"))
+    rooms = "/api/v1/d/rooms?purpose=REPAIR"
+    assert client.get(rooms, headers=student).status_code == 403
+    grant = {
+        "subjectId": uid,
+        "expectedVersion": 0,
+        "permissions": ["M3_REPORT"],
+        "roomIds": ["101", "303"],
+        "reason": "限定可报修教室",
+    }
+    url = "/api/v1/d/grants/repair"
+    assert mutate(client, "PUT", url, grant, "grant", admin).status_code == 200
+
+    def query(**params):
+        response = client.get(
+            "/api/v1/d/rooms",
+            headers=student,
+            params={"purpose": "REPAIR", "size": 1, **params},
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    first, last = query(), query(page=2)
+    assert first["hasMore"] and first["items"][0]["roomId"] == "101"
+    assert not last["hasMore"] and last["items"][0]["roomId"] == "303"
+    assert query(building=last["items"][0]["building"])["items"] == last["items"]
+    assert query(building="不存在的楼栋")["items"] == []
+    grant.update(expectedVersion=1, permissions=[])
+    assert mutate(client, "PUT", url, grant, "revoke", admin).status_code == 200
+    assert client.get(rooms, headers=student).status_code == 403
+
+
 def test_scoped_grant_revocation_and_worker_directory(directory):
     client, _, uid = directory
     admin = login(client, "admin", "login-admin")
