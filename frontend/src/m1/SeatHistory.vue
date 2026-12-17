@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { businessNow } from '../businessTime'
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { labels, rebook, type RecordItem } from './history'
 
@@ -9,8 +10,8 @@ const props = defineProps<{ mode: 'my'|'violations'; request: Request; locked: b
 const mode = props.mode
 const emit = defineEmits<{ confirm: [intent: Intent]; recover: [command: Command] }>()
 const detail = ref<HTMLElement>()
-const now = ref(Date.now())
-const timer = setInterval(() => now.value = Date.now(),1000)
+const now = ref(businessNow())
+const timer = setInterval(() => now.value = businessNow(),1000)
 onUnmounted(() => clearInterval(timer))
 const controller = new AbortController()
 onUnmounted(() => controller.abort())

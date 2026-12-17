@@ -95,9 +95,9 @@ export const formatTime = (value: string) =>
     minute: '2-digit',
   }).format(new Date(value))
 
-let session: { token: string; userId: string; expired: () => void } | undefined
+let session: { token: string; userId: string; expired: () => void | Promise<void> } | undefined
 
-export function setSession(token: string, expired: () => void, userId: string) {
+export function setSession(token: string, expired: () => void | Promise<void>, userId: string) {
   session = { token, expired, userId }
 }
 
@@ -107,11 +107,13 @@ export function clearSession() {
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const current = session
+  if (current && !path.startsWith('/api/v1/m3/') && !/^\/api\/v1\/d\/rooms\/[^/?]+\/seats(?:\?|$)/.test(path))
+    throw new Error('\u65e0\u6548\u7684\u670d\u52a1\u5730\u5740\u3002')
   let res: Response
   try {
     const headers = new Headers(options.headers)
     if (current) headers.set('Authorization', 'Bearer ' + current.token)
-    res = await fetch(path, { ...options, headers, credentials: 'omit', cache: 'no-store' })
+    res = await fetch(path, { ...options, headers, credentials: 'omit', redirect: 'error', cache: 'no-store' })
   } catch (error) {
     if (options.signal?.aborted) throw error
     throw new Error('网络连接中断，请恢复连接后重试。')
@@ -119,9 +121,10 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (!res.ok) {
     const data = await res.json().catch(() => null)
     if (res.status === 401) {
-      if (current && current === session) current.expired()
+      if (current && current === session) await current.expired()
       throw new Error(data?.message || '登录已过期，请重新登录。')
     }
+    if (res.status === 403) throw new Error('没有访问权限')
     if (res.status === 409 && data?.code === 'VERSION_CONFLICT')
       throw new Error('工单已更新，请刷新详情后再操作。')
     throw new Error(data?.message || '服务暂不可用，请稍后重试。')

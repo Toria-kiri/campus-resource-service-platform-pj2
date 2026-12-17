@@ -14,6 +14,11 @@ const result = shallowRef<Awaited<ReturnType<typeof loadReport>>>()
 const controller = new AbortController()
 onUnmounted(() => controller.abort())
 
+function refreshDemo() {
+  if (result.value) void search(result.value.records.page, day.value)
+}
+window.addEventListener('demo-change', refreshDemo)
+onUnmounted(() => window.removeEventListener('demo-change', refreshDemo))
 function clear() {
   result.value = undefined
   error.value = ''

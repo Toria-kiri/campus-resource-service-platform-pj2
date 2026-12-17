@@ -96,6 +96,17 @@ def send(path, d, item, row):
         )
 
 
+def due_kind(start, now):
+    delta = now - start
+    if delta >= timedelta(minutes=15):
+        return "NO_SHOW"
+    if delta >= timedelta(minutes=10):
+        return "UNCHECKED_REMINDER"
+    if -timedelta(minutes=15) <= delta < timedelta(0):
+        return "BEFORE_START"
+    return None
+
+
 def create_due(path, now):
     with transaction(path, True) as db:
         rows = db.execute(
@@ -103,12 +114,8 @@ def create_due(path, now):
         ).fetchall()
         for row in rows:
             start = r.datetime.fromisoformat(row["starts"])
-            if now >= start + timedelta(minutes=15):
-                event(db, row, "NO_SHOW", now.isoformat())
-            elif now >= start + timedelta(minutes=10):
-                event(db, row, "UNCHECKED_REMINDER", now.isoformat())
-            elif now >= start - timedelta(minutes=15):
-                event(db, row, "BEFORE_START", now.isoformat())
+            if kind := due_kind(start, now):
+                event(db, row, kind, now.isoformat())
 
 
 def no_show(path, d, row, item):
@@ -193,7 +200,7 @@ def sweep(path, d):
                 JOIN m1_reservations v USING(reservation_id)
                 WHERE e.state IN ('PENDING','UNKNOWN')
                 AND NOT EXISTS (SELECT 1 FROM m1_stop_targets t WHERE t.reservation_id=e.reservation_id AND t.done=0)
-                ORDER BY e.created""").fetchall()
+                ORDER BY q.starts,e.created""").fetchall()
         for item in pending:
             if (
                 item["kind"] == "SYSTEM_CANCELLED"
@@ -216,7 +223,9 @@ def sweep(path, d):
                     continue
             if item["kind"] == "NO_SHOW" and item["status"] == "RESERVED":
                 no_show(path, d, item, item)
-            elif item["kind"] != "NO_SHOW" and item["status"] == "RESERVED":
+            elif item["kind"] == due_kind(
+                r.datetime.fromisoformat(item["starts"]), r.now()
+            ):
                 send(path, d, item, item)
     except (Unavailable, HTTPException, sqlite3.Error, OSError):
         logging.getLogger(__name__).warning("M1 background work pending")

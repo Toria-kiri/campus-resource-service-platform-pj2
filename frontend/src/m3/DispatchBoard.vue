@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { businessNow } from '../businessTime'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { categories, formatTime, phases, statuses, type Order, type Page } from './api'
 import { dispatchPage, impacts, queues, syncFailure, type Queue } from './dispatch'
@@ -8,7 +9,7 @@ const queue = computed(() => params.value.get('queue') || 'all')
 const result = ref<Page<Order>>(),
   busy = ref(true),
   error = ref(''),
-  now = ref(Date.now())
+  now = ref(businessNow())
 let active: AbortController | undefined
 let clock: ReturnType<typeof setInterval>
 function filter(field: string, value: string) {
@@ -40,13 +41,19 @@ async function load() {
   }
 }
 watch(() => props.query, load, { immediate: true })
+function syncDemo() {
+  now.value = businessNow()
+  if (!busy.value) void load()
+}
 onMounted(() => {
+  window.addEventListener('demo-change', syncDemo)
   clock = setInterval(() => {
-    now.value = Date.now()
+    now.value = businessNow()
     if (queue.value === 'overdue' && !busy.value) load()
   }, 60000)
 })
 onUnmounted(() => {
+  window.removeEventListener('demo-change', syncDemo)
   clearInterval(clock)
   active?.abort()
 })

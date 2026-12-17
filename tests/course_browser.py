@@ -6,14 +6,11 @@ import subprocess
 import tempfile
 import time
 from contextlib import contextmanager
-from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import patch
 
 import httpx
 
-from backend.modules.m1 import reservations
-from tests.course_demo import approve, lab
+from tests.course_demo import presentation
 
 
 @contextmanager
@@ -49,12 +46,9 @@ def main():
         raise SystemExit("请用 COURSE_EDGE 指定 Edge 可执行文件。")
     password = secrets.token_urlsafe(16)
     with (
-        tempfile.TemporaryDirectory() as folder,
-        lab(Path(folder), password) as (clients, tokens),
+        presentation(password) as (clients, _, clock, body),
         tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile,
     ):
-        _, body = approve(clients["m2"], tokens)
-        start = datetime.fromisoformat(body["startAt"])
         env = os.environ.copy()
         for key, client in clients.items():
             env["CAMPUS_" + key.upper() + "_URL"] = str(client.base_url).rstrip("/")
@@ -68,7 +62,6 @@ def main():
 
         port_file = Path(profile) / "DevToolsActivePort"
         with (
-            patch.object(reservations, "now", lambda: start - timedelta(hours=1)),
             child(
                 [
                     "node",
@@ -110,6 +103,7 @@ def main():
                         os.environ,
                         DEMO_DAY=body["startAt"][:10],
                         DEMO_PASS=password,
+                        DEMO_KEY=clock.secret,
                         DEMO_PORT=port,
                     ),
                     check=True,

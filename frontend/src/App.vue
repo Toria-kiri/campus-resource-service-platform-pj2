@@ -2,17 +2,16 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import SeatWorkspace from './m1/SeatWorkspace.vue'
 import { seatRoute } from './m1/workspace'
-import RepairLogin from './m3/RepairLogin.vue'
+import { orderHref, repairWorkspace } from './m3/workspace'
 import ReportForm from './m3/ReportForm.vue'
 import OrdersList from './m3/OrdersList.vue'
 import DispatchBoard from './m3/DispatchBoard.vue'
-import { clearSession, request, setSession } from './m3/api'
-import type { Context } from './m3/dispatch'
-import { orderHref, repairWorkspace } from './m3/workspace'
+import AccountLogin from './AccountLogin.vue'
+import { session, restore, logout, canOpen, pendingLogin } from './session'
 import OrderDetail from './m3/OrderDetail.vue'
 import RoomApproval from './m2/RoomApproval.vue'
 
-const hash = ref(location.hash)
+const hash = ref(location.hash || '#/seats')
 const submittedId = ref('')
 const route = computed(() => hash.value.split('?')[0])
 const isHistory = computed(() => seatRoute(route.value))
@@ -29,95 +28,36 @@ const desk = computed(() => {
     : ''
 })
 const query = computed(() => hash.value.split('?')[1] || '')
-const context = ref<Context>()
-const account = ref(''), password = ref(''), authError = ref('')
-const authenticating = ref(false)
+const context = computed(() => session.value?.context)
+const checking = ref(true), failed = ref(false)
+const denied = computed(() => !canOpen(route.value,context.value?.permissions ?? []))
+async function recover() {
+  checking.value = true
+  failed.value = false
+  try { await restore() } catch { failed.value = pendingLogin() }
+  finally { checking.value = false }
+}
+watch(session, () => {
+  submittedId.value = lookupId.value = ''
+})
+function leave() {
+  failed.value = false
+  void logout()
+}
 const isM3 = computed(() => !isHistory.value && !isBooking.value && !isRoomApproval.value)
 const workspace = computed(() => repairWorkspace(context.value))
 const lookupId = ref('')
 const hasAccess = computed(() => desk.value && workspace.value.desks[desk.value])
-watch([route, workspace], ([path, current]) => {
-  if ((path === '#/report' || !path || path === '#/') && current.entry !== 'report')
-    location.replace('#/' + current.entry)
+const activeRepair = computed(() => desk.value || (isList.value || detail.value ? 'my' : 'report'))
+const repairTitle = computed(() => {
+  if (detail.value) return '工单详情'
+  if (activeRepair.value === 'report') return '教室故障报修'
+  return workspace.value.links.find((link) => link.key === activeRepair.value)?.title ?? '教室故障报修'
 })
-const permissionLabels = {
-  resource: '资源管控',
-  acceptance: '验收或资源恢复',
-  dispatch: '调度',
-  work: '维修',
-}
+
 function openOrder() {
   if (lookupId.value.trim())
     location.hash = '#/' + desk.value + '/' + encodeURIComponent(lookupId.value.trim())
-}
-const controller = new AbortController()
-
-function clear() {
-  clearSession()
-  context.value = undefined
-  submittedId.value = ''
-  lookupId.value = ''
-}
-
-async function revoke() {
-  await request('/api/v1/d/sessions/logout', {
-    method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
-  })
-}
-
-async function login() {
-  if (authenticating.value) return
-  authenticating.value = true
-  authError.value = ''
-  try {
-    const identity = await request<{ accessToken: string; userId: string }>('/api/v1/d/sessions', {
-      method: 'POST',
-      body: JSON.stringify({ account: account.value.trim(), password: password.value }),
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-      signal: controller.signal,
-    })
-    if (controller.signal.aborted) return
-    if (typeof identity.accessToken !== 'string' || !identity.accessToken.trim())
-      throw new Error('未收到有效的登录凭据，请重试。')
-    if (typeof identity.userId !== 'string' || !identity.userId.trim())
-      throw new Error('登录账号信息不完整，请重新登录。')
-    setSession(identity.accessToken, () => {
-      clear()
-      authError.value = '登录已失效，请重新登录。'
-    }, identity.userId)
-    try {
-      const profile = await request<Context>('/api/v1/d/context', { signal: controller.signal })
-      if (profile.userId !== identity.userId) throw new Error('登录账号不一致，请重新登录。')
-      if (!controller.signal.aborted) context.value = profile
-    } catch (e) {
-      await revoke().catch(() => {})
-      throw e
-    }
-  } catch (e) {
-    clear()
-    if (!controller.signal.aborted) authError.value = (e as Error).message
-  } finally {
-    password.value = ''
-    authenticating.value = false
-  }
-}
-
-async function logout() {
-  if (authenticating.value) return
-  authenticating.value = true
-  authError.value = ''
-  // Start revocation with the current credential before clearing the local session.
-  const pending = revoke()
-  clear()
-  account.value = ''
-  try {
-    await pending
-  } catch {
-    authError.value = '本页已退出，未能确认服务器会话是否已结束。'
-  } finally {
-    authenticating.value = false
-  }
 }
 const detail = computed(() => {
   const prefix = '#/' + (desk.value || 'my') + '/'
@@ -128,31 +68,22 @@ const detail = computed(() => {
     return ''
   }
 })
-const activeRepair = computed(() => desk.value || (isList.value || detail.value ? 'my' : 'report'))
-const repairTitle = computed(() => {
-  if (detail.value) return '工单详情'
-  if (activeRepair.value === 'report') return '教室报修'
-  return workspace.value.links.find((link) => link.key === activeRepair.value)?.title ?? '教室报修'
-})
-
 function navigate() {
-  hash.value = location.hash
-  if (!isM3.value) password.value = ''
+  hash.value = location.hash || '#/seats'
   if (desk.value || detail.value !== submittedId.value) submittedId.value = ''
   window.scrollTo(0, 0)
 }
 onMounted(() => {
   window.addEventListener('hashchange', navigate)
+  void recover()
 })
 onUnmounted(() => {
   window.removeEventListener('hashchange', navigate)
-  controller.abort()
-  clear()
 })
 </script>
 <template>
   <a href="#main" class="skip" @click.prevent="($refs.main as HTMLElement).focus()">跳至正文</a>
-  <header class="mast" :class="{ 'compact-header': isHistory || isM3 }">
+  <header class="mast seat-header">
     <div class="bar">
       <a class="brand" :href="isHistory ? '#/seats' : '#/report'" :aria-label="isHistory ? '校园服务，座位预约' : '校园服务，教室报修'">
         <span class="seal" aria-hidden="true">{{ isHistory ? '学' : '修' }}</span>
@@ -162,42 +93,41 @@ onUnmounted(() => {
         <a href="#/seats" :aria-current="isHistory && !isBooking ? 'page' : undefined">座位预约</a>
         <a href="#/availability" :aria-current="isBooking ? 'page' : undefined">预约资源</a>
         <a href="#/room-approval" :aria-current="isRoomApproval ? 'page' : undefined">整室申请</a>
-        <a :href="'#/' + workspace.entry"
-          :aria-current="isM3 && (context || (!isList && !detail)) ? 'page' : undefined">
-          故障报修
-        </a>
-        <a v-if="!isM3 || !context" href="#/my" :aria-current="isM3 && (isList || detail) ? 'page' : undefined">我的报修</a>
+        <a :href="'#/' + (workspace.entry === 'my' ? 'report' : workspace.entry)"
+          :aria-current="isM3 && activeRepair !== 'my' ? 'page' : undefined">故障报修</a>
+        <a href="#/my" :aria-current="isM3 && activeRepair === 'my' ? 'page' : undefined">我的报修</a>
       </nav>
     </div>
   </header>
   <main id="main" ref="main" tabindex="-1" :class="{ 'repair-workspace': isM3 }">
+    <p v-if="checking" role="status">正在核实登录状态…</p>
+    <section v-else-if="failed" class="panel">
+      暂时无法读取账号权限。
+      <button @click="recover">重试</button>
+      <button @click="leave">退出登录</button>
+    </section>
+    <AccountLogin v-else-if="!session" @retry="failed=true"/>
+    <template v-else>
+    <div class="account">
+      <strong>{{session.account}}</strong>
+      <button class="text-btn" @click="leave">切换账号</button>
+      <button class="text-btn" @click="leave">退出登录</button>
+    </div>
     <p v-if="submittedId && submittedId === detail" role="status" class="success">
       报修已提交。
       <button class="text-btn" @click="submittedId = ''">关闭</button>
     </p>
-    <RepairLogin
-      v-if="isM3 && !context"
-      v-model:account="account"
-      v-model:password="password"
-      :busy="authenticating"
-      :error="authError"
-      @login="login"
-    />
-    <template v-else>
-      <template v-if="isM3 && context">
-        <div class="repair-heading">
-          <h1>{{ repairTitle }}</h1>
-          <div>{{ account.trim() }} <button class="text-btn" @click="logout">退出登录</button></div>
-        </div>
-        <nav aria-label="报修功能" class="repair-nav">
-          <a v-for="link in workspace.links" :key="link.key" :href="'#/' + link.key"
-            :aria-current="activeRepair === link.key ? 'page' : undefined">{{ link.title }}</a>
-        </nav>
-      </template>
-      <template v-if="desk">
-        <p v-if="context && !hasAccess" class="error" role="alert">
-          当前账号没有{{ permissionLabels[desk] }}权限。
-        </p>
+    <template v-if="isM3">
+      <div v-if="!denied && (!desk || hasAccess)" class="repair-heading">
+        <h1>{{ repairTitle }}</h1>
+      </div>
+      <nav aria-label="报修功能" class="repair-nav">
+        <a v-for="link in workspace.links" :key="link.key" :href="'#/' + link.key"
+          :aria-current="activeRepair === link.key ? 'page' : undefined">{{ link.title }}</a>
+      </nav>
+    </template>
+    <p v-if="denied || (desk && !hasAccess)" class="error" role="alert">没有访问权限</p>
+      <template v-else-if="desk">
         <template v-if="context && hasAccess">
           <OrderDetail
             v-if="detail"
@@ -230,15 +160,17 @@ onUnmounted(() => {
       <OrderDetail v-else-if="detail" :key="detail" :id="detail" :can-report="workspace.report"
         :back-href="orderHref('#/my', query)" />
       <OrdersList v-else-if="isList" :query="query" />
-      <SeatWorkspace v-else-if="isHistory" :route="route" />
-      <RoomApproval v-else-if="isRoomApproval" />
-      <ReportForm v-else-if="workspace.report" @submitted="submittedId = $event" />
-      <p v-else class="panel state" role="status">当前账号没有提交报修的权限，请从上方选择可用功能。</p>
+    <SeatWorkspace v-else-if="isHistory" :session="session" :route="route" />
+    <RoomApproval v-else-if="isRoomApproval" :token="session.token" :context="session.context"/>
+    <ReportForm v-else @submitted="submittedId = $event" />
     </template>
   </main>
 </template>
 
 <style scoped>
+.account {display:flex;gap:16px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-bottom:16px}
+.account strong {overflow-wrap:anywhere}
+.account button {font-size:14px;text-decoration:underline}
 .repair-workspace { overflow-wrap: anywhere }
 .repair-heading {
   display: flex;
@@ -270,8 +202,8 @@ onUnmounted(() => {
   .repair-workspace :deep(.order-list a) { align-items: flex-start; flex-direction: column; gap: 6px }
 }
 @media (max-width: 760px) {
-  .compact-header .bar { height:auto; flex-direction:column; align-items:flex-start; padding-block:10px 0 }
-  .compact-header .bar nav { width:100%; gap:0 10px; justify-content:space-between; flex-wrap:wrap }
-  .compact-header .bar nav a { min-height:44px; font-size:clamp(12px,3.8vw,14px); white-space:nowrap }
+  .seat-header .bar { height:auto; flex-direction:column; align-items:flex-start; padding-block:10px 0 }
+  .seat-header .bar nav { width:100%; gap:0 10px; justify-content:space-between; flex-wrap:wrap }
+  .seat-header .bar nav a { min-height:44px; font-size:clamp(12px,3.8vw,14px); white-space:nowrap }
 }
 </style>

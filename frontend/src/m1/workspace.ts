@@ -46,7 +46,7 @@ export class RequestError extends Error {
 
 export type Request = <T>(url: string, body?: object, key?: string, signal?: AbortSignal, method?: 'PUT') => Promise<T>
 
-export function client(token: string, expired: () => void): Request {
+export function client(token: string, expired: (path: string) => void | Promise<void>): Request {
   return async <T>(url: string, body?: object, key?: string, signal?: AbortSignal, method?: 'PUT') => {
     if (!/^\/api\/v1\/(d|m1|m2)\//.test(url)) throw new Error('无效的服务地址。')
     const headers = new Headers()
@@ -58,12 +58,12 @@ export function client(token: string, expired: () => void): Request {
       method: method ?? (key ? 'POST' : 'GET'), body: body && JSON.stringify(body),
     })
     if (response.status === 401) {
-      if (token) expired()
+      if (token) await expired(url)
       throw new RequestError(401, token ? '登录已失效，请重新登录。' : '账号或密码不正确，请重新输入。')
     }
     const data = await response.json().catch(() => null)
     if (!response.ok) {
-      const message = response.status === 403 ? '当前账号没有此操作或教室的访问权限。'
+      const message = response.status === 403 ? '没有访问权限'
         : response.status >= 500 ? '服务暂时不可用，请稍后重试。'
         : typeof data?.message === 'string' ? data.message : '请求未完成，请检查输入后重试。'
       throw new RequestError(response.status, message)
@@ -74,8 +74,8 @@ export function client(token: string, expired: () => void): Request {
   }
 }
 
-export async function accessFor(request: Request): Promise<Access> {
-  const context = await request<{ userId: string; permissions: string[] }>('/api/v1/d/context')
+export async function accessFor(request: Request, verified?: {userId:string;permissions:string[]}): Promise<Access> {
+  const context = verified ?? await request<{ userId: string; permissions: string[] }>('/api/v1/d/context')
   if (!context.userId || !Array.isArray(context.permissions)) throw new Error('无法核实当前账号权限。')
   // D01 doesn't include the implicit student grant. A monthly ban must not hide history.
   let personal = false

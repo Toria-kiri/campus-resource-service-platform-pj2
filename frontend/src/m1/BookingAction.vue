@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { businessNow } from '../businessTime'
 import { nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { attendanceHint, canAttend, validCode, canCancel, checkResult, localStamp, submit, type Command, type Intent } from './reservation'
 import type { Request } from './workspace'
@@ -44,12 +45,12 @@ function send() {
   code.value = ''
   dialog.value?.close()
   success.value = false
-  if (intent.kind === 'M107' && !canCancel(intent.seat,Date.now())) {
+  if (intent.kind === 'M107' && !canCancel(intent.seat,businessNow())) {
     announce('已到取消截止时间，请刷新预约记录。',true)
     emit('refresh')
     return
   }
-  if ((intent.kind === 'M108' || intent.kind === 'M109') && !canAttend(intent.seat,Date.now())) {
+  if ((intent.kind === 'M108' || intent.kind === 'M109') && !canAttend(intent.seat,businessNow())) {
     announce('当前已不在可操作时段，请核对预约状态。',true)
     emit('refresh')
     return
@@ -140,7 +141,7 @@ defineExpose({confirm,recover})
         <p>请在 {{ localStamp(Date.parse(draft.seat.startAt)+900000) }} 前签到，逾期未签到将取消预约并记违约。</p>
       </template>
       <template v-else-if="draft.kind==='M108'">
-        <p>{{ attendanceHint(draft.seat,Date.now()) }}</p>
+        <p>{{ attendanceHint(draft.seat,businessNow()) }}</p>
         <label>本教室今日六位签到码
           <input v-model="code" type="password" inputmode="numeric" autocomplete="off" maxlength="6"
             placeholder="请输入六位数字" @keydown.enter.prevent="send">
