@@ -1,3 +1,4 @@
+import { expire } from '../session.ts'
 export class RequestError extends Error {
   readonly status: number
 
@@ -20,8 +21,10 @@ async function request<T>(
   if (body) headers.set('Content-Type', 'application/json')
   const response = await fetch(path, {
     method, headers, body: body ? JSON.stringify(body) : undefined,
-    credentials: 'omit', cache: 'no-store',
+    redirect:'error', credentials: 'omit', cache: 'no-store',
   })
+  if (response.status === 401) expire(token)
+  if (response.status === 403) throw new RequestError('没有访问权限',403)
   const data = await response.json().catch(() => undefined)
   if (!response.ok || !data) {
     throw new RequestError(data?.message || '服务暂不可用，请稍后重试', response.status)

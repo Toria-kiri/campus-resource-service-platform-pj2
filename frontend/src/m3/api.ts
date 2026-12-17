@@ -1,3 +1,4 @@
+import { session, expire } from '../session.ts'
 import type { impactCommand } from './impact'
 import type { RepairCommand } from './work'
 export const categories = {
@@ -96,15 +97,23 @@ export const formatTime = (value: string) =>
   }).format(new Date(value))
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = session.value?.token
+  const headers = new Headers(options.headers)
+  if (token) {
+    if (!path.startsWith('/api/v1/m3/') && !/^\/api\/v1\/d\/rooms\/[^/?]+\/seats(?:\?|$)/.test(path)) throw new Error('无效的服务地址。')
+    headers.set('Authorization', 'Bearer ' + token)
+  }
   let res: Response
   try {
-    res = await fetch(path, { ...options, credentials: 'same-origin', cache: 'no-store' })
+    res = await fetch(path, { ...options, headers, credentials: token ? 'omit' : 'same-origin', redirect:'error',cache: 'no-store' })
   } catch (error) {
     if (options.signal?.aborted) throw error
     throw new Error('网络连接中断，请恢复连接后重试。')
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
+    if (res.status === 403) throw new Error('没有访问权限')
+    if (res.status === 401 && token) expire(token)
     if (res.status === 401) throw new Error('登录已过期，请先通过校园统一认证登录。')
     if (res.status === 409 && data?.code === 'VERSION_CONFLICT')
       throw new Error('工单已更新，请刷新详情后再操作。')
@@ -151,19 +160,21 @@ export async function writeOrder<T = Order>(
     | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
     | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string },
 ) {
-  const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content
-  if (!csrf) throw new Error('当前页面缺少会话令牌，请从已登录的校园服务入口重新打开。')
+  const actor = session.value
+  const csrf = actor ? undefined : document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content
+  if (!actor && !csrf) throw new Error('当前页面缺少会话令牌，请从已登录的校园服务入口重新打开。')
   const body = JSON.stringify(payload)
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path + '\n' + body))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((actor?.context.userId ?? '') + ':' + path + '\n' + body))
   const fingerprint =
     'campus.m3.' +
     Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+  if (actor !== session.value) throw new Error('账号已切换，请重新操作。')
   const key = sessionStorage.getItem(fingerprint) || crypto.randomUUID()
   sessionStorage.setItem(fingerprint, key)
   const result = await request<T>(path, {
     method: 'POST',
     body,
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf },
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, ...(csrf ? {'X-CSRF-Token': csrf} : {}) },
   })
   sessionStorage.removeItem(fingerprint)
   return result

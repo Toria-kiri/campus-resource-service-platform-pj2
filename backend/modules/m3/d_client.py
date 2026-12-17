@@ -11,6 +11,8 @@ import httpx
 from fastapi import Request
 from pydantic import BaseModel
 
+from backend.runtime.delegation import reference as delegation_reference
+
 from .models import (
     ApiError,
     Authorization,
@@ -35,7 +37,11 @@ class WriteSession:
     authorization_ref: str
 
 
-def write_reference(request: Request, actor: str) -> str:
+def write_reference(request: Request, actor: str) -> str | None:
+    # Explicit bearer sessions are verified by D01. Bind the D02 proof
+    # only after the order's real room and required action are known.
+    if "authorization" in request.headers:
+        return None
     csrf = request.headers.get("x-csrf-token")
     origin = request.headers.get("origin")
     if not csrf or not origin:
@@ -55,7 +61,8 @@ def write_reference(request: Request, actor: str) -> str:
 
 
 class Directory:
-    def __init__(self, http: httpx.Client, session: str):
+    def __init__(self, http: httpx.Client, session: str, *, bearer=False):
+        self.bearer = bearer
         self.http = http
         self.session = session
 
@@ -80,7 +87,9 @@ class Directory:
             "GET",
             "/api/v1/d/" + path,
             params=params,
-            headers={"Cookie": "campus_session=" + self.session},
+            headers={"Authorization": "Bearer " + self.session}
+            if self.bearer
+            else {"Cookie": "campus_session=" + self.session},
         )
 
     def context(self):
@@ -115,6 +124,8 @@ class Directory:
         return "Bearer " + token
 
     def authorize(self, actor, reference, room_id, action):
+        if self.bearer:
+            reference = delegation_reference(self.session, "M3", actor, action, room_id)
         result = self.call(
             Authorization,
             "POST",
@@ -131,6 +142,8 @@ class Directory:
         )
         if not result.allowed:
             raise forbidden()
+
+        return reference
 
     def check_emergency_blocks(self, order, emergency_keys):
         now = datetime.now(UTC)
@@ -210,7 +223,13 @@ class Directory:
 
 
 def directory(request: Request):
-    session = request.cookies.get("campus_session")
+    bearer = "authorization" in request.headers
+    if bearer:
+        scheme, _, session = request.headers["authorization"].partition(" ")
+        if scheme.lower() != "bearer":
+            raise ApiError(401, "UNAUTHORIZED", "会话无效")
+    else:
+        session = request.cookies.get("campus_session")
     if not session:
         raise ApiError(401, "UNAUTHORIZED", "请先登录")
     if not session.isascii() or any(
@@ -223,4 +242,4 @@ def directory(request: Request):
     with httpx.Client(
         base_url=base, timeout=5, follow_redirects=False, trust_env=False
     ) as client:
-        yield Directory(client, session)
+        yield Directory(client, session, bearer=bearer)

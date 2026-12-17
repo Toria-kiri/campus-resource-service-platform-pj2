@@ -6,7 +6,10 @@ import secrets
 import socket
 import tempfile
 from contextlib import ExitStack, contextmanager
+from datetime import timedelta
 from pathlib import Path
+from queue import Queue
+from threading import Thread
 from unittest.mock import patch
 
 from backend.modules.d.identity import provision_staff
@@ -17,6 +20,7 @@ from backend.modules.m3.main import app as repair_app
 from backend.modules.m3.store import migrate as migrate_repair
 from database.migrate import MIGRATIONS, migrate
 from database.seed_demo import seed
+from tests.demo_clock import DemoClock
 from tests.test_m2_http import (
     M2,
     ROOM,
@@ -42,7 +46,10 @@ def checked(response, status=200):
     return response.json()
 
 
-def identities(d, path, password):
+STUDENTS = ("waiting", "studying", "history", "warning", "blocked", "planned")
+
+
+def identities(d, path, password, clock=None):
     def login(account):
         response = write(
             d,
@@ -90,11 +97,33 @@ def identities(d, path, password):
         )
         checked(write(d, D + "/grants/" + name, admin, "grant-" + name, grant, "PUT"))
         tokens[name] = login(name)
+    if clock is not None:
+        clock.aliases[
+            checked(d.get(D + "/context", headers=bearer(tokens["learner"])))["userId"]
+        ] = "learner"
+        if clock.profile == "examples":
+            for name in STUDENTS:
+                user = checked(
+                    write(
+                        d,
+                        D + "/accounts/students",
+                        "",
+                        "register-" + name,
+                        dict(
+                            studentNumber=name,
+                            password=password,
+                            email=name + "@example.test",
+                        ),
+                    ),
+                    201,
+                )
+                clock.aliases[user["userId"]] = name
+                tokens[name] = login(name)
     return tokens
 
 
 @contextmanager
-def lab(folder, password, fixed=False):
+def lab(folder, password, fixed=False, *, clock=None, ports=None):
     """Reserve four sockets before starting callbacks. Never use inherited DB paths."""
     if not folder.is_absolute() or any(folder.iterdir()):
         raise ValueError("仅允许新建的空临时目录。")
@@ -104,7 +133,14 @@ def lab(folder, password, fixed=False):
         sockets = {}
         for index, name in enumerate(apps):
             listener = stack.enter_context(socket.socket())
-            listener.bind(("127.0.0.1", 8000 + index if fixed else 0))
+            if os.name != "nt":
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            port = 8000 + index if fixed else 0
+            listener.bind(
+                ("127.0.0.1", ports.get(name, port) if ports is not None else port)
+            )
+            if ports is not None:
+                ports[name] = listener.getsockname()[1]
             sockets[name] = listener
             env[name.upper() + "_BASE_URL"] = (
                 f"http://127.0.0.1:{listener.getsockname()[1]}"
@@ -120,6 +156,10 @@ def lab(folder, password, fixed=False):
         migrate_seats(folder / "m1.sqlite3")
         migrate_approval(folder / "m2.sqlite3", MIGRATIONS)
         migrate_repair(folder / "m3.sqlite3")
+        if clock is not None:
+            apps["d"] = stack.enter_context(
+                clock.install(folder, seat_app, approval_app, directory_app)
+            )
         clients = {
             name: stack.enter_context(network(app, sockets[name]))
             for name, app in apps.items()
@@ -127,7 +167,7 @@ def lab(folder, password, fixed=False):
         for client in clients.values():
             checked(client.get("/health"))
         checked(clients["d"].get("/ready"))
-        yield clients, identities(clients["d"], path, password)
+        yield clients, identities(clients["d"], path, password, clock)
 
 
 def approve(m2, tokens):
@@ -172,31 +212,157 @@ def dependencies(clients, tokens):
     return all(status == 200 for status in checks.values())
 
 
+def examples(clients, tokens, clock):
+    """Build the same-day history through real HTTP, including on the 1st."""
+    d, m1 = clients["d"], clients["m1"]
+    root = M1 + "/reservations"
+
+    def reserve(name, seat, hour):
+        start = clock.now().replace(hour=hour, minute=0)
+        return checked(
+            write(
+                m1,
+                root,
+                tokens[name],
+                f"{name}-{hour}",
+                dict(
+                    roomId="101",
+                    seatId=f"101{seat:02}",
+                    startAt=start.isoformat(),
+                    endAt=(start + timedelta(hours=1)).isoformat(),
+                ),
+            ),
+            201,
+        )
+
+    def attend(name, booking):
+        code = checked(
+            d.get(D + "/rooms/101/check-in-code", headers=bearer(tokens["manager"]))
+        )["code"]
+        checked(
+            write(
+                m1,
+                root + "/" + booking["reservationId"] + "/check-in",
+                tokens[name],
+                "attend-" + name,
+                dict(expectedVersion=booking["version"], code=code),
+            )
+        )
+
+    for hour in (7, 8, 9, 11):
+        reserve("blocked", 16, hour)
+    for hour in (7, 8, 10, 11):
+        reserve("warning", 17, hour)
+    finished = reserve("history", 18, 7)
+    current = reserve("studying", 19, 10)
+    reserve("waiting", 15, 10)
+    reserve("planned", 20, 12)
+    clock.prepare(7, 0)
+    attend("history", finished)
+    for hour in (7, 8, 9):
+        clock.prepare(hour, 15)
+    clock.prepare(10, 5)
+    attend("studying", current)
+    for name, count in (("warning", 2), ("blocked", 3)):
+        state = checked(m1.get(M1 + "/eligibility", headers=bearer(tokens[name])))
+        if state["violationCount"] != count or state["canCreate"] != (count < 3):
+            raise RuntimeError("预置违约状态不正确，停止演示")
+
+
+@contextmanager
+def presentation(password, *, fixed=False, profile="empty"):
+    """Keep the loopback addresses while replacing only disposable lab instances."""
+    commands = Queue()
+    started = Queue()
+    secret = secrets.token_urlsafe(12)
+    ports = {}
+
+    def serve(mode):
+        first = True
+        try:
+            while mode:
+                clock = DemoClock()
+                clock.secret = secret
+                clock.profile = mode
+                clock.ready = False
+                clock.restart = commands.put
+                if mode == "examples":
+                    clock.base = (clock.now().replace(hour=6, minute=30), None)
+                with (
+                    tempfile.TemporaryDirectory() as folder,
+                    lab(
+                        Path(folder), password, clock=clock, ports=ports, fixed=fixed
+                    ) as (clients, tokens),
+                ):
+                    _, body = approve(clients["m2"], tokens)
+                    if mode == "examples":
+                        examples(clients, tokens, clock)
+                    clock.ready = True
+                    print(
+                        "演示已就绪",
+                        mode,
+                        clock.now().isoformat(),
+                        "202 整室已批准",
+                        body["startAt"],
+                        "至",
+                        body["endAt"],
+                        flush=True,
+                    )
+                    if first:
+                        first = False
+                        started.put((clients, tokens, clock, body))
+                    mode = commands.get()
+        except Exception as error:
+            print(
+                "演示环境启动失败，请检查终端并重新启动",
+                type(error).__name__,
+                flush=True,
+            )
+            started.put(error)
+
+    thread = Thread(target=serve, args=(profile,))
+    thread.start()
+    try:
+        initial = started.get()
+        if isinstance(initial, Exception):
+            raise initial
+        yield initial
+    finally:
+        commands.put(None)
+        thread.join()
+        while not started.empty():
+            result = started.get()
+            if isinstance(result, Exception):
+                raise result
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="本机课程演示，使用临时 SQLite 和合成账号"
+        description="仅本机演示，使用临时 SQLite 和合成账号"
     )
-    parser.add_argument(
-        "--check", action="store_true", help="使用随机端口检查依赖，发现缺口返回非零"
-    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="检查外部依赖")
+    mode.add_argument("--examples", action="store_true", help="直接准备多账号场景")
     args = parser.parse_args()
     password = secrets.token_urlsafe(16)
-    with (
-        tempfile.TemporaryDirectory() as folder,
-        lab(Path(folder), password, fixed=not args.check) as (clients, tokens),
-    ):
-        _, body = approve(clients["m2"], tokens)
-        print("仅本机演示，全部为合成数据。")
-        if not args.check:
-            print("D、M1、M2、M3 分别使用 8000 至 8003。")
-        print("202 整室已批准", body["startAt"], "至", body["endAt"])
-        ready = dependencies(clients, tokens)
-        if args.check:
-            if not ready:
+    if args.check:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            lab(Path(folder), password) as (clients, tokens),
+        ):
+            approve(clients["m2"], tokens)
+            if not dependencies(clients, tokens):
                 raise SystemExit("维修或邮件前置条件未满足，完整联调未通过。")
             print("依赖检查通过。仍需实际测试报修流程和邮件收件箱。")
-            return
+        return
+    with presentation(
+        password, fixed=True, profile="examples" if args.examples else "empty"
+    ) as (clients, tokens, clock, _):
+        print("仅本机合成演示。D、M1、M2、M3 分别使用 8000 至 8003。")
+        dependencies(clients, tokens)
         print("账号 learner / first / final / manager，临时演示口令", password)
+        print("多账号场景另有", " / ".join(STUDENTS))
+        print("时间控制口令", clock.secret)
         input("另开终端启动前端。按回车关闭四个服务并清理临时数据。")
 
 

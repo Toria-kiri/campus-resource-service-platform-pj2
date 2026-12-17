@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { businessNow } from '../businessTime'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { campusDate, type Availability } from '../booking/availability'
 import { allPages, at, campusTime, hours, loadDay, states, status, timeHint, validateSeats,
@@ -16,8 +17,8 @@ const keyword = ref(''), socket = ref('all')
 const day = ref(campusDate()), from = ref(''), to = ref(''), limit = ref(0)
 const error = ref(''), loading = ref(false)
 const snapshots = ref<Record<string,Availability | null>>({})
-const now = ref(Date.now())
-const timer = setInterval(() => now.value = Date.now(), 30000)
+const now = ref(businessNow())
+const timer = setInterval(() => now.value = businessNow(), 30000)
 let task: AbortController | undefined
 const filtered = computed(() => rooms.value.filter(r =>
   (r.building + r.name + r.roomId).includes(keyword.value.trim())))
@@ -30,10 +31,14 @@ const selected = computed(() => chosen.value && snapshots.value[chosen.value.sea
 const ready = computed(() => !props.locked && !hint.value && !room.value?.disabled &&
   chosen.value && !chosen.value.disabled && selected.value && status(selected.value,start.value,end.value)==='FREE')
 function book() {
-  now.value = Date.now()
+  now.value = businessNow()
   if (ready.value && chosen.value) emit('book',rebook(chosen.value,day.value,from.value,to.value))
 }
-watch(() => props.revision, () => { if (room.value) void refresh() })
+watch(() => props.revision, () => {
+  now.value = businessNow()
+  if (day.value < campusDate()) day.value = campusDate()
+  else if (room.value) void refresh()
+})
 const matches = (s: Seat) => socket.value === 'all' || String(s.hasSocket) === socket.value
 const visible = computed(() => seats.value.filter(matches))
 const failures = computed(() => seats.value.filter(s => snapshots.value[s.seatId] === null))

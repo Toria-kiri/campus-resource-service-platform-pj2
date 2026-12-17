@@ -203,3 +203,48 @@ def test_lab_refuses_existing_files(tmp_path):
     ):
         pytest.fail("不应启动")
     assert existing.read_bytes() == b"keep"
+
+
+def test_shared_login_across_modules(campus):
+    clients, tokens = campus
+    student = tokens["learner"]
+    headers = bearer(student)
+    path = "/api/v1/m3/work-orders/my"
+    assert checked(clients["m3"].get(path, headers=headers))["items"] == []
+    assert (
+        clients["m3"]
+        .get("/api/v1/m3/rooms", headers=bearer(tokens["manager"]))
+        .status_code
+        == 403
+    )
+    assert clients["m3"].get(path, headers=bearer("invalid")).status_code == 401
+    report = dict(
+        roomId="101",
+        category="LIGHTING",
+        title="演示教室照明故障",
+        description="教室后排灯具持续闪烁需要检查",
+        suspectedSafetyIssue=False,
+    )
+    root = "/api/v1/m3/work-orders"
+    assert (
+        write(
+            clients["m3"], root, tokens["manager"], "denied-report", report
+        ).status_code
+        == 403
+    )
+    created = checked(write(clients["m3"], root, student, "new-report", report), 201)
+    assert (
+        checked(clients["m3"].get(path, headers=headers))["items"][0]["workOrderId"]
+        == created["workOrderId"]
+    )
+    assert clients["m2"].get("/api/v1/m2/rooms", headers=headers).status_code == 200
+    assert clients["m1"].get(M1 + "/rooms", headers=headers).status_code == 200
+    assert (
+        clients["d"]
+        .post(
+            D + "/sessions/logout", headers=headers | {"Idempotency-Key": "end-session"}
+        )
+        .is_success
+    )
+    for name, url in [("m1", M1 + "/rooms"), ("m2", "/api/v1/m2/rooms"), ("m3", path)]:
+        assert clients[name].get(url, headers=headers).status_code == 401

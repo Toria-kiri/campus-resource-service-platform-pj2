@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import SeatWorkspace from './m1/SeatWorkspace.vue'
 import { seatRoute } from './m1/workspace'
 import ReportForm from './m3/ReportForm.vue'
 import OrdersList from './m3/OrdersList.vue'
 import DispatchBoard from './m3/DispatchBoard.vue'
-import { request } from './m3/api'
-import type { Context } from './m3/dispatch'
+import AccountLogin from './AccountLogin.vue'
+import { session, restore, logout, canOpen, pendingLogin } from './session'
 import OrderDetail from './m3/OrderDetail.vue'
 import RoomApproval from './m2/RoomApproval.vue'
 
-const hash = ref(location.hash)
+const hash = ref(location.hash || '#/seats')
 const submittedId = ref('')
 const route = computed(() => hash.value.split('?')[0])
 const isHistory = computed(() => seatRoute(route.value))
@@ -27,8 +27,22 @@ const desk = computed(() => {
     : ''
 })
 const query = computed(() => hash.value.split('?')[1] || '')
-const context = ref<Context>()
-const contextError = ref('')
+const context = computed(() => session.value?.context)
+const checking = ref(true), failed = ref(false)
+const denied = computed(() => !canOpen(route.value,context.value?.permissions ?? []))
+async function recover() {
+  checking.value = true
+  failed.value = false
+  try { await restore() } catch { failed.value = pendingLogin() }
+  finally { checking.value = false }
+}
+watch(session, () => {
+  submittedId.value = lookupId.value = ''
+})
+function leave() {
+  failed.value = false
+  void logout()
+}
 const canDispatch = computed(() => context.value?.permissions.includes('M3_DISPATCH'))
 const canWork = computed(
   () => context.value?.permissions.includes('M3_WORK') && Boolean(context.value.userId),
@@ -44,24 +58,9 @@ const deskPermissions = computed(() => ({
   work: canWork.value,
 }))
 const hasAccess = computed(() => desk.value && deskPermissions.value[desk.value])
-const permissionLabels = {
-  resource: '资源管控',
-  acceptance: '验收或资源恢复',
-  dispatch: '调度',
-  work: '维修',
-}
 function openOrder() {
   if (lookupId.value.trim())
     location.hash = '#/' + desk.value + '/' + encodeURIComponent(lookupId.value.trim())
-}
-const controller = new AbortController()
-async function loadContext() {
-  contextError.value = ''
-  try {
-    context.value = await request<Context>('/api/v1/d/context', { signal: controller.signal })
-  } catch (e) {
-    if (!controller.signal.aborted) contextError.value = (e as Error).message
-  }
 }
 const detail = computed(() => {
   const prefix = '#/' + (desk.value || 'my') + '/'
@@ -73,24 +72,21 @@ const detail = computed(() => {
   }
 })
 function navigate() {
-  const previous = isHistory.value
-  hash.value = location.hash
-  if (previous && !isHistory.value && !context.value) void loadContext()
+  hash.value = location.hash || '#/seats'
   if (desk.value || detail.value !== submittedId.value) submittedId.value = ''
   window.scrollTo(0, 0)
 }
 onMounted(() => {
   window.addEventListener('hashchange', navigate)
-  if (!isHistory.value) void loadContext()
+  void recover()
 })
 onUnmounted(() => {
   window.removeEventListener('hashchange', navigate)
-  controller.abort()
 })
 </script>
 <template>
   <a href="#main" class="skip" @click.prevent="($refs.main as HTMLElement).focus()">跳至正文</a>
-  <header class="mast" :class="{ 'seat-header': isHistory }">
+  <header class="mast seat-header">
     <div class="bar">
       <a class="brand" :href="isHistory ? '#/seats' : '#/report'" :aria-label="isHistory ? '校园服务，座位预约' : '校园服务，教室报修'">
         <span class="seal" aria-hidden="true">{{ isHistory ? '学' : '修' }}</span>
@@ -135,19 +131,25 @@ onUnmounted(() => {
     </div>
   </header>
   <main id="main" ref="main" tabindex="-1">
+    <p v-if="checking" role="status">正在核实登录状态…</p>
+    <section v-else-if="failed" class="panel">
+      暂时无法读取账号权限。
+      <button @click="recover">重试</button>
+      <button @click="leave">退出登录</button>
+    </section>
+    <AccountLogin v-else-if="!session" @retry="failed=true"/>
+    <template v-else>
+    <div class="account">
+      <strong>{{session.account}}</strong>
+      <button class="text-btn" @click="leave">切换账号</button>
+      <button class="text-btn" @click="leave">退出登录</button>
+    </div>
     <p v-if="submittedId && submittedId === detail" role="status" class="success">
       报修已提交。
       <button class="text-btn" @click="submittedId = ''">关闭</button>
     </p>
-    <div v-if="contextError && !isHistory && !isBooking && !isRoomApproval" class="error" role="alert">
-      读取工作台权限失败。{{ contextError }}
-      <button class="text-btn" @click="loadContext">重试</button>
-    </div>
-    <template v-if="desk">
-      <p v-if="!context && !contextError" class="state" role="status">正在读取工作台权限…</p>
-      <p v-else-if="context && !hasAccess" class="error" role="alert">
-        当前账号没有{{ permissionLabels[desk] }}权限。
-      </p>
+    <p v-if="denied || (desk && !hasAccess)" class="error" role="alert">没有访问权限</p>
+    <template v-else-if="desk">
       <template v-if="context && hasAccess">
         <OrderDetail
           v-if="detail"
@@ -177,13 +179,17 @@ onUnmounted(() => {
     </template>
     <OrderDetail v-else-if="detail" :key="detail" :id="detail" :can-report="canReport" />
     <OrdersList v-else-if="isList" :query="query" />
-    <SeatWorkspace v-else-if="isHistory" :route="route" />
-    <RoomApproval v-else-if="isRoomApproval" />
+    <SeatWorkspace v-else-if="isHistory" :session="session" :route="route" />
+    <RoomApproval v-else-if="isRoomApproval" :token="session.token" :context="session.context"/>
     <ReportForm v-else @submitted="submittedId = $event" />
+    </template>
   </main>
 </template>
 
 <style scoped>
+.account {display:flex;gap:16px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-bottom:16px}
+.account strong {overflow-wrap:anywhere}
+.account button {font-size:14px;text-decoration:underline}
 @media (max-width: 760px) {
   .seat-header .bar { height:auto; flex-direction:column; align-items:flex-start; padding-block:10px 0 }
   .seat-header .bar nav { width:100%; gap:0 10px; justify-content:space-between; flex-wrap:wrap }

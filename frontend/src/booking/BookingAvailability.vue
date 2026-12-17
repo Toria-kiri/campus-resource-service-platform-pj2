@@ -30,7 +30,14 @@ watch(
   },
   { flush: 'sync' },
 )
-onUnmounted(() => current?.abort())
+function refreshDemo() {
+  if (snapshot.value || busy.value) void search()
+}
+window.addEventListener('demo-change', refreshDemo)
+onUnmounted(() => {
+  window.removeEventListener('demo-change', refreshDemo)
+  current?.abort()
+})
 async function search() {
   current?.abort()
   const ctl = new AbortController()

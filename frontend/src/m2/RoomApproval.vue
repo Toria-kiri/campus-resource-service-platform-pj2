@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { businessNow, usingDemoTime } from '../businessTime'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import ResourcePeriods from '../booking/ResourcePeriods.vue'
 import type { Availability } from '../booking/availability'
-import { call, filters, isoWindow, readWithServerTime, RequestError } from './api'
+import { call, filters, isoWindow, readWithServerTime } from './api'
 import {
   bookingDates, durationMinutes, finalConfirmationDeadline, validateBookingWindow,
   validateParticipantCount, type Room,
@@ -29,23 +30,20 @@ type Application = {
   approvalRecords: { stage: number; decision: string; decidedAt: string; comment?: string }[]
 }
 const root = '/api/v1/m2'
-const d = '/api/v1/d'
-const token = ref('')
-const context = ref<Context>()
-const credentials = reactive({ account: '', password: '', email: '' })
-const registerMode = ref(false)
+const props=defineProps<{token:string;context:Context}>()
 const section = ref<'apply' | 'mine' | 'review'>('mine')
 const booking = reactive({ roomId: '', date: '', start: '09:00', end: '10:00', purpose: '', count: 1 })
 const query = reactive({ dateFrom: '', dateTo: '', status: '', stage: 1, view: 'PENDING', roomId: '' })
 const roomList = ref<Room[]>([])
 const building = ref('')
-const campusNow = ref(Date.now())
+const campusNow = ref(businessNow())
 let timeReference: { server: number; observed: number } | undefined
 let clockTimer: ReturnType<typeof setInterval> | undefined
 function refreshCampusTime() {
+  if (usingDemoTime()) { campusNow.value = businessNow(); return }
   campusNow.value = timeReference
     ? timeReference.server + (performance.now() - timeReference.observed)
-    : Date.now()
+    : businessNow()
 }
 function syncCampusTime(serverTime: number) {
   if (Number.isFinite(serverTime)) {
@@ -55,6 +53,15 @@ function syncCampusTime(serverTime: number) {
 }
 onMounted(() => { clockTimer = setInterval(refreshCampusTime, 1000) })
 onUnmounted(() => clearInterval(clockTimer))
+function refreshDemo() {
+  refreshCampusTime()
+  if (props.token && !busy.value && section.value !== 'apply') {
+    const id = selected.value?.applicationId
+    void run(async () => { await load(page.value); if (id) await open(id) })
+  }
+}
+onMounted(() => window.addEventListener('demo-change', refreshDemo))
+onUnmounted(() => window.removeEventListener('demo-change', refreshDemo))
 const snapshot = ref<Availability>()
 const items = ref<Application[]>([])
 const selected = ref<Application>()
@@ -66,8 +73,8 @@ const busy = ref(false)
 const message = ref('')
 const error = ref('')
 const actionKeys = new Map<string, string>()
-const mayApply = computed(() => context.value?.permissions.includes('M2_APPLY'))
-const reviewerStages = computed(() => [1, 2].filter(i => context.value?.permissions.includes('M2_APPROVE_L' + i)))
+const mayApply = computed(() => props.context.permissions.includes('M2_APPLY'))
+const reviewerStages = computed(() => [1, 2].filter(i => props.context.permissions.includes('M2_APPROVE_L' + i)))
 const buildings = computed(() => [...new Set(roomList.value.map(r => r.building))].sort())
 const visibleRooms = computed(() => roomList.value.filter(r => !building.value || r.building === building.value))
 const room = computed(() => visibleRooms.value.find(r => r.roomId === booking.roomId))
@@ -116,57 +123,18 @@ async function run(work: () => Promise<void>) {
   message.value = ''
   try { await work() } catch (err) { error.value = (err as Error).message } finally { busy.value = false }
 }
-async function write<T>(path: string, body: object, identity = token.value) {
-  const scope = path + (identity ? JSON.stringify(body) : credentials.account)
+async function write<T>(path: string, body: object, identity = props.token) {
+  const scope = path + JSON.stringify(body)
   const key = actionKeys.get(scope) || crypto.randomUUID()
   actionKeys.set(scope, key)
   const data = await call<T>(path, identity, 'POST', body, key)
   actionKeys.delete(scope)
   return data
 }
-async function authenticate() {
-  if (registerMode.value) {
-    await write(d + '/accounts/students', {
-      studentNumber: credentials.account, password: credentials.password, email: credentials.email,
-    }, '')
-    credentials.password = ''
-    registerMode.value = false
-    message.value = '账号已创建，请登录。'
-    return
-  }
-  const session = await write<{ accessToken: string }>(d + '/sessions', {
-    account: credentials.account, password: credentials.password,
-  }, '')
-  credentials.password = ''
-  try {
-    context.value = await call<Context>(d + '/context', session.accessToken)
-    token.value = session.accessToken
-    query.stage = reviewerStages.value[0] || 1
-    await switchTo(mayApply.value ? 'apply' : 'mine')
-  } catch (err) {
-    if (!token.value) await call(d + '/sessions/logout', session.accessToken, 'POST', undefined, crypto.randomUUID()).catch(() => {})
-    throw err
-  }
-}
-async function logout() {
-  try {
-    await call(d + '/sessions/logout', token.value, 'POST', undefined, crypto.randomUUID())
-  } catch (err) {
-    if (!(err instanceof RequestError) || err.status !== 401) throw err
-  }
-  token.value = ''
-  context.value = undefined
-  actionKeys.clear()
-  items.value = []
-  selected.value = undefined
-  pending.value = undefined
-  snapshot.value = undefined
-  roomList.value = []
-  building.value = ''
-  booking.purpose = ''
-  booking.count = 1
-  comment.value = ''
-}
+onMounted(() => {
+  query.stage = reviewerStages.value[0] || 1
+  void run(() => switchTo(mayApply.value ? 'apply' : reviewerStages.value.length ? 'review' : 'mine'))
+})
 async function switchTo(target: typeof section.value) {
   section.value = target
   selected.value = undefined
@@ -174,7 +142,7 @@ async function switchTo(target: typeof section.value) {
   items.value = []
   if (target === 'apply') {
     roomList.value = []
-    const result = await readWithServerTime<Page<Room>>(root + '/rooms?size=100', token.value)
+    const result = await readWithServerTime<Page<Room>>(root + '/rooms?size=100', props.token)
     syncCampusTime(result.serverTime)
     roomList.value = result.data.items
     if (!dates.value.includes(booking.date)) booking.date = dates.value[0]
@@ -186,14 +154,14 @@ async function load(next: number) {
   const args = mine ? { ...criteria, status: query.status } :
     { ...criteria, stage: query.stage, view: query.view, roomId: query.roomId }
   const path = mine ? '/applications/my' : '/approvals/tasks'
-  const result = await readWithServerTime<Page<Application>>(root + path + filters(args), token.value)
+  const result = await readWithServerTime<Page<Application>>(root + path + filters(args), props.token)
   syncCampusTime(result.serverTime)
   page.value = next
   items.value = result.data.items
   more.value = result.data.hasMore
 }
 async function open(id: string) {
-  const result = await call<Application>(root + '/applications/' + encodeURIComponent(id), token.value)
+  const result = await call<Application>(root + '/applications/' + encodeURIComponent(id), props.token)
   selected.value = result
   pending.value = result.resourceOperation
 }
@@ -203,7 +171,7 @@ async function preview() {
   snapshot.value = undefined
   snapshot.value = await call<Availability>(root + '/availability' + filters({
     roomId: booking.roomId, ...isoWindow(booking.date, booking.start, booking.end),
-  }), token.value)
+  }), props.token)
 }
 async function apply() {
   refreshCampusTime()
@@ -252,7 +220,7 @@ async function decide(action: 'withdraw' | 'APPROVE' | 'REJECT') {
 }
 async function refreshOperation() {
   if (!pending.value || !selected.value) return
-  const result = await call<Operation>(root + '/operations/' + encodeURIComponent(pending.value.requestId), token.value)
+  const result = await call<Operation>(root + '/operations/' + encodeURIComponent(pending.value.requestId), props.token)
   if (['SUCCEEDED', 'FAILED', 'CANCELLED'].includes(result.status)) {
     await open(selected.value.applicationId)
     await load(page.value)
@@ -269,19 +237,10 @@ async function refreshOperation() {
     <h1 id="m2-title">整间教室申请</h1>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="message" role="status">{{ message }}</p>
-    <form v-if="!token" @submit.prevent="run(authenticate)">
-      <label>{{ registerMode ? '学号' : '账号' }} <input v-model="credentials.account" required autocomplete="username"></label>
-      <label>密码 <input v-model="credentials.password" required type="password" :autocomplete="registerMode ? 'new-password' : 'current-password'"></label>
-      <label v-if="registerMode">通知邮箱 <input v-model="credentials.email" required type="email" autocomplete="email"></label>
-      <button :disabled="busy">{{ registerMode ? '注册' : '登录' }}</button>
-      <button type="button" :disabled="busy" @click="registerMode = !registerMode">{{ registerMode ? '返回登录' : '注册学生账号' }}</button>
-    </form>
-    <template v-else>
       <div class="m2-controls">
         <button v-if="mayApply" :disabled="busy" @click="run(() => switchTo('apply'))">申请教室</button>
         <button :disabled="busy" @click="run(() => switchTo('mine'))">我的申请</button>
         <button v-if="reviewerStages.length" :disabled="busy" @click="run(() => switchTo('review'))">审批工作台</button>
-        <button :disabled="busy" @click="run(logout)">退出</button>
       </div>
       <form v-if="section === 'apply'" @submit.prevent="run(apply)">
         <div class="m2-field">
@@ -372,7 +331,6 @@ async function refreshOperation() {
           <button :disabled="busy || 2 > [...comment].length" @click="run(() => decide('REJECT'))">驳回</button>
         </div>
       </section>
-    </template>
   </section>
 </template>
 

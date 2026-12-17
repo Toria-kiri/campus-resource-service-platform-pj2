@@ -276,7 +276,7 @@ def order_action(
             }.get(operation, "M3_DISPATCH")
             if permission not in context.permissions or room not in context.roomScopes:
                 raise forbidden()
-        d.authorize(context.userId, reference, room, permission)
+        reference = d.authorize(context.userId, reference, room, permission)
         if isinstance(command, Assignment):
             d.check_worker(room, command.workerId)
         if operation in {"M310", "M311", "M312"}:
@@ -291,7 +291,9 @@ def order_action(
         if operation == "M313" and command.confirmSafetyRecovery:
             if "M3_RESOURCE_CONTROL" not in context.permissions:
                 raise forbidden()
-            d.authorize(context.userId, reference, room, "M3_RESOURCE_CONTROL")
+            reference = d.authorize(
+                context.userId, reference, room, "M3_RESOURCE_CONTROL"
+            )
         previous = store.apply(
             order_id,
             operation,
@@ -491,7 +493,9 @@ def resource_impact(
             or order["roomId"] not in context.roomScopes
         ):
             raise forbidden()
-        d.authorize(context.userId, reference, order["roomId"], "M3_RESOURCE_CONTROL")
+        reference = d.authorize(
+            context.userId, reference, order["roomId"], "M3_RESOURCE_CONTROL"
+        )
         if command.seatId:
             d.check_location(order["roomId"], command.seatId)
         accepted = begin_impact(
