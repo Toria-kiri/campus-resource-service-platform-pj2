@@ -118,3 +118,14 @@ uv run --locked python -m tests.course_demo --check
 | 跳过本轮维修人自验收限制 | test_transferred_participants_and_concurrent_reviews | 未得到预期的 SELF_ACCEPTANCE_FORBIDDEN，测试失败 |
 | 解除请求使用无关来源编号 | test_m3_t38_recovery_keeps_other_repairs_and_room_stop | 恢复请求返回 403，测试失败 |
 | 截止时刻按未逾期处理 | test_exact_cutoff_parallel_scans_and_repair_rounds | 整秒、微秒两个用例均检出缺失的逾期记录 |
+
+## M3-T40 创建结果未知时撤回计划
+
+2026-12-17，基于 main `d31e0f4`。通过 `uv run --locked pytest -q tests/test_course_delivery.py -k t40`，使用四个本地服务、合成账号和独立 SQLite 数据库。分别验证 D 未收到创建，以及 D 已建限制但 M3 未收到回执。只对 M3 到 D 的链路注入超时，资源与可用性通过真实 HTTP 查询。
+
+1. M314 返回 202，工单显示创建结果未知。D 已建立限制时，M1 查询对应座位不可用。
+2. 资源管理人员按来源撤回。D14 确认封存原创建并清理对应限制。丢弃关闭回执后，M318 仍为结果未知，报修人提前取消返回 409。
+3. 关闭后发送捕获的原创建请求，再换键发送同来源请求。D 都返回 409 `CREATION_CLOSED`，座位维持可用。
+4. 恢复关闭回执。M3 后台以原关闭键取得相同证明，M318 确认撤回成功，工单回到待评估。原创建操作保留失败记录。
+
+本次验证使用尚未生效的计划窗口。进程重启恢复已有 [M3 测试替身用例](../../backend/modules/m3/tests/test_withdraw_recovery.py)，真实 D 的生效时刻并发及跨进程重启仍待独立联调。

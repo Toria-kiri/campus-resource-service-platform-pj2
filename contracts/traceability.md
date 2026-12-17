@@ -243,7 +243,7 @@ M3-R03/R08/R09/R10/R12/R20 的[公开接口测试](../backend/modules/m3/tests/t
 
 ### M315、M317 分人安全恢复与计划撤回
 
-[接口测试](../backend/modules/m3/tests/test_withdraw_recovery.py)覆盖 M3-R17/R20/R22 中的分人授权、恢复前置条件、按来源撤回、D14 确认及中断恢复，对应 T28/T36/T40 的 M3 行为。真实 D 的关闭屏障和生效边界仍需联调。[T49 更正回归](../backend/modules/m3/tests/test_correction.py)和[四服务联调](../tests/test_course_delivery.py)覆盖 M319/M320 独立核实、M315 安全清理和另行终结。
+[接口测试](../backend/modules/m3/tests/test_withdraw_recovery.py)覆盖 M3-R17/R20/R22 中的分人授权、恢复前置条件、按来源撤回、D14 确认及中断恢复，对应 T28/T36/T40 的 M3 行为。[T40 真实 D 联调](../docs/tasks/DELIVERY.md#m3-t40-创建结果未知时撤回计划)覆盖 D14 封存迟到创建、清理已建限制和丢回执后重试。D12/D14 的生效时刻并发仍待跨服务验证。[T49 更正回归](../backend/modules/m3/tests/test_correction.py)和[四服务联调](../tests/test_course_delivery.py)覆盖 M319/M320 独立核实、M315 安全清理和另行终结。
 
 ### M3-R15/R24 后台超时升级
 
