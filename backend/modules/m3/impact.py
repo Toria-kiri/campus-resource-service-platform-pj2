@@ -21,7 +21,7 @@ from pydantic import (
     model_validator,
 )
 
-from . import cleanup
+from . import audit, cleanup
 from .dispatch import conflict
 from .models import ApiError, SeatId, WorkOrder, not_found
 from .overdue import record_due_stage
@@ -162,7 +162,7 @@ def shorten_emergency_deadline(db, order):
         ).isoformat()
 
 
-def begin_impact(store, order_id, actor, key, command, reference):
+def begin_impact(store, order_id, actor, key, command, reference, event):
     """Reserve the public key, D key, source, immutable D request and intent atomically."""
     fingerprint = payload_hash(command, action="M314", order_id=order_id)
     with closing(store.connect()) as db:
@@ -287,6 +287,7 @@ def begin_impact(store, order_id, actor, key, command, reference):
             "UPDATE m3_work_orders SET document=? WHERE id=?",
             (json.dumps(order), order_id),
         )
+        audit.enqueue(db, event)
         db.commit()
         return sync["operation"]
 

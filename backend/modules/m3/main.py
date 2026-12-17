@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BeforeValidator
 
-from . import cleanup
+from . import audit, cleanup
 from .d_client import Directory, directory
 from .impact import ResourceImpact, begin_impact, lookup, process, result_for
 from .models import (
@@ -140,8 +140,9 @@ def submit(
     ):
         raise forbidden()
     d.check_location(report.roomId, report.seatId)
-    d.authorize(context.userId, report.roomId, "M3_REPORT")
-    return store.create(context.userId, key, report, fingerprint)
+    event = audit.event("M302", report.roomId, uuid4().hex)
+    d.authorize(context.userId, report.roomId, "M3_REPORT", event)
+    return store.create(context.userId, key, report, fingerprint, event)
 
 
 @app.get(
@@ -281,7 +282,8 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
             }.get(operation, "M3_DISPATCH")
             if permission not in context.permissions or room not in context.roomScopes:
                 raise forbidden()
-        reference = d.authorize(context.userId, room, permission)
+        event = audit.event(operation, room, order_id)
+        reference = d.authorize(context.userId, room, permission, event)
         if isinstance(command, Assignment):
             d.check_worker(room, command.workerId)
         if operation in {"M310", "M311", "M312"}:
@@ -306,6 +308,7 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
             fingerprint,
             reference,
             restriction_id,
+            event=event,
         )
     if operation in {"M315", "M317"} or (
         operation == "M313" and command.decision == "PASS"
@@ -481,11 +484,14 @@ def resource_impact(
             or order["roomId"] not in context.roomScopes
         ):
             raise forbidden()
-        reference = d.authorize(context.userId, order["roomId"], "M3_RESOURCE_CONTROL")
+        event = audit.event("M314", order["roomId"], workOrderId)
+        reference = d.authorize(
+            context.userId, order["roomId"], "M3_RESOURCE_CONTROL", event
+        )
         if command.seatId:
             d.check_location(order["roomId"], command.seatId)
         accepted = begin_impact(
-            store, workOrderId, context.userId, key, command, reference
+            store, workOrderId, context.userId, key, command, reference, event
         )
     try:
         status, body, job = result_for(store, context.userId, key)

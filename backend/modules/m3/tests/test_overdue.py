@@ -6,11 +6,12 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timedelta
 from threading import Event
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.modules.m3 import impact, recovery
+from backend.modules.m3 import audit, impact, recovery
 from backend.modules.m3 import store as order_store
 from backend.modules.m3.models import Report
 from backend.modules.m3.overdue import CAMPUS_TIME, scan_due_stages
@@ -31,7 +32,13 @@ DEADLINE = datetime(2026, 12, 2, 8, 0, 0, 123456, tzinfo=CAMPUS_TIME)
 
 def new_order(store, key):
     report = Report.model_validate(REPORT)
-    return store.create("alice", key, report, payload_hash(report))
+    return store.create(
+        "alice",
+        key,
+        report,
+        payload_hash(report),
+        audit.event("M302", report.roomId, uuid4().hex),
+    )
 
 
 def scan(store, now):
