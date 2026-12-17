@@ -1,6 +1,6 @@
 # 校园资源服务平台
 
-[课程演示启动与验收记录](docs/tasks/DELIVERY.md) · 运行 `uv run --locked python -m tests.course_demo` 可启动四个本地服务，使用独立临时库和合成账号。M1、D、M2 已完成整室占用与停用联调。M3 登录、报修教室和真实邮件仍受阻。
+[课程演示启动与验收记录](docs/tasks/DELIVERY.md) · 运行 `uv run --locked python -m tests.course_demo` 可启动四个本地服务，使用独立临时库和合成账号。M1、D、M2 已完成整室占用与停用联调。本分支已验证 M3 统一登录和 [D18/D19 本地邮件](docs/tasks/D-MAIL-AUDIT.md)，报修选房及外部邮件验收仍待完成。
 
 六人协作的《软件过程管理与工程伦理》课程实践项目（PJ）。以自习座位预约为核心，连接校园空间申请与物业维护，提升资源利用率，并形成可审查的人机协作、测试、发布和伦理实践证据。
 

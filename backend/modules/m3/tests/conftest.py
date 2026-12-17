@@ -7,12 +7,11 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from fastapi import Request
 from fastapi.testclient import TestClient
 
-from backend.modules.m3.d_client import WriteSession
 from backend.modules.m3.main import app
 from backend.modules.m3.store import migrate
+from backend.runtime.delegation import reference
 
 TEST_ROOM = {
     "roomId": "101",
@@ -118,10 +117,10 @@ def simulated_d():
                         "items": workers[(page - 1) * size : page * size],
                     },
                 )
-            cookie = self.headers.get("Cookie")
-            if cookie not in {"campus_session=" + actor for actor in state.scopes}:
+            auth = self.headers.get("Authorization", "")
+            if auth not in {"Bearer " + actor for actor in state.scopes}:
                 return self.reply(401, {})
-            actor = cookie.split("=", 1)[1]
+            actor = auth[7:]
             permissions, scopes = state.scopes[actor]
             if path == "/api/v1/d/context":
                 return self.reply(
@@ -236,10 +235,13 @@ def simulated_d():
                         and body.get("recoveryRef")
                         and resource["revision"] == body.get("expectedRevision")
                         and body.get("delegation", {}).get("authorizationRef")
-                        == "grant-"
-                        + body["delegation"]["actorId"]
-                        + "-"
-                        + resource["roomId"]
+                        == reference(
+                            body["delegation"]["actorId"],
+                            "M3",
+                            body["delegation"]["actorId"],
+                            "M3_RESOURCE_CONTROL",
+                            resource["roomId"],
+                        )
                     )
                     changes = {
                         "revision": resource["revision"] + 1,
@@ -307,6 +309,8 @@ def simulated_d():
                 or self.headers.get("Authorization") != "Bearer test-service"
             ):
                 return self.reply(401, {})
+            if not state.supports_grants:
+                return self.reply(503, {})
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             actor = body["delegation"]["actorId"]
             allowed = (
@@ -315,7 +319,7 @@ def simulated_d():
                 and body["action"] in state.scopes[actor][0]
                 and body["roomId"] in state.scopes[actor][1]
                 and body["delegation"]["authorizationRef"]
-                == "grant-" + actor + "-" + body["roomId"]
+                == reference(actor, "M3", actor, body["action"], body["roomId"])
             )
             self.reply(
                 200,
@@ -360,24 +364,12 @@ def service_env(simulated_d, tmp_path, monkeypatch):
     monkeypatch.setenv("M3_D_BASE_URL", url)
     monkeypatch.setenv("M3_D_SERVICE_TOKEN", "test-service")
 
-    async def with_test_session(scope, receive, send):
-        if scope["type"] == "http" and d.supports_grants:
-            actor = Request(scope).cookies.get("campus_session")
-            if actor in d.scopes:
-                scope.setdefault("state", {})["m3_write_session"] = WriteSession(
-                    actor,
-                    "test-csrf",
-                    frozenset({"https://campus.test"}),
-                    "grant-" + actor + "-101",
-                )
-        await app(scope, receive, send)
-
-    return with_test_session, d, path
+    return app, d, path
 
 
 @pytest.fixture
 def env(service_env):
     asgi, d, path = service_env
     with TestClient(asgi) as client:
-        client.cookies.set("campus_session", "alice")
+        client.headers["Authorization"] = "Bearer alice"
         yield client, d, path

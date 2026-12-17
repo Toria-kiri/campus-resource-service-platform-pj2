@@ -15,7 +15,6 @@ from backend.modules.m3 import impact
 from backend.modules.m3.main import BASE
 from backend.modules.m3.store import CAMPUS_TIME
 
-HEADERS = {"Origin": "https://campus.test", "X-CSRF-Token": "test-csrf"}
 REPORT = {
     "roomId": "101",
     "category": "LIGHTING",
@@ -29,8 +28,7 @@ def write(c, path, actor, body, key=None):
     return c.post(
         BASE + path,
         headers={
-            **HEADERS,
-            "Cookie": "campus_session=" + actor,
+            "Authorization": "Bearer " + actor,
             "Idempotency-Key": key or uuid4().hex,
         },
         json=body,
@@ -48,7 +46,7 @@ def action(c, order, route, actor, key=None, **params):
 
 
 def read(c, path, actor):
-    return c.get(BASE + path, headers={"Cookie": "campus_session=" + actor})
+    return c.get(BASE + path, headers={"Authorization": "Bearer " + actor})
 
 
 @pytest.fixture
