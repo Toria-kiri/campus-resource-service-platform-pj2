@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import httpx
 
-from . import notifications, withdraw
+from . import correction, notifications, withdraw
 from .dispatch import conflict
 from .models import ApiError
 from .overdue import record_due_stage
@@ -22,11 +22,19 @@ def stamp():
     return datetime.now(CAMPUS).isoformat()
 
 
+def correcting(order, operation):
+    return (
+        operation == "M315"
+        and order["status"] == "SUBMITTED"
+        and correction.state(order) == "RELEASING"
+    )
+
+
 def start_cleanup(db, order, actor, key, reference, operation, confirm_safety, now):
     # Technical PASS is sufficient to retract ordinary notices. Stops require a separate safety decision.
     needs_safety = order["impact"] in {"PLANNED_STOP", "EMERGENCY_STOP"}
     if operation == "M315":
-        if (
+        if not correcting(order, operation) and (
             not needs_safety
             or order["status"] != "PENDING_ACCEPTANCE"
             or order.get("reworkSources")
@@ -115,6 +123,9 @@ def finish(db, row, order, state, code=None, message=None):
         },
     )
     if state == "FAILED":
+        if correcting(order, row["operation_type"]):
+            order["stopCorrection"]["state"] = "VERIFIED"
+            order["version"] += 1
         entries = {e["resourceKey"]: e for e in order["resourceSync"]}
         for job in db.execute(
             "SELECT * FROM m3_release_jobs WHERE actor=? AND request_key=? AND state='QUEUED'",
@@ -135,7 +146,12 @@ def finish(db, row, order, state, code=None, message=None):
         )
     if state == "SUCCEEDED":
         record_due_stage(db, order, datetime.fromisoformat(updated_at))
-        if row["operation_type"] == "M317":
+        if correcting(order, row["operation_type"]):
+            # No repair took place. Keep the order open for a separate R11 decision.
+            order["stopCorrection"]["state"] = "CLEARED"
+            order.update(impact="UNASSESSED", version=order["version"] + 1)
+            withdraw.reset_assessment(order)
+        elif row["operation_type"] == "M317":
             withdraw.restore_impact(db, order)
         else:
             order.update(
@@ -172,7 +188,10 @@ def prepare(db, row, order):
         set(entries) != expected
         or not set(order.get("activeNoticeIds", {})).issubset(expected)
         or order["round"] != row["round"]
-        or order["status"] != "PENDING_ACCEPTANCE"
+        or (
+            order["status"] != "PENDING_ACCEPTANCE"
+            and not correcting(order, row["operation_type"])
+        )
     ):
         finish(
             db,

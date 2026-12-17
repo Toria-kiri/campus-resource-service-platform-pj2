@@ -40,7 +40,13 @@ def terminate(order, operation, last_valid):
             "operation", {}
         ).get("status") in {"QUEUED", "IN_FLIGHT", "RESULT_UNKNOWN"}:
             raise conflict("工单仍有关联的资源操作")
-    if operation == "M307" and last_valid is True:
+    if operation == "M307" and (
+        last_valid is True
+        or (
+            order.get("stopCorrection", {}).get("state") == "CLEARED"
+            and last_valid is not False
+        )
+    ):
         raise conflict("请先核实工单无效再驳回")
     order.update(
         status="REJECTED" if operation == "M307" else "CANCELLED",

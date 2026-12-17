@@ -635,3 +635,112 @@ def test_m3_t28_withdraw_plan_keeps_work_order_and_adjacent_slots(campus):
     assert create() == plan and withdraw() == result
     assert checked(m3.get(detail, headers=bearer(learner))) == result
     assert available() and fact() == released
+
+
+def test_m3_t49_pre_dispatch_correction_releases_only_its_source(campus, monkeypatch):
+    clients, tokens = campus
+    m3, m1 = clients["m3"], clients["m1"]
+    learner = tokens["learner"]
+    start = (reservations.now() + timedelta(days=2)).replace(
+        hour=10, minute=0, second=0, microsecond=0
+    )
+    monkeypatch.setattr(reservations, "now", lambda: start - timedelta(hours=1))
+    seat = dict(
+        roomId="101",
+        seatId="10115",
+        startAt=start.isoformat(),
+        endAt=(start + timedelta(hours=1)).isoformat(),
+    )
+    reserved = checked(write(m1, M1 + "/reservations", learner, "initial", seat), 201)
+    booking = M1 + "/reservations/" + reserved["reservationId"]
+    root = "/api/v1/m3/work-orders"
+
+    def available():
+        return checked(
+            m1.get(M1 + "/availability", params=seat, headers=bearer(learner))
+        )["available"]
+
+    def advance(order, actor, route, **body):
+        oid = order["workOrderId"]
+        return write(
+            m3,
+            root + "/" + oid + "/" + route,
+            tokens[actor],
+            oid + "-" + route.replace("/", "-"),
+            dict(body, expectedVersion=order["version"]),
+        )
+
+    def stop(key):
+        order = checked(
+            write(
+                m3,
+                root,
+                learner,
+                key,
+                dict(
+                    roomId="101",
+                    seatId="10115",
+                    title="教室座位插座松动",
+                    description="现场反馈座位插座疑似松动。",
+                    category="ELECTRICAL",
+                    suspectedSafetyIssue=True,
+                ),
+            ),
+            201,
+        )
+        return checked(
+            advance(
+                order,
+                "repair",
+                "resource-impact",
+                impact="EMERGENCY_STOP",
+                scope="SEAT",
+                seatId="10115",
+                publicReason="插座核查",
+            )
+        )
+
+    first, second = stop("first"), stop("second")
+    eventually(lambda: m1.get(booking, headers=bearer(learner)), "SYSTEM_CANCELLED")
+    for index, order in enumerate((first, second)):
+        requested = checked(
+            advance(order, "dispatcher", "stop-corrections", reason="报修地点误填")
+        )
+        assert (
+            advance(
+                requested,
+                "repair",
+                "stop-corrections/review",
+                approved=True,
+                reason="未独立核实",
+            ).status_code
+            == 403
+        )
+        reviewed = checked(
+            advance(
+                requested,
+                "reviewer",
+                "stop-corrections/review",
+                approved=True,
+                reason="已到场独立核实位置和安全条件",
+            )
+        )
+        assert not available()
+        assert (
+            advance(reviewed, "learner", "cancel", reason="提前操作").status_code == 409
+        )
+        cleared = checked(
+            advance(reviewed, "repair", "recovery", reason="确认可以解除本来源")
+        )
+        assert cleared["stopCorrection"]["state"] == "CLEARED"
+        assert cleared["resourceSync"][0]["status"] == "RELEASED"
+        assert cleared["status"] == "SUBMITTED" and "acceptances" not in cleared
+        assert available() == (index == 1)
+        cancelled = checked(
+            advance(cleared, "learner", "cancel", reason="报修地点有误")
+        )
+        assert cancelled["status"] == "CANCELLED"
+    assert (
+        checked(m1.get(booking, headers=bearer(learner)))["status"]
+        == "SYSTEM_CANCELLED"
+    )

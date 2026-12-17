@@ -90,6 +90,8 @@
 | M316 | M3 | M3 | USER | `POST /api/v1/m3/work-orders/{workOrderId}/evaluation` | 本人完成后一次评价 | P0 | M3-R12 |
 | M317 | M3 | M3 | USER | `POST /api/v1/m3/work-orders/{workOrderId}/planned-restrictions/{restrictionId}/withdraw` | 撤回未生效且未开工计划 | P0 | M3-R17, M3-R22 |
 | M318 | M3 | M3 | USER | `GET /api/v1/m3/operations/{requestId}` | 查询本模块操作进度 | P0 | M3-R23, M3-R24, M3-R22 |
+| M319 | M3 | M3 | USER | `POST /api/v1/m3/work-orders/{workOrderId}/stop-corrections` | 申请派单前停用更正 | P0 | M3-R03, M3-R11, M3-R20 |
+| M320 | M3 | M3 | USER | `POST /api/v1/m3/work-orders/{workOrderId}/stop-corrections/review` | 独立核实停用更正 | P0 | M3-R03, M3-R11, M3-R20 |
 
 ## 编号和阶段历史
 

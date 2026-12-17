@@ -135,3 +135,18 @@ test('拒绝回执独立于来源事实，调度可核实尚待处置的工单',
   assert.equal(failureReviewHref({ ...reviewing, phase: 'TERMINAL' }, create), undefined)
   assert.equal(failureReviewHref(reviewing, { ...failed, operation: undefined }), undefined)
 })
+test('派单前停用可申请更正，核实和解除期间暂停调度', () => {
+  const stopped: Order = {
+    ...order,
+    impact: 'EMERGENCY_STOP',
+    resourceSync: [{ resourceKey: 'seat', status: 'ACTIVE' }],
+  }
+  assert.deepEqual(availableActions(stopped), ['assessment', 'stop-corrections'])
+  for (const state of ['REQUESTED', 'VERIFIED', 'RELEASING'] as const) {
+    const pending = { ...stopped, stopCorrection: { state, requestedAt: order.createdAt } }
+    assert.deepEqual(availableActions(pending), [])
+  }
+  assert.deepEqual(availableActions({ ...stopped, status: 'ASSIGNED' }), ['assignments'])
+  const unknown = { resourceKey: 'other', status: 'CREATE_PENDING' }
+  assert.deepEqual(availableActions({ ...stopped, resourceSync: [...stopped.resourceSync, unknown] }), ['assessment'])
+})

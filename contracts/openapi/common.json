@@ -3111,6 +3111,9 @@
           },
           "createdAt": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "stopCorrection": {
+            "$ref": "#/components/schemas/StopCorrection"
           }
         },
         "required": [
@@ -4029,6 +4032,62 @@
         ],
         "additionalProperties": false,
         "description": "按请求顺序逐项返回；不包含姓名、登录账号或邮箱。"
+      },
+      "CorrectionReview": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approved": {
+            "type": "boolean",
+            "description": "true 表示现场独立核实原判断有误且符合安全条件，false 保留停用。"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason",
+          "approved"
+        ],
+        "additionalProperties": false
+      },
+      "StopCorrection": {
+        "type": "object",
+        "description": "派单前误停用更正的最近状态。申请和核实依据仅供本教室有调度、验收或资源管理权限的人员通过 M304 查看。",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "VERIFIED",
+              "DECLINED",
+              "RELEASING",
+              "CLEARED",
+              "SUPERSEDED"
+            ]
+          },
+          "requestedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "reviewedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "requestReason": {
+            "type": "string"
+          },
+          "reviewReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "requestedAt"
+        ],
+        "additionalProperties": false
       }
     }
   },

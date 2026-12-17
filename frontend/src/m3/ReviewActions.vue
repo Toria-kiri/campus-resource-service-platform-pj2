@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { orderPath, writeOrder, type Order } from './api'
 import { useOperationProgress, type Operation } from './operationProgress'
 import type { Context } from './dispatch'
-import { acceptanceBody, hasStop, passed, releasePending } from './review'
+import { acceptanceBody, correcting, hasStop, passed, releasePending } from './review'
 
 const props = defineProps<{ order: Order; context: Context }>()
 const emit = defineEmits<{ saved: [order: Order, message: string]; pending: [value: boolean] }>()
@@ -11,6 +11,8 @@ const decision = ref<'PASS' | 'RETURN'>('PASS'),
   reason = ref(''),
   confirmSafety = ref(false)
 const busy = ref(false)
+const correction = computed(() => correcting(props.order))
+const review = ref<'verify' | 'decline' | ''>('')
 const technical = computed(() => props.context.permissions.includes('M3_ACCEPT'))
 const safety = computed(() => props.context.permissions.includes('M3_RESOURCE_CONTROL'))
 const approved = computed(() => passed(props.order))
@@ -25,6 +27,18 @@ async function submit(recovery = false) {
   error.value = ''
   emit('pending', true)
   try {
+    if (correction.value && !recovery) {
+      if (!review.value || !reason.value.trim()) throw new Error('请选择核实结论并填写依据。')
+      const updated = await writeOrder(
+        orderPath(props.order.workOrderId) + '/stop-corrections/review',
+        { expectedVersion: props.order.version, approved: review.value === 'verify', reason: reason.value.trim() },
+      )
+      if (!signal.aborted) {
+        reason.value = ''
+        emit('saved', updated, review.value === 'verify' ? '已核实更正，仍需资源管理员确认安全恢复。' : '已拒绝更正，停用保持有效。')
+      }
+      return
+    }
     const body = recovery
       ? { expectedVersion: props.order.version, reason: reason.value.trim() }
       : acceptanceBody(
@@ -64,15 +78,35 @@ async function submit(recovery = false) {
 }
 </script>
 <template>
-  <section class="panel form" v-if="order.status === 'PENDING_ACCEPTANCE' || operation">
-    <h2>第 {{ order.round }} 轮验收</h2>
+  <section class="panel form" v-if="order.status === 'PENDING_ACCEPTANCE' || correction || operation">
+    <h2 v-if="correction || (operation && order.stopCorrection)">停用更正</h2>
+    <h2 v-else>第 {{ order.round }} 轮验收</h2>
     <template v-if="operation">
       <p role="status">资源恢复请求{{ progressText }}。</p>
       <button v-if="error" class="text-btn" @click="check">重查同步结果</button>
     </template>
-    <template v-else-if="approved">
-      <p>技术验收已通过。</p>
-      <p v-if="releasePending(order)">正在等待 D 确认资源解除。</p>
+    <template v-else-if="correction && order.stopCorrection?.state === 'REQUESTED'">
+      <p class="hint">请现场核实原停用判断和安全条件。核实通过不会直接开放资源。</p>
+      <form v-if="technical" @submit.prevent="submit()">
+        <fieldset :disabled="busy">
+          <label>
+            核实结论
+            <select v-model="review" required>
+              <option value="" disabled>请选择</option>
+              <option value="verify">原判断有误，现场安全</option>
+              <option value="decline">仍需停用</option>
+            </select>
+          </label>
+          <label>核实依据<textarea v-model="reason" rows="3" required></textarea></label>
+          <button class="primary" :disabled="!review || !reason.trim()">提交核实结论</button>
+        </fieldset>
+      </form>
+      <p v-else>等待验收人员独立核实。</p>
+    </template>
+    <template v-else-if="approved || correction">
+      <p v-if="correction">更正已核实。解除限制后，工单仍需另行取消或驳回。</p>
+      <p v-else>技术验收已通过。</p>
+      <p v-if="releasePending(order) || order.stopCorrection?.state === 'RELEASING'">正在等待 D 确认资源解除。</p>
       <form v-else-if="stopped && safety" @submit.prevent="submit(true)">
         <label>
           安全恢复依据

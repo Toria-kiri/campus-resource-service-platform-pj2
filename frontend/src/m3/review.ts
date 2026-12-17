@@ -3,6 +3,18 @@ import { base, request, type Order, type Page } from './api.ts'
 export function hasStop(order: Order) {
   return order.impact === 'PLANNED_STOP' || order.impact === 'EMERGENCY_STOP'
 }
+export function correcting(order: Order) {
+  return order.status === 'SUBMITTED' &&
+    ['REQUESTED', 'VERIFIED', 'RELEASING'].includes(order.stopCorrection?.state ?? '')
+}
+export function canRequestCorrection(order: Order) {
+  return order.status === 'SUBMITTED' && !order.workerId && hasStop(order) &&
+    !correcting(order) && order.resourceSync.some((r) => r.status === 'ACTIVE') &&
+    order.resourceSync.every((r) =>
+      ['ACTIVE', 'NONE', 'RELEASED', 'CREATE_REJECTED'].includes(r.status) &&
+      !['QUEUED', 'IN_FLIGHT', 'RESULT_UNKNOWN'].includes(r.operation?.status ?? ''),
+    )
+}
 export function passed(order: Order) {
   return Boolean(order.acceptances?.some((a) => a.round === order.round && a.decision === 'PASS'))
 }

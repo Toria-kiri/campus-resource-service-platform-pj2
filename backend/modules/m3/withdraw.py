@@ -131,14 +131,19 @@ def restore_impact(db, order):
         "UNASSESSED",
     )
     if order["impact"] == "UNASSESSED" and order["status"] == "SUBMITTED":
-        hours = 0.25 if order["urgency"] == "URGENT" else 2
-        order.update(
-            phase="AWAITING_ASSESSMENT",
-            deadlineAt=(
-                datetime.fromisoformat(order["createdAt"]) + timedelta(hours=hours)
-            ).isoformat(),
-        )
+        reset_assessment(order)
     order["version"] += 1
+
+
+def reset_assessment(order):
+    """Re-enter assessment on the original clock, without granting a new deadline."""
+    hours = 0.25 if order["urgency"] == "URGENT" else 2
+    order.update(
+        phase="AWAITING_ASSESSMENT",
+        deadlineAt=(
+            datetime.fromisoformat(order["createdAt"]) + timedelta(hours=hours)
+        ).isoformat(),
+    )
 
 
 def record_fence(db, job, proof):

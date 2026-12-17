@@ -21,6 +21,7 @@ from .models import (
     ApiError,
     Assessment,
     Assignment,
+    CorrectionReview,
     EvaluationCreate,
     FinishCommand,
     Id,
@@ -174,7 +175,15 @@ def mine(
     response_model_exclude_unset=True,
 )
 def detail(workOrderId: Id, d: D, store: Orders):
-    return visible_detail(d.context(), store.detail(workOrderId), directory=d)
+    context = d.context()
+    order = visible_detail(context, store.detail(workOrderId), directory=d)
+    if order.get("stopCorrection") and any(
+        permission in context.permissions
+        and d.allowed(context.userId, order["roomId"], permission)
+        for permission in ("M3_ACCEPT", "M3_RESOURCE_CONTROL", "M3_DISPATCH")
+    ):
+        order["stopCorrection"].update(store.correction_notes(order))
+    return order
 
 
 def visible_detail(context, record, snapshot=None, *, directory=None):
@@ -277,6 +286,7 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
         else:
             permission = {
                 "M313": "M3_ACCEPT",
+                "M320": "M3_ACCEPT",
                 "M315": "M3_RESOURCE_CONTROL",
                 "M317": "M3_RESOURCE_CONTROL",
             }.get(operation, "M3_DISPATCH")
@@ -337,6 +347,20 @@ def assessment(
     key: Key,
 ):
     return order_action(d, store, workOrderId, key, "M306", command)
+
+
+@app.post(ORDER + "/stop-corrections", operation_id="M319", **ORDER_RESPONSE)
+def request_correction(
+    workOrderId: Id, command: ReasonCommand, d: D, store: Orders, key: Key
+):
+    return order_action(d, store, workOrderId, key, "M319", command)
+
+
+@app.post(ORDER + "/stop-corrections/review", operation_id="M320", **ORDER_RESPONSE)
+def review_correction(
+    workOrderId: Id, command: CorrectionReview, d: D, store: Orders, key: Key
+):
+    return order_action(d, store, workOrderId, key, "M320", command)
 
 
 @app.post(ORDER + "/reject", operation_id="M307", **ORDER_RESPONSE)

@@ -119,6 +119,16 @@ def not_found():
     return ApiError(404, "NOT_FOUND", "记录不存在或不可见")
 
 
+class StopCorrection(BaseModel):
+    state: Literal[
+        "REQUESTED", "VERIFIED", "DECLINED", "RELEASING", "CLEARED", "SUPERSEDED"
+    ]
+    requestedAt: str
+    reviewedAt: str | None = None
+    requestReason: str | None = None
+    reviewReason: str | None = None
+
+
 class WorkOrder(BaseModel):
     workOrderId: Id
     roomId: RoomId
@@ -143,6 +153,7 @@ class WorkOrder(BaseModel):
     deadlineAt: str | None
     workerId: Id | None = None
     resourceSync: list[dict]
+    stopCorrection: StopCorrection | None = None
     progress: list[dict] | None = None
     acceptances: list[dict] | None = None
     evaluation: dict | None = None
@@ -159,6 +170,10 @@ class ReasonCommand(BaseModel):
 
     expectedVersion: Annotated[int, Field(ge=1)]
     reason: Annotated[str, Field(min_length=1, pattern=r"\S")]
+
+
+class CorrectionReview(ReasonCommand):
+    approved: bool
 
 
 class Assessment(ReasonCommand):

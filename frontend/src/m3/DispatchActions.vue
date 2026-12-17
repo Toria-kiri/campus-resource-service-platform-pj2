@@ -15,6 +15,7 @@ const valid = ref('true'),
   error = ref('')
 const assignLabel = computed(() => (props.order.status === 'SUBMITTED' ? '派单' : '改派'))
 function label(action: string) {
+  if (action === 'stop-corrections') return '申请停用更正'
   return action === 'assessment' ? '评估' : action === 'reject' ? '驳回' : assignLabel.value
 }
 function change(event: Event) {
@@ -47,7 +48,9 @@ async function submit() {
   emit('pending', true)
   try {
     const updated = await writeOrder(orderPath(props.order.workOrderId) + '/' + action, payload)
-    emit('saved', updated, '已' + label(action) + '。')
+    emit('saved', updated, action === 'stop-corrections'
+      ? '已提交更正申请，等待独立核实。停用仍然有效。'
+      : '已' + label(action) + '。')
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -102,11 +105,14 @@ async function submit() {
           {{ label(mode) }}原因
           <textarea v-model="reason" required rows="2"></textarea>
         </label>
-        <p v-if="mode === 'reject'" class="hint">确认后工单将进入已驳回状态。</p>
+        <p v-if="mode === 'stop-corrections'" class="hint">
+          请说明原停用判断哪里有误。申请后须独立核实并确认安全恢复，才可取消或驳回工单。
+        </p>
+        <p v-if="mode === 'reject'" class="hint">请先确认报修无效。驳回后工单将终结。</p>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
         <div class="actions">
           <button class="primary" :disabled="busy || !reason.trim()">
-            {{ busy ? '正在提交…' : '确认' + label(mode) }}
+            {{ busy ? '正在提交…' : mode === 'stop-corrections' ? '提交更正申请' : '确认' + label(mode) }}
           </button>
         </div>
       </fieldset>
