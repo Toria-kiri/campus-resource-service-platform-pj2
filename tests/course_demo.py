@@ -102,8 +102,11 @@ def identities(d, path, password, clock=None):
 
 
 @contextmanager
-def lab(folder, password, fixed=False, *, clock=None):
-    """Reserve four sockets before starting callbacks. Never use inherited DB paths."""
+def lab(folder, password, fixed=False, *, clock=None, start_m3=True):
+    """Reserve four sockets and initialize isolated databases before starting services.
+
+    Restart tests can launch M3 themselves with the same generated configuration.
+    """
     if not folder.is_absolute() or any(folder.iterdir()):
         raise ValueError("仅允许新建的空临时目录。")
     apps = {"d": directory_app, "m1": seat_app, "m2": approval_app, "m3": repair_app}
@@ -138,6 +141,7 @@ def lab(folder, password, fixed=False, *, clock=None):
         clients = {
             name: stack.enter_context(network(app, sockets[name]))
             for name, app in apps.items()
+            if name != "m3" or start_m3
         }
         for client in clients.values():
             checked(client.get("/health"))
