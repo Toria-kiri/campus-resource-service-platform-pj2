@@ -181,6 +181,14 @@ def test_new_hazard_supersedes_late_d_release(tmp_path, monkeypatch):
             try:
                 assert release_committed.wait(8), "D 未收到解除请求"
                 assert old_lookup_blocked.wait(8), "M3 未查询原解除结果"
+                old_operation = "/api/v1/m3/operations/old-release"
+
+                def release_progress():
+                    return m3.get(old_operation, headers=bearer(tokens["repair"]))
+
+                # The blocked read signals transport progress. Wait for its outcome
+                # to be saved before taking the version used by the next write.
+                eventually(release_progress, "RESULT_UNKNOWN")
                 releasing = checked(read())
                 assert releasing["status"] == "PENDING_ACCEPTANCE"
                 assert releasing["resourceSync"][0]["status"] == "RELEASE_PENDING"
@@ -200,11 +208,7 @@ def test_new_hazard_supersedes_late_d_release(tmp_path, monkeypatch):
                 )
                 assert not available()
 
-                stale = m3.get(
-                    "/api/v1/m3/operations/old-release",
-                    headers=bearer(tokens["repair"]),
-                )
-                assert checked(stale)["status"] == "FAILED"
+                assert checked(release_progress())["status"] == "FAILED"
                 allow_new_lookup.set()
                 reopened = eventually(read, "IN_PROGRESS")
                 assert reopened["round"] == 2 and reopened["phase"] == "REPAIR"
