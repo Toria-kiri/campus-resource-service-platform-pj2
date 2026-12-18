@@ -672,8 +672,16 @@ def test_m3_t28_withdraw_plan_keeps_work_order_and_adjacent_slots(campus):
     def withdraw():
         return checked(write(m3, route, repair, "withdraw", command))
 
-    # Discard the first response and recover the receipt via the same key.
-    assert write(m3, route, repair, "withdraw", command).status_code == 200
+    # Allow the M3 client to receive a 202 even if the downstream call times out.
+    with httpx.Client(base_url=m3.base_url, timeout=15, trust_env=False) as client:
+        first = write(client, route, repair, "withdraw", command)
+    if first.status_code == 202:
+        eventually(
+            lambda: m3.get(first.headers["Location"], headers=bearer(repair)),
+            "SUCCEEDED",
+        )
+    else:
+        assert first.status_code == 200, first.text
     released = fact()
     result = withdraw()
     assert result["status"] == "SUBMITTED" and result["impact"] == "UNASSESSED"

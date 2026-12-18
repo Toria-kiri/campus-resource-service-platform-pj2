@@ -106,7 +106,15 @@ def test_emergency_room_stop_survives_one_unavailable_callback(
         restriction = stopped["resourceSync"][0]
         assert stopped["status"] == "SUBMITTED" and restriction["status"] == "ACTIVE"
         assert not available()
-        assert write(m1, booking_root, learner, "blocked", free_slot).status_code == 409
+        attempt = write(m1, booking_root, learner, "blocked", free_slot)
+        if attempt.status_code == 202:
+            receipt = eventually(
+                lambda: m1.get(attempt.headers["Location"], headers=learner_auth),
+                "FAILED",
+            )
+            assert receipt["error"]["code"] == "CONFLICT"
+        else:
+            assert attempt.status_code == 409, attempt.text
 
         service_root = "/service/v1/d"
         service_auth = bearer(os.environ["M3_D_SERVICE_TOKEN"])
