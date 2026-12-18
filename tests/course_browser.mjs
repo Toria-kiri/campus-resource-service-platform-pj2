@@ -60,8 +60,8 @@ async function click(text) {
   return run(`Array.from(document.querySelectorAll('button,a'))
     .find(e=>e.innerText.trim()===${JSON.stringify(text)}).click()`)
 }
-async function login() {
-  await set('input[autocomplete=username]','learner')
+async function login(account = 'learner') {
+  await set('input[autocomplete=username]',account)
   await set('input[type=password]',process.env.DEMO_PASS)
   await click('登录')
 }
@@ -220,5 +220,114 @@ await click('我的报修')
 await has('登录校园账号')
 await wait("!sessionStorage.getItem('campus.login')")
 console.log('Shared login, refresh, switch, access denial, return and logout OK')
+
+// Complete an actual repair using the same login and the public role-specific pages.
+const reportTitle = '座位插座面板松动'
+async function button(text) {
+  const match = `[...document.querySelectorAll('button:enabled')].find(el=>el.innerText.trim()===${JSON.stringify(text)})`
+  await wait(`Boolean(${match})`)
+  await run(`${match}.click()`)
+}
+async function orderStatus(status) {
+  await wait(`document.querySelector('.layout article .tag')?.textContent.trim()===${JSON.stringify(status)}`)
+}
+await width(390)
+await click('故障报修')
+await login()
+await has('教室故障报修')
+await wait(`!!document.querySelector('select option[value="101"]')`)
+await set('main form select','101')
+await wait(`!!document.querySelector('select option[value="10115"]')`)
+await set('main form select:has(option[value="10115"])','10115')
+await run("document.querySelector('input[name=category][value=ELECTRICAL]').click()")
+await set('main form input[placeholder^="例如：教室"]',reportTitle)
+await set('main form textarea','靠窗座位的插座面板明显松动，需要检修。')
+await fit()
+await button('提交报修')
+await has('报修已提交。')
+await has(reportTitle)
+const orderId = await run("location.hash.split('/').pop()")
+if (!orderId || orderId === 'my') throw new Error('报修未生成工单')
+await run('location.reload()')
+await orderStatus('已提交')
+await wait("document.querySelector('.account strong')?.textContent==='learner'")
+const detailRoute = section => '#/' + section + '/' + orderId
+await run(`location.hash=${JSON.stringify(detailRoute('dispatch'))}`)
+await has('没有访问权限')
+
+async function openAs(account, section) {
+  await button('切换账号')
+  await has('登录校园账号')
+  await run(`location.hash=${JSON.stringify(detailRoute(section))}`)
+  await login(account)
+  await wait(`document.querySelector('.account strong')?.textContent===${JSON.stringify(account)}`)
+  await wait(`document.querySelector('.subject')?.textContent===${JSON.stringify(reportTitle)}`)
+}
+
+await width(1140)
+await openAs('dispatcher','dispatch')
+await set('aside select:has(option[value="URGENT"])','URGENT')
+await set('aside textarea','现场核实，需要尽快检修')
+await button('确认评估')
+await has('已评估。')
+
+await openAs('repair','resource')
+await set('aside select:has(option[value="EMERGENCY_STOP"])','EMERGENCY_STOP')
+await set('aside select:has(option[value="SEAT"])','SEAT')
+await set('aside input[inputmode=numeric]','10115')
+await set('aside textarea','座位插座检修')
+await button('确认紧急停用')
+await has('停用限制已建立')
+// The demo clock is paused. Safety recovery must occur after the stop began.
+await button('时间控制')
+await set('.demo input[type=password]',process.env.DEMO_KEY)
+await button('解锁面板')
+const stopTime = await run("document.querySelector('.demo time')?.textContent")
+await button('+1 秒')
+await wait(`document.querySelector('.demo time')?.textContent!==${JSON.stringify(stopTime)}`)
+await button('收起面板')
+
+await openAs('dispatcher','dispatch')
+await set('aside select:has(option[value="assignments"])','assignments')
+await set('aside input[placeholder="输入目标维修人编号"]',process.env.DEMO_REPAIR_WORKER)
+await set('aside textarea','安排维修人员现场检修')
+await button('确认派单')
+await orderStatus('已派单')
+
+await openAs('technician','work')
+await button('开始维修')
+await orderStatus('维修中')
+await set('aside form:first-of-type textarea','已断电拆除原面板')
+await button('追加进度')
+await has('已断电拆除原面板')
+await set('aside form:nth-of-type(2) textarea','已更换面板并检查绝缘')
+await button('提交完工')
+await orderStatus('待验收')
+
+await openAs('reviewer','acceptance')
+await button('提交验收通过')
+await has('技术验收已通过')
+await orderStatus('待验收')
+await has('停用限制已建立')
+
+await openAs('repair','acceptance')
+await set('aside textarea','现场复核，具备安全供电条件')
+await button('确认安全恢复')
+await orderStatus('已完成')
+await has('本来源限制已解除')
+
+await openAs('learner','my')
+await width(390)
+await set('aside select:has(option[value="5"])','5')
+await set('aside textarea','问题已解决')
+await button('提交评价')
+await has('5 分 问题已解决')
+await fit()
+await button('退出登录')
+await has('登录校园账号')
+await run('location.reload()')
+await has('登录校园账号')
+await wait("!sessionStorage.getItem('campus.login')")
+console.log('M3 shared login, report, dispatch, repair, independent review, recovery and evaluation OK')
 await rpc('Browser.close',{})
 ws.close()

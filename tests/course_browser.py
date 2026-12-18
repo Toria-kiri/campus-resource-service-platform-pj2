@@ -10,7 +10,8 @@ from pathlib import Path
 
 import httpx
 
-from tests.course_demo import presentation
+from tests.course_demo import D, checked, presentation
+from tests.test_m2_http import bearer
 
 
 @contextmanager
@@ -46,7 +47,7 @@ def main():
         raise SystemExit("请用 COURSE_EDGE 指定 Edge 可执行文件。")
     password = secrets.token_urlsafe(16)
     with (
-        presentation(password) as (clients, _, clock, body),
+        presentation(password) as (clients, tokens, clock, body),
         tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile,
     ):
         env = os.environ.copy()
@@ -97,6 +98,11 @@ def main():
                         and port_file.read_text().partition("\n")[0].strip()
                     ),
                 )
+                worker = checked(
+                    clients["d"].get(
+                        D + "/context", headers=bearer(tokens["technician"])
+                    )
+                )["userId"]
                 subprocess.run(
                     ["node", "tests/course_browser.mjs"],
                     env=dict(
@@ -105,9 +111,10 @@ def main():
                         DEMO_PASS=password,
                         DEMO_KEY=clock.secret,
                         DEMO_PORT=port,
+                        DEMO_REPAIR_WORKER=worker,
                     ),
                     check=True,
-                    timeout=150,
+                    timeout=210,
                 )
                 browser.wait(timeout=10)
 
