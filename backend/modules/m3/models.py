@@ -1,5 +1,6 @@
 """Types shared by M3 routes and the D client."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -153,6 +154,7 @@ class WorkOrder(BaseModel):
     deadlineAt: str | None
     workerId: Id | None = None
     resourceSync: list[dict]
+    plannedWorkEnabled: bool | None = None
     stopCorrection: StopCorrection | None = None
     progress: list[dict] | None = None
     acceptances: list[dict] | None = None
@@ -170,6 +172,19 @@ class ReasonCommand(BaseModel):
 
     expectedVersion: Annotated[int, Field(ge=1)]
     reason: Annotated[str, Field(min_length=1, pattern=r"\S")]
+
+
+class PlanReschedule(ReasonCommand):
+    plannedStartAt: str
+    plannedEndAt: str
+
+    @model_validator(mode="after")
+    def ordered_window(self):
+        start = datetime.fromisoformat(self.plannedStartAt)
+        end = datetime.fromisoformat(self.plannedEndAt)
+        if start.utcoffset() is None or end.utcoffset() is None or start >= end:
+            raise ValueError("计划起止时间须带时区，开始须早于结束")
+        return self
 
 
 class CorrectionReview(ReasonCommand):

@@ -294,7 +294,7 @@ def test_audit_upgrade_preserves_previous_records(tmp_path):
             """INSERT INTO d_notifications VALUES
             ('prior','M3','old','digest','ACCEPTED',1,'2026-12-17T12:00:00Z')"""
         )
-    assert migrate(path) == ["d_009_audit.sql"]
+    assert migrate(path) == ["d_009_audit.sql", "d_010_planned_work.sql"]
     assert not migrate(path)
     with closing(sqlite3.connect(path)) as db:
         assert db.execute(

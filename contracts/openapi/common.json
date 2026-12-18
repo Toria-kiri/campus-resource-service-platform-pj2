@@ -966,6 +966,14 @@
           },
           "seatId": {
             "$ref": "#/components/schemas/SeatId"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "D 确认实际开工保护的时刻。"
+          },
+          "plannedEndAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "开工前批准的窗口结束。开工后的有效限制由 endAt 表达。"
           }
         },
         "required": [
@@ -2970,6 +2978,25 @@
           },
           "seatId": {
             "$ref": "#/components/schemas/SeatId"
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "startAt": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "endAt": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "startedAt": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            },
+            "required": [
+              "startAt",
+              "endAt"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -3114,6 +3141,9 @@
           },
           "stopCorrection": {
             "$ref": "#/components/schemas/StopCorrection"
+          },
+          "plannedWorkEnabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -4086,6 +4116,244 @@
         "required": [
           "state",
           "requestedAt"
+        ],
+        "additionalProperties": false
+      },
+      "PlanStart": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          },
+          "otherPlans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanTarget"
+            },
+            "description": "同一工单同一教室的其他限制；与路径中的限制原子开工。"
+          }
+        },
+        "required": [
+          "source",
+          "expectedRevision",
+          "delegation"
+        ],
+        "additionalProperties": false
+      },
+      "PlanReschedule": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "publicReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source",
+          "expectedRevision",
+          "delegation",
+          "effectiveAt",
+          "endAt",
+          "publicReason"
+        ],
+        "additionalProperties": false
+      },
+      "PlanTarget": {
+        "type": "object",
+        "properties": {
+          "restrictionId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "restrictionId",
+          "source",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "PlanStartResult": {
+        "type": "object",
+        "properties": {
+          "restrictionId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "EMERGENCY_STOP",
+              "PLANNED_STOP"
+            ]
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "releasedAt": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "publicReason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ESTABLISHED",
+              "RELEASED"
+            ]
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "coordinationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "SEAT"
+            ],
+            "description": "缺省ROOM以兼容旧草案；SEAT必须明确seatId。",
+            "default": "ROOM"
+          },
+          "seatId": {
+            "$ref": "#/components/schemas/SeatId"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "D 确认实际开工保护的时刻。"
+          },
+          "plannedEndAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "开工前批准的窗口结束。开工后的有效限制由 endAt 表达。"
+          },
+          "otherRestrictions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Restriction"
+            }
+          }
+        },
+        "required": [
+          "restrictionId",
+          "source",
+          "roomId",
+          "kind",
+          "effectiveAt",
+          "endAt",
+          "createdAt",
+          "releasedAt",
+          "publicReason",
+          "status",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "description": "ESTABLISHED指限制已确认，未来计划须到时才阻断；不能把endAt当安全恢复许可。 单座位限制仅影响该座位个人预约，不阻断整室占用；整室限制作用全室。座位须属于roomId。 管理员教室停用来源为D，维修来源为M3，解除只影响对应来源。",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "EMERGENCY_STOP"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "required": [
+                "coordinationId"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "SEAT"
+                }
+              },
+              "required": [
+                "scope"
+              ]
+            },
+            "then": {
+              "required": [
+                "seatId"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "seatId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "PlanRescheduleCommand": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plannedStartAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "plannedEndAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason",
+          "plannedStartAt",
+          "plannedEndAt"
         ],
         "additionalProperties": false
       }

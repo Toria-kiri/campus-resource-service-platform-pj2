@@ -21,7 +21,7 @@ from pydantic import (
     model_validator,
 )
 
-from . import audit, cleanup, correction
+from . import audit, cleanup, correction, plan_work
 from .dispatch import conflict
 from .models import ApiError, SeatId, WorkOrder, not_found
 from .overdue import record_due_stage
@@ -177,6 +177,8 @@ def begin_impact(store, order_id, actor, key, command, reference, event):
         )
         if order["version"] != command.expectedVersion:
             raise ApiError(409, "VERSION_CONFLICT", "工单版本已更新，请刷新")
+        if command.impact != "EMERGENCY_STOP" and plan_work.pending_on(db, order_id):
+            raise conflict("已有在途计划操作，请先核实原请求")
         if order["status"] in {"CANCELLED", "REJECTED", "COMPLETED"}:
             raise conflict("终态工单不能确认资源影响")
         now = datetime.now(CAMPUS_TIME)
@@ -499,6 +501,9 @@ def lookup(store, context, key, visible_detail):
                     (row["d_request"],),
                 ).fetchone()
             )
+        plan = plan_work.row_for(db, row["actor"], key)
+        if plan:
+            return cleanup.public_status(plan)
         close = db.execute(
             "SELECT * FROM m3_acceptance_cleanup WHERE actor=? AND request_key=?",
             (row["actor"], key),

@@ -5961,6 +5961,350 @@
         "x-implementation-owner": "M2",
         "x-business-decision": "M2_OWNER_REQUESTED_PENDING_JOINT_REVIEW"
       }
+    },
+    "/service/v1/d/restrictions/{restrictionId}/start": {
+      "post": {
+        "operationId": "D50",
+        "summary": "确认计划开工并持续阻断",
+        "description": "D 原子检查同工单全部选定来源的批准窗口、版本与后续预约。存在冲突时保留原计划与预约；成功后持续阻断至安全恢复。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R17",
+          "M3-R22",
+          "D-R03"
+        ],
+        "x-permission": "信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口",
+        "x-phase": "P1",
+        "x-review-blockers": [],
+        "parameters": [
+          {
+            "name": "restrictionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/PlanStartResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/PlanStart"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口"
+        ],
+        "x-state-effects": [
+          "D 原子检查同工单全部选定来源的批准窗口、版本与后续预约。存在冲突时保留原计划与预约；成功后持续阻断至安全恢复。"
+        ],
+        "x-implementation-owner": "M1",
+        "x-business-decision": "M3_P1_PENDING_JOINT_REVIEW"
+      }
+    },
+    "/service/v1/d/restrictions/{restrictionId}/reschedule": {
+      "post": {
+        "operationId": "D51",
+        "summary": "原子改期未开工且不在生效窗口的计划",
+        "description": "D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "x-requirements": [
+          "M3-R17",
+          "M3-R22",
+          "D-R03"
+        ],
+        "x-permission": "信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口",
+        "x-phase": "P1",
+        "x-review-blockers": [],
+        "parameters": [
+          {
+            "name": "restrictionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            },
+            "description": "原请求标识。命名空间为目标模块+可信调用主体，同键绑定方法/路径/规范化内容，换内容409。保留期待U04。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Restriction"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "已持久受理但未确认完成。按响应statusUrl查询；事件返回eventId，按对应receipt端点核实，不按超时重建新来源。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Operation"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "本模块操作查询或事件回执查询的相对地址。"
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.json#/components/schemas/PlanReschedule"
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "SERVICE",
+        "x-preconditions": [
+          "信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口"
+        ],
+        "x-state-effects": [
+          "D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。"
+        ],
+        "x-implementation-owner": "M1",
+        "x-business-decision": "M3_P1_PENDING_JOINT_REVIEW"
+      }
     }
   },
   "components": {

@@ -1,20 +1,33 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { orderPath, writeOrder, type Order } from './api'
+import { ref, watchEffect } from 'vue'
+import { orderPath, pendingStage, writeOrder, type Order } from './api'
+import { useOperationProgress, type Operation } from './operationProgress'
 import { repairCommand, type RepairAction } from './work'
 const props = defineProps<{ order: Order; userId: string }>()
 const emit = defineEmits<{ saved: [order: Order, message: string]; pending: [value: boolean] }>()
+const { operation, progressText, check, error } = useOperationProgress(
+  props.order.workOrderId,
+  (updated, message) => emit('saved', updated, message),
+)
+watchEffect(() => {
+  const pending = props.order.resourceSync.find((source) =>
+    source.operation?.operationType === 'M310' && pendingStage(source.operation.status),
+  )?.operation
+  if (!operation.value && pending?.requestId) {
+    operation.value = { ...pending, requestId: pending.requestId }
+    void check()
+  }
+})
 const content = ref(''),
   result = ref(''),
-  busy = ref(false),
-  error = ref('')
+  busy = ref(false)
 const messages = {
   start: '已开始维修。',
   progress: '维修进度已保存。',
   finish: '完工结果已提交，工单进入待验收。',
 }
 async function submit(action: RepairAction) {
-  if (busy.value) return
+  if (busy.value || operation.value) return
   error.value = ''
   busy.value = true
   emit('pending', true)
@@ -25,9 +38,16 @@ async function submit(action: RepairAction) {
       props.userId,
       action === 'progress' ? content.value : result.value,
     )
-    const updated = await writeOrder(orderPath(props.order.workOrderId) + '/' + action, body)
-    if (action === 'progress') content.value = ''
-    emit('saved', updated, messages[action])
+    const updated = await writeOrder<Order | Operation>(
+      orderPath(props.order.workOrderId) + '/' + action, body,
+    )
+    if ('workOrderId' in updated) {
+      if (action === 'progress') content.value = ''
+      emit('saved', updated, messages[action])
+    } else {
+      operation.value = updated
+      await check()
+    }
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -44,7 +64,12 @@ async function submit(action: RepairAction) {
     class="panel form"
   >
     <h2>维修操作</h2>
-    <fieldset :disabled="busy">
+    <p v-if="operation" role="status">计划开工{{ progressText }}。</p>
+    <button v-if="operation && error" type="button" class="text-btn" @click="check">重查开工进度</button>
+    <p v-if="order.status === 'ASSIGNED' && order.impact === 'PLANNED_STOP' && !order.plannedWorkEnabled">
+      当前环境仅开放计划申请和撤回。
+    </p>
+    <fieldset :disabled="busy || !!operation || (order.status === 'ASSIGNED' && order.impact === 'PLANNED_STOP' && !order.plannedWorkEnabled)">
       <button v-if="order.status === 'ASSIGNED'" class="primary" @click="submit('start')">
         开始维修
       </button>

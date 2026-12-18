@@ -6,13 +6,17 @@ import {
   formatTime,
   orderPath,
   phases,
+  pendingStage,
   request,
   resourceState,
   statuses,
   writeOrder,
   type Order,
+  type Resource,
 } from './api'
 import WithdrawPlan from './WithdrawPlan.vue'
+import ReschedulePlan from './ReschedulePlan.vue'
+import { businessNow } from '../businessTime'
 import { withdrawalTarget, pendingWithdrawal } from './withdraw'
 import ImpactActions from './ImpactActions.vue'
 import ReviewActions from './ReviewActions.vue'
@@ -64,13 +68,34 @@ const history = computed(() => {
 const manageResources = computed(
   () => props.resourceMode && props.reviewContext?.permissions.includes('M3_RESOURCE_CONTROL'),
 )
-const selectedKey = ref('')
+const selectedKey = ref(''), rescheduleKey = ref('')
 const selectedSource = computed(() =>
   order.value?.resourceSync.find((r) => r.resourceKey === selectedKey.value),
 )
+const rescheduleSource = computed(() =>
+  order.value?.resourceSync.find((r) => r.resourceKey === rescheduleKey.value),
+)
 function selectSource(key: string) {
   notice.value = ''
+  rescheduleKey.value = ''
   selectedKey.value = key
+}
+function selectReschedule(key: string) {
+  notice.value = ''
+  selectedKey.value = ''
+  rescheduleKey.value = key
+}
+function pendingReschedule(source: Resource) {
+  return source.operation?.operationType === 'M321' && pendingStage(source.operation.status)
+}
+function canReschedule(order: Order, source: Resource) {
+  if (!order.plannedWorkEnabled || order.impact !== 'PLANNED_STOP' || correcting(order)) return false
+  if (!['SUBMITTED', 'ASSIGNED'].includes(order.status) || !source.plan || source.plan.startedAt)
+    return false
+  const now = businessNow()
+  return source.status === 'ACTIVE' && source.restrictionId &&
+    (now < Date.parse(source.plan.startAt) || now >= Date.parse(source.plan.endAt)) &&
+    !order.resourceSync.some((item) => item.operation && pendingStage(item.operation.status))
 }
 let controller: AbortController | undefined
 async function load() {
@@ -235,8 +260,18 @@ onUnmounted(() => controller?.abort())
         @saved="saved"
         @pending="saving = $event"
       />
+      <ReschedulePlan
+        v-if="manageResources && rescheduleSource && !correcting(order)"
+        :key="rescheduleSource.resourceKey"
+        :source="rescheduleSource"
+        :order="order"
+        :allowed="!!canReschedule(order, rescheduleSource)"
+        @saved="saved"
+        @pending="saving = $event"
+        @close="selectReschedule('')"
+      />
       <WithdrawPlan
-        v-if="manageResources && selectedSource && !correcting(order)"
+        v-else-if="manageResources && selectedSource && !correcting(order)"
         :key="selectedSource.resourceKey"
         :source="selectedSource"
         :order="order"
@@ -292,6 +327,8 @@ onUnmounted(() => controller?.abort())
         <div v-for="r in order.resourceSync" :key="r.resourceKey" class="event">
           <small>{{ r.seatId ? '座位 ' + r.seatId : order.roomId + ' 教室' }}</small>
           {{ resourceState(r, order.impact) }}
+          <p v-if="r.plan">计划窗口 {{ formatTime(r.plan.startAt) }} ～ {{ formatTime(r.plan.endAt) }}</p>
+          <p v-if="r.plan?.startedAt">实际开工 {{ formatTime(r.plan.startedAt) }}</p>
           <template v-if="syncFailure(r)">
             <small v-if="isDispatch || reviewContext">操作失败 · {{ syncFailure(r) }}</small>
             <small v-else-if="r.operation?.status === 'FAILED'">资源操作失败</small>
@@ -302,6 +339,14 @@ onUnmounted(() => controller?.abort())
           </template>
           <template v-if="manageResources">
             <small class="id">来源编号 {{ r.resourceKey }}</small>
+            <button
+              v-if="rescheduleKey !== r.resourceKey && (pendingReschedule(r) || canReschedule(order, r))"
+              class="text-btn"
+              :disabled="saving"
+              @click="selectReschedule(r.resourceKey)"
+            >
+              {{ pendingReschedule(r) ? '查看改期进度' : '申请计划改期' }}
+            </button>
             <button
               v-if="
                 selectedKey !== r.resourceKey &&

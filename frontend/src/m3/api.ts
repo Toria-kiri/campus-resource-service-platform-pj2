@@ -45,6 +45,7 @@ export interface Report {
 export interface Resource {
   resourceKey: string
   restrictionId?: string
+  plan?: { startAt: string; endAt: string; startedAt?: string }
   status: string
   scope?: string
   seatId?: string
@@ -64,6 +65,7 @@ export const correctionLabels = {
   SUPERSEDED: '资源影响已变化，请重新核实',
 }
 export interface Order {
+  plannedWorkEnabled?: boolean
   stopCorrection?: {
     state: keyof typeof correctionLabels
     requestedAt: string
@@ -181,6 +183,7 @@ export async function writeOrder<T = Order>(
       }
     | { expectedVersion: number; score: number; comment?: string }
     | RepairCommand
+    | { expectedVersion: number; plannedStartAt: string; plannedEndAt: string; reason: string }
     | { expectedVersion: number; reason: string; approved?: boolean }
     | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
     | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string },
@@ -219,11 +222,15 @@ export function resourceState(resource: Resource, impact: string) {
   const stage = op && pendingStage(op.status)
   if (op && stage) {
     if (op.operationType === 'M317') return '计划撤回' + stage
+    if (op.operationType === 'M321') return '计划改期' + stage
+    if (op.operationType === 'M310') return '计划开工' + stage
     if (['M313', 'M315'].includes(op.operationType)) return '资源恢复' + stage
     return (resource.status === 'NONE' ? '维修提示' : '停用请求') + stage
   }
   if (resource.status === 'CREATE_REJECTED') return '本次计划停用未建立'
   if (resource.status === 'CREATE_FAILED') return '本次资源建立失败'
+  if (resource.status === 'ACTIVE' && resource.plan?.startedAt)
+    return '已开工，安全恢复前持续停用'
   if (op?.status === 'FAILED') {
     if (resource.status === 'ACTIVE') return '本来源停用限制仍保留'
     if (resource.status === 'NONE') return '本来源没有停用限制'
