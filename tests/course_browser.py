@@ -1,5 +1,6 @@
 """Explicit local browser check. Requires installed frontend dependencies and Edge."""
 
+import argparse
 import os
 import secrets
 import subprocess
@@ -40,6 +41,11 @@ def wait_for(process, read):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="本机四服务 Edge 验收")
+    parser.add_argument(
+        "--cross-repair", action="store_true", help="验证整室维修停用联动"
+    )
+    args = parser.parse_args()
     edge = os.environ.get(
         "COURSE_EDGE", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
     )
@@ -112,6 +118,7 @@ def main():
                         DEMO_KEY=clock.secret,
                         DEMO_PORT=port,
                         DEMO_REPAIR_WORKER=worker,
+                        DEMO_CROSS_REPAIR="1" if args.cross_repair else "0",
                     ),
                     check=True,
                     timeout=210,

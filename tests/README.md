@@ -1,6 +1,6 @@
 # 验证组织
 
-[第 18、19 次四服务验收](../docs/tasks/DELIVERY.md)使用 `test_course_delivery.py` 跑真实网络和 SQLite。手动运行 `python -m tests.course_demo` 启动隔离环境，`python -m tests.course_demo --check` 检查报修选房和邮件接口，`python -m tests.course_browser` 验证 Edge 下的演示时钟、五板块登录、跨月资格及 M3 完整报修闭环。用 `test_demo_clock.py` 检查时间边界与普通环境隔离。后两项不随 pytest 自动执行。
+[第 18、19 次四服务验收](../docs/tasks/DELIVERY.md)使用 `test_course_delivery.py` 跑真实网络和 SQLite。手动运行 `python -m tests.course_demo` 启动隔离环境，`python -m tests.course_demo --check` 检查报修选房和邮件接口，`python -m tests.course_browser` 验证 Edge 下的演示时钟、五板块登录、跨月资格及 M3 完整报修闭环。`python -m tests.course_browser --cross-repair` 在 Edge 验证整室停用、M1 与 M2 取消以及资源恢复后的历史。用 `test_demo_clock.py` 检查时间边界与普通环境隔离。后两项不随 pytest 自动执行。
 
 D 查询、分页、插座筛选和错误处理测试放在模块内的 [test_queries.py](../backend/modules/d/tests/test_queries.py)。本目录的 [test_d_queries_http.py](test_d_queries_http.py)负责独立 D 进程的真实 HTTP 检查、响应字段契约检查和隔离入口保护；[test_foundation.py](test_foundation.py)保留公共基础及数据库迁移验证。手动步骤和证据见[查询任务](../docs/tasks/D-DATA-query.md)。[d_query_sandbox.py](d_query_sandbox.py)是网络检查配套的身份替身，不是 M2 身份服务，生产入口不导入它。
 
