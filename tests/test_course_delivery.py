@@ -1,5 +1,6 @@
 """Real service calls. Clocks advance only inside the disposable test environment."""
 
+import json
 import os
 import secrets
 import sqlite3
@@ -14,6 +15,7 @@ import pytest
 from backend.modules.m1 import reservations
 from backend.runtime.delegation import reference
 from tests.course_demo import M1, D, approve, checked, lab
+from tests.demo_clock import DemoClock
 from tests.smtp_inbox import local_inbox
 from tests.test_m2_http import bearer, eventually, write
 
@@ -979,3 +981,147 @@ def test_m3_t40_unconfirmed_plan_is_fenced_by_real_d(
     assert len({key for key, _ in close_receipts}) == 1
     assert all(checked(response) == proof for _, response in close_receipts)
     assert available()
+
+
+def test_m3_t34_late_stop_retracts_violation_and_requalifies_student(
+    tmp_path, monkeypatch
+):
+    clock = DemoClock()
+    day = clock.now().date()
+    received_late = Event()
+    attempted = Event()
+    events = []
+    event_path = "/service/v1/m1/restriction-events"
+    send = httpx.AsyncClient.send
+
+    async def defer_first_delivery(client, request, **kwargs):
+        if request.method == "POST" and request.url.path == event_path:
+            events.append(json.loads(request.content))
+            attempted.set()
+            if not received_late.is_set():
+                return httpx.Response(503, request=request)
+        return await send(client, request, **kwargs)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", defer_first_delivery)
+    with lab(tmp_path, secrets.token_urlsafe(16), clock=clock) as (clients, tokens):
+        m1, m3 = clients["m1"], clients["m3"]
+        learner = tokens["learner"]
+        student = bearer(learner)
+        bookings = M1 + "/reservations"
+        orders = "/api/v1/m3/work-orders"
+        repair_seat = "10115"
+
+        def at(hour, minute=0):
+            return f"{day}T{hour:02d}:{minute:02d}:00+08:00"
+
+        def jump(hour, minute):
+            with clock.lock:
+                clock.change(
+                    dict(
+                        action="jump",
+                        target=at(hour, minute)[:-6],
+                        revision=clock.revision,
+                    )
+                )
+
+        def slot(seat, hour):
+            return dict(roomId="101", seatId=seat, startAt=at(hour), endAt=at(hour + 1))
+
+        def eligibility():
+            return checked(m1.get(M1 + "/eligibility", headers=student))
+
+        def violations():
+            return checked(m1.get(M1 + "/violations/my", headers=student))["items"]
+
+        old_bookings = [
+            checked(
+                write(m1, bookings, learner, f"booking-{hour}", slot(seat, hour)), 201
+            )
+            for seat, hour in (("10113", 9), ("10114", 10), (repair_seat, 11))
+        ]
+        repair_id = old_bookings[-1]["reservationId"]
+        booking = bookings + "/" + repair_id
+        order = checked(
+            write(
+                m3,
+                orders,
+                learner,
+                "report",
+                dict(
+                    roomId="101",
+                    seatId=repair_seat,
+                    category="ELECTRICAL",
+                    title="插座面板出现电气危险",
+                    description="现场确认该插座有烧焦气味。",
+                    suspectedSafetyIssue=True,
+                ),
+            ),
+            201,
+        )
+        jump(11, 12)
+        stopped = checked(
+            write(
+                m3,
+                orders + "/" + order["workOrderId"] + "/resource-impact",
+                tokens["repair"],
+                "confirmed-emergency",
+                dict(
+                    expectedVersion=order["version"],
+                    impact="EMERGENCY_STOP",
+                    scope="SEAT",
+                    seatId=repair_seat,
+                    publicReason="紧急电气检修",
+                ),
+            )
+        )
+        assert stopped["resourceSync"][0]["status"] == "ACTIVE"
+        assert attempted.wait(8), "未收到 D 向 M1 投递的停用通知"
+        event = events[0]
+        assert event["source"]["module"] == "M3"
+        assert event["source"]["businessId"] == order["workOrderId"]
+        assert event["restrictionId"] == stopped["resourceSync"][0]["restrictionId"]
+        assert event["effectiveAt"] == at(11, 12)
+        assert checked(m1.get(booking, headers=student))["status"] == "RESERVED"
+
+        jump(11, 17)
+        eventually(lambda: m1.get(booking, headers=student), "NO_SHOW")
+        suspended = eligibility()
+        assert suspended["violationCount"] == 3 and not suspended["canCreate"]
+
+        received_late.set()
+        cancelled = eventually(
+            lambda: m1.get(booking, headers=student), "SYSTEM_CANCELLED"
+        )
+        assert "维修停用" in cancelled["cancelReason"]
+        receipt_path = event_path + "/" + event["eventId"] + "/receipt"
+        delivery = bearer(os.environ["D_M1_SERVICE_TOKEN"])
+        receipt = eventually(
+            lambda: m1.get(receipt_path, headers=delivery), "COMPLETED"
+        )
+        assert receipt["receivedAt"] == at(11, 17)
+        assert len(events) >= 2 and all(attempt == event for attempt in events)
+
+        allowed = eligibility()
+        assert allowed["violationCount"] == 2 and allowed["canCreate"]
+        history = violations()
+        assert len(history) == 3
+        assert [item["reservationId"] for item in history if item["corrected"]] == [
+            repair_id
+        ]
+
+        replay = checked(
+            m1.post(
+                event_path,
+                headers=delivery | {"Idempotency-Key": event["eventId"]},
+                json=event,
+            )
+        )
+        assert replay == receipt
+        assert checked(m1.get(booking, headers=student)) == cancelled
+        assert violations() == history and eligibility() == allowed
+        assert (
+            checked(
+                write(m1, bookings, learner, "eligible-again", slot("10116", 14)), 201
+            )["status"]
+            == "RESERVED"
+        )
