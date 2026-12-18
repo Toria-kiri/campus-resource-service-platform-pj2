@@ -140,11 +140,17 @@ def record(db, key, action, body, execute, target=None):
         result = execute()
     except identity.IdentityError as error:
         # Only definitive pre-insert rejections are safe to commit.
-        if action not in {"D07", "D10"} or error.code not in {
+        create_rejected = action in {"D07", "D10"} and error.code in {
             "PLAN_CONFLICT",
             "RESOURCE_CONFLICT",
             "APPROVAL_EXPIRED",
-        }:
+        }
+        withdrawal_rejected = (
+            module == "M3"
+            and action in {"D12", "D14"}
+            and error.code == "STATE_CONFLICT"
+        )
+        if not (create_rejected or withdrawal_rejected):
             raise
         result = {"error": dict(code=error.code, message=error.message, requestId=key)}
     db.execute(
@@ -159,7 +165,7 @@ def record(db, key, action, body, execute, target=None):
             digest,
             identity.encode(result),
             now().isoformat(),
-            target if action == "D14" else None,
+            target if action == "D14" and "error" not in result else None,
         ),
     )
     return response_for(result)
