@@ -13,7 +13,7 @@ from database.migrate import migrate
 from database.seed_demo import seed
 
 from .test_identity import bearer, login, mutate
-from .test_occupancy import ROOT, claim, headers, network, race, student
+from .test_occupancy import ROOT, claim, headers, network, payload, race, send, student
 
 STOP = ROOT + "/restrictions"
 NOTICE = ROOT + "/maintenance-notices"
@@ -367,22 +367,57 @@ def test_planned_work_reschedule_start_and_release(live, monkeypatch):
     assert claim(client, "after", start=14, end=15).status_code == 201
 
 
-def test_planned_work_start_preserves_later_booking(live, monkeypatch):
-    client, _, safety = live
+@pytest.mark.parametrize("whole_room", [False, True])
+def test_planned_work_start_preserves_later_booking(live, monkeypatch, whole_room):
+    client, path, safety = live
     start = datetime.fromisoformat("2030-01-01T09:00:00+08:00")
-    clock = start - timedelta(hours=10)
+    clock = start - timedelta(hours=12)
     for module in (occupancy_api, restrictions):
         monkeypatch.setattr(module, "now", lambda: clock)
-    body = stop(safety, "later-occupied") | dict(
+    room, seat = ("202", "20201") if whole_room else ("101", "10101")
+    actor = safety["actorId"]
+    token = login(client, "repair", "blocked-worker")
+    control = dict(
+        actorId=actor,
+        authorizationRef=reference(token, "M3", actor, "M3_RESOURCE_CONTROL", room),
+    )
+    body = stop(control, "later-occupied", seat) | dict(
+        roomId=room,
         kind="PLANNED_STOP",
         effectiveAt=start.isoformat(),
         endAt=(start + timedelta(hours=1)).isoformat(),
     )
     original = post(client, STOP, body, "later-occupied")
     assert original.status_code == 201
-    later = claim(client, "later-booking", start=10, end=11)
-    assert later.status_code == 201
-    token = login(client, "repair", "blocked-worker")
+    if whole_room:
+        reviewer = provision_staff(
+            path, "reviewer", "fixture-password", "reviewer@example.test", "Reviewer"
+        )
+        admin = login(client, "admin", "whole-room-admin")
+        grant = mutate(
+            client,
+            "PUT",
+            "/api/v1/d/grants/reviewer",
+            dict(
+                subjectId=reviewer,
+                roomIds=[room],
+                permissions=["M2_APPROVE_L2"],
+                expectedVersion=0,
+                reason="whole room review",
+            ),
+            "grant-reviewer",
+            admin,
+        )
+        assert grant.status_code == 200
+        approver = login(client, "reviewer", "review-rooms")
+        later = send(
+            client,
+            payload((reviewer, approver), "later-booking", seat, 10, 11, whole=True),
+            "later-booking",
+        )
+    else:
+        later = claim(client, "later-booking", seat, start=10, end=11)
+    assert later.status_code == 201, later.json()
     url = STOP + "/" + original.json()["restrictionId"]
     clock = start
     result = post(
@@ -393,9 +428,7 @@ def test_planned_work_start_preserves_later_booking(live, monkeypatch):
             expectedRevision=1,
             delegation=dict(
                 actorId=safety["actorId"],
-                authorizationRef=reference(
-                    token, "M3", safety["actorId"], "M3_WORK", "101"
-                ),
+                authorizationRef=reference(token, "M3", actor, "M3_WORK", room),
             ),
         ),
         "start-conflict",
@@ -404,7 +437,8 @@ def test_planned_work_start_preserves_later_booking(live, monkeypatch):
     assert client.get(url, headers=headers("M3")).json() == original.json()
     assert (
         client.get(
-            ROOT + "/claims/" + later.json()["claimId"], headers=headers("M1")
+            ROOT + "/claims/" + later.json()["claimId"],
+            headers=headers("M2" if whole_room else "M1"),
         ).json()["status"]
         == "ESTABLISHED"
     )

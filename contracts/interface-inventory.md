@@ -45,7 +45,7 @@
 | D48 | D | M2 | USER | `PUT /api/v1/d/users/{userId}/roles` | 分配用户角色 | P0 | D-01 |
 | D49 | D | M2 | SERVICE | `POST /service/v1/d/applicant-student-numbers` | 查询 M2 审批所需的申请人学号 | P0 | D-01, M2-F05 |
 | D50 | D | M1 | SERVICE | `POST /service/v1/d/restrictions/{restrictionId}/start` | 确认计划开工并持续阻断 | P1 | M3-R17, M3-R22, D-R03 |
-| D51 | D | M1 | SERVICE | `POST /service/v1/d/restrictions/{restrictionId}/reschedule` | 原子改期未生效计划 | P1 | M3-R17, M3-R22, D-R03 |
+| D51 | D | M1 | SERVICE | `POST /service/v1/d/restrictions/{restrictionId}/reschedule` | 原子改期未开工且不在生效窗口的计划 | P1 | M3-R17, M3-R22, D-R03 |
 | M101 | M1 | M1 | USER | `GET /api/v1/m1/rooms` | 查询个人预约教室 | P0 | M1-F01, M1-R01 |
 | M102 | M1 | M1 | USER | `GET /api/v1/m1/rooms/{roomId}/seats` | 查询座位与插座 | P0 | M1-F02 |
 | M103 | M1 | M1 | USER | `GET /api/v1/m1/availability` | 查看脱敏座位时间轴 | P0 | M1-F03, S04, M1-R17, M1-R18, M1-F04, M3-F06 |
@@ -94,6 +94,7 @@
 | M318 | M3 | M3 | USER | `GET /api/v1/m3/operations/{requestId}` | 查询本模块操作进度 | P0 | M3-R23, M3-R24, M3-R22 |
 | M319 | M3 | M3 | USER | `POST /api/v1/m3/work-orders/{workOrderId}/stop-corrections` | 申请派单前停用更正 | P0 | M3-R03, M3-R11, M3-R20 |
 | M320 | M3 | M3 | USER | `POST /api/v1/m3/work-orders/{workOrderId}/stop-corrections/review` | 独立核实停用更正 | P0 | M3-R03, M3-R11, M3-R20 |
+| M321 | M3 | M3 | USER | `POST /api/v1/m3/work-orders/{workOrderId}/planned-restrictions/{restrictionId}/reschedule` | 申请计划施工改期 | P1 | M3-R17, M3-R22 |
 
 ## 编号和阶段历史
 

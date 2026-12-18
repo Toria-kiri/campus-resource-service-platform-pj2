@@ -45,6 +45,16 @@ class PlanChange(Input):
     delegation: Delegation
 
 
+class PlanTarget(Input):
+    restrictionId: NonEmpty
+    source: Source
+    expectedRevision: int = Field(ge=1)
+
+
+class PlanStart(PlanChange):
+    otherPlans: list[PlanTarget] = Field(default_factory=list)
+
+
 class Reschedule(PlanChange):
     effectiveAt: Stamp
     endAt: Stamp
@@ -126,7 +136,8 @@ def unique_source(db, key):
 def check_plan_conflicts(db, room, seat, start, end=None):
     if db.execute(
         """SELECT 1 FROM d_claims WHERE room_id=? AND status='ACTIVE'
-        AND (? IS NULL OR seat_id=?) AND julianday(ends_at)>julianday(?)
+        AND (kind='WHOLE_ROOM' OR ? IS NULL OR seat_id=?)
+        AND julianday(ends_at)>julianday(?)
         AND (? IS NULL OR julianday(starts_at)<julianday(?))""",
         (
             room,
@@ -265,27 +276,58 @@ def unopened_plan(db, restriction_id, body, action):
 
 
 @router.post("/restrictions/{restrictionId}/start", operation_id="D50")
-def start_plan(request: Request, restrictionId: str, body: PlanChange, key: Key):
+def start_plan(request: Request, restrictionId: str, body: PlanStart, key: Key):
     require_m3(request, body.source)
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
 
         def apply():
-            row = unopened_plan(db, restrictionId, body, "M3_WORK")
+            primary = unopened_plan(db, restrictionId, body, "M3_WORK")
+            rows = [primary]
+            ids = {restrictionId}
+            for target in body.otherPlans:
+                if (
+                    target.restrictionId in ids
+                    or target.source.module != "M3"
+                    or target.source.businessId != body.source.businessId
+                ):
+                    problem(409, "STATE_CONFLICT", "施工来源必须属于同一工单且不得重复")
+                row = unopened_plan(
+                    db,
+                    target.restrictionId,
+                    PlanChange(
+                        source=target.source,
+                        expectedRevision=target.expectedRevision,
+                        delegation=body.delegation,
+                    ),
+                    "M3_WORK",
+                )
+                if row["room_id"] != primary["room_id"]:
+                    raise identity.forbidden()
+                ids.add(target.restrictionId)
+                rows.append(row)
             clock = now()
-            if not (
-                datetime.fromisoformat(row["starts_at"])
-                <= clock
-                < datetime.fromisoformat(row["ends_at"])
-            ):
-                problem(409, "STATE_CONFLICT", "仅能在获准施工窗口内开工")
-            # The reservation check and indefinite hold share the same D write lock.
-            check_plan_conflicts(db, row["room_id"], row["seat_id"], clock)
-            db.execute(
-                """UPDATE d_restrictions SET planned_end_at=ends_at, ends_at='',
-                started_at=?, revision=revision+1 WHERE restriction_id=?""",
-                (clock.isoformat(), restrictionId),
-            )
-            return restriction(get(db, restrictionId))
+            for row in rows:
+                if not (
+                    datetime.fromisoformat(row["starts_at"])
+                    <= clock
+                    < datetime.fromisoformat(row["ends_at"])
+                ):
+                    problem(409, "STATE_CONFLICT", "仅能在获准施工窗口内开工")
+                check_plan_conflicts(db, row["room_id"], row["seat_id"], clock)
+            # Every source is validated before any source gets an indefinite hold.
+            facts = []
+            for row in rows:
+                rid = row["restriction_id"]
+                db.execute(
+                    """UPDATE d_restrictions SET planned_end_at=ends_at, ends_at='',
+                    started_at=?, revision=revision+1 WHERE restriction_id=?""",
+                    (clock.isoformat(), rid),
+                )
+                facts.append(restriction(get(db, rid)))
+            result = facts[0]
+            if len(facts) > 1:
+                result["otherRestrictions"] = facts[1:]
+            return result
 
         return record(db, key, "D50", body, apply, restrictionId)
 
@@ -298,7 +340,11 @@ def reschedule_plan(request: Request, restrictionId: str, body: Reschedule, key:
         def apply():
             row = unopened_plan(db, restrictionId, body, "M3_RESOURCE_CONTROL")
             clock = now()
-            if clock >= datetime.fromisoformat(row["starts_at"]):
+            if (
+                datetime.fromisoformat(row["starts_at"])
+                <= clock
+                < datetime.fromisoformat(row["ends_at"])
+            ):
                 problem(409, "STATE_CONFLICT", "生效窗口不能通过改期解除")
             if not clock < body.effectiveAt < body.endAt:
                 problem(422, "VALIDATION_ERROR", "请指定尚未开始的有效计划区间")

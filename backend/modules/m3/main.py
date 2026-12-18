@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BeforeValidator
 
-from . import audit, cleanup
+from . import audit, cleanup, plan_work
 from .d_client import Directory, directory
 from .impact import ResourceImpact, begin_impact, lookup, process, result_for
 from .models import (
@@ -26,6 +26,7 @@ from .models import (
     FinishCommand,
     Id,
     Impact,
+    PlanReschedule,
     ProgressCommand,
     ReasonCommand,
     Report,
@@ -183,6 +184,8 @@ def detail(workOrderId: Id, d: D, store: Orders):
         for permission in ("M3_ACCEPT", "M3_RESOURCE_CONTROL", "M3_DISPATCH")
     ):
         order["stopCorrection"].update(store.correction_notes(order))
+    if plan_work.enabled():
+        plan_work.decorate(store, order)
     return order
 
 
@@ -271,6 +274,30 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
         order_id=order_id,
     )
     previous = store.previous(context.userId, key, fingerprint)
+    plan = plan_work.read(store, context.userId, key)
+    if (
+        plan
+        or operation == "M321"
+        or (
+            operation == "M310"
+            and plan_work.enabled()
+            and order["impact"] == "PLANNED_STOP"
+        )
+    ):
+        return plan_work.apply_request(
+            d,
+            store,
+            context,
+            record,
+            order,
+            key,
+            fingerprint,
+            operation,
+            command,
+            restriction_id,
+            plan,
+            visible_detail,
+        )
     if previous is None:
         if operation in {"M308", "M316"}:
             permission = "M3_REPORT"
@@ -302,9 +329,12 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
                 if order["impact"] == "EMERGENCY_STOP"
                 else set()
             )
-            check_work_can_proceed(order, emergency_keys)
-            if emergency_keys:
-                d.check_emergency_blocks(order, emergency_keys)
+            if order["impact"] == "PLANNED_STOP" and operation != "M310":
+                plan_work.check_protected(d, store, order)
+            else:
+                check_work_can_proceed(order, emergency_keys)
+                if emergency_keys:
+                    d.check_emergency_blocks(order, emergency_keys)
         if operation == "M313" and command.confirmSafetyRecovery:
             if "M3_RESOURCE_CONTROL" not in context.permissions:
                 raise forbidden()
@@ -396,7 +426,12 @@ def assign(
     return order_action(d, store, workOrderId, key, "M309", command)
 
 
-@app.post(ORDER + "/start", operation_id="M310", **ORDER_RESPONSE)
+@app.post(
+    ORDER + "/start",
+    operation_id="M310",
+    responses={202: {"description": "计划开工同步中"}},
+    **ORDER_RESPONSE,
+)
 def start_work(
     workOrderId: Id,
     command: VersionCommand,
@@ -487,6 +522,23 @@ def withdraw_plan(
     key: Key,
 ):
     return order_action(d, store, workOrderId, key, "M317", command, restrictionId)
+
+
+@app.post(
+    ORDER + "/planned-restrictions/{restrictionId}/reschedule",
+    operation_id="M321",
+    responses={202: {"description": "计划改期同步中"}},
+    **ORDER_RESPONSE,
+)
+def reschedule_plan(
+    workOrderId: Id,
+    restrictionId: Id,
+    command: PlanReschedule,
+    d: D,
+    store: Orders,
+    key: Key,
+):
+    return order_action(d, store, workOrderId, key, "M321", command, restrictionId)
 
 
 @app.post(ORDER + "/resource-impact", operation_id="M314", **ORDER_RESPONSE)

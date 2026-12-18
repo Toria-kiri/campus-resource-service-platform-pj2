@@ -110,7 +110,7 @@ def source_of(row):
 
 def response_for(result):
     if "error" in result:
-        return JSONResponse(result["error"], status_code=409)
+        return JSONResponse(result["error"], status_code=result.get("errorStatus", 409))
     return result
 
 
@@ -151,13 +151,18 @@ def record(db, key, action, body, execute, target=None):
             and error.code == "STATE_CONFLICT"
         )
         plan_rejected = action in {"D50", "D51"} and error.code in {
+            "FORBIDDEN",
+            "NOT_FOUND",
             "STATE_CONFLICT",
             "PLAN_CONFLICT",
             "VERSION_CONFLICT",
+            "VALIDATION_ERROR",
         }
         if not (create_rejected or withdrawal_rejected or plan_rejected):
             raise
         result = {"error": dict(code=error.code, message=error.message, requestId=key)}
+        if plan_rejected:
+            result["errorStatus"] = error.status
     db.execute(
         """INSERT INTO d_resource_requests(module,request_id,action,business_id,
        resource_key,digest,result,recorded_at,closed_request) VALUES(?,?,?,?,?,?,?,?,?)""",

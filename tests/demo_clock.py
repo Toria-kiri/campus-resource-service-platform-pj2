@@ -35,6 +35,7 @@ from backend.modules.m3 import (
     d_client,
     impact,
     overdue,
+    plan_work,
     resource_client,
     withdraw,
 )
@@ -221,6 +222,7 @@ class DemoClock:
                 d_client,
                 impact,
                 overdue,
+                plan_work,
                 resource_client,
                 repair_store,
                 withdraw,

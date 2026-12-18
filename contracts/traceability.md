@@ -99,12 +99,12 @@
 | M3-R14 | 处理时限（确认文件 Q07） | M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R15 | 超时升级 | D20, M305 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R16 | 普通维修提示 | D15, D16, M314 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R17 | 计划施工 | D10, M314, M317 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R17 | 计划施工 | D10, M314, M317；P1 草案 D50/D51、M310/M321 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R18 | 紧急整室停用 | D10, M314 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R19 | M1 与 M2 的受影响预约 | D30, M114, M210 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R20 | 验收后的恢复与关闭 | D11, D12, D16, M315, M319, M320 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R21 | 多来源与重复乱序 | D11, D12, D14, D31 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-R22 | 部分失败与可恢复性 | D13, D14, D30, M317, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-R22 | 部分失败与可恢复性 | D13, D14, D30, M317, M318；P1 草案 M321 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R23 | 操作与错误处理 | D13, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-R24 | [后台任务与审计](../docs/tasks/D20-D21-audit.md) | D20, M305, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | Q01 | 见对应模块规格 | D01, D06, D07, D10 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |

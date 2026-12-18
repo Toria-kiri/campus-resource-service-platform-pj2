@@ -41,6 +41,8 @@ export function failureReviewHref(order: Order, source: Resource) {
   } else if (
     type === 'M314' ||
     type === 'M317' ||
+    type === 'M321' ||
+    type === 'M310' ||
     ['CREATE_FAILED', 'CREATE_REJECTED'].includes(source.status)
   ) {
     return '#/resource/' + id
