@@ -92,11 +92,14 @@ def test_new_hazard_supersedes_late_d_release(tmp_path, monkeypatch):
 
         real_send = httpx.Client.send
         release_committed = Event()
+        old_lookup_blocked = Event()
         return_old_receipt = Event()
         allow_new_lookup = Event()
+        old_release_key = None
         new_create = {}
 
         def send(client, request, **kwargs):
+            nonlocal old_release_key
             if (
                 request.url.host != d.base_url.host
                 or request.url.port != d.base_url.port
@@ -107,11 +110,24 @@ def test_new_hazard_supersedes_late_d_release(tmp_path, monkeypatch):
                 and request.url.path
                 == resource_root + "/" + old_restriction + "/release"
             ):
+                old_release_key = request.headers["Idempotency-Key"]
                 response = real_send(client, request, **kwargs)
                 release_committed.set()
                 if not return_old_receipt.wait(20):
                     raise httpx.ReadTimeout("delayed release receipt", request=request)
                 return response
+            if (
+                request.method == "GET"
+                and request.url.path
+                == "/service/v1/d/operations/" + str(old_release_key)
+                and not return_old_receipt.is_set()
+            ):
+                # Background reconciliation must also lose the old receipt until
+                # the new restriction has been confirmed.
+                old_lookup_blocked.set()
+                raise httpx.ReadTimeout(
+                    "old release not yet reconciled", request=request
+                )
             if request.method == "POST" and request.url.path == resource_root:
                 response = real_send(client, request, **kwargs)
                 new_create[request.headers["Idempotency-Key"]] = response
@@ -164,6 +180,7 @@ def test_new_hazard_supersedes_late_d_release(tmp_path, monkeypatch):
             recovery = executor.submit(recover)
             try:
                 assert release_committed.wait(8), "D 未收到解除请求"
+                assert old_lookup_blocked.wait(8), "M3 未查询原解除结果"
                 releasing = checked(read())
                 assert releasing["status"] == "PENDING_ACCEPTANCE"
                 assert releasing["resourceSync"][0]["status"] == "RELEASE_PENDING"
