@@ -44,6 +44,8 @@
 | D47 | M2 | 身份权限管理员 | 查询用户角色分配。执行身份、权限和输入校验；保留重要操作记录。 | 无JSON体 → UserRoles |
 | D48 | M2 | 身份权限管理员，不得越权授予 | 分配用户角色。执行身份、权限和输入校验；保留重要操作记录。 | RoleAssignment → UserRoles |
 | D49 | M2 | 受信 M2 服务及对应教室、审批级别的委托 | M2 核对真实申请和可见性；D 重新核实当前权限、教室及所绑定的申请人，只返回学号。 | ApplicantStudentNumberBatch → ApplicantStudentNumberResults |
+| D50 | M1 | 信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口 | D 写事务检查后续占用；有冲突退回，原计划与预约保留。成功后持续阻断至安全恢复。 | PlanStart → Restriction |
+| D51 | M1 | 信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未生效且未开工 | D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。 | PlanReschedule → Restriction |
 | M101 | M1 | 登录及对应用途权限 | 代理D查询，固定用途 PERSONAL。 | 无JSON体 → RoomPage |
 | M102 | M1 | 有权访问对应教室 | 查询座位与插座。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → SeatPage |
 | M103 | M1 | 有权访问教室；不含他人身份 | 查看脱敏座位时间轴。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Availability |

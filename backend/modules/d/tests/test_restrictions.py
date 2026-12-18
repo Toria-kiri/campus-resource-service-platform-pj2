@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from backend.modules.d import occupancy_api, restrictions
 from backend.modules.d.identity import provision_staff
 from backend.runtime.delegation import reference
 from database.migrate import migrate
@@ -35,7 +36,7 @@ def setup_operator(client, path):
     grant = dict(
         subjectId=uid,
         expectedVersion=0,
-        permissions=["M3_RESOURCE_CONTROL", "ROOM_MANAGE"],
+        permissions=["M3_RESOURCE_CONTROL", "M3_WORK", "ROOM_MANAGE"],
         roomIds=["101", "202"],
         reason="test",
     )
@@ -291,3 +292,123 @@ def test_plan_withdraw_and_admin_overlap(live):
         assert db.execute(
             "SELECT count(*) FROM d_stop_events WHERE coordination_id=?", (cid,)
         ).fetchone() == (2,)
+
+
+def test_planned_work_reschedule_start_and_release(live, monkeypatch):
+    client, _, safety = live
+    day = datetime.fromisoformat("2030-01-01T00:00:00+08:00")
+    clock = day - timedelta(hours=1)
+    for module in (occupancy_api, restrictions):
+        monkeypatch.setattr(module, "now", lambda: clock)
+    worker_token = login(client, "repair", "worker-plan")
+    worker = dict(
+        actorId=safety["actorId"],
+        authorizationRef=reference(
+            worker_token, "M3", safety["actorId"], "M3_WORK", "101"
+        ),
+    )
+
+    def at(hour):
+        return day.replace(hour=hour).isoformat()
+
+    body = stop(safety, "scheduled") | dict(
+        kind="PLANNED_STOP", effectiveAt=at(9), endAt=at(10)
+    )
+    original = post(client, STOP, body, "scheduled")
+    assert original.status_code == 201
+    url = STOP + "/" + original.json()["restrictionId"]
+    commands = dict(source=body["source"], expectedRevision=1, delegation=safety)
+    assert claim(client, "future", start=11, end=12).status_code == 201
+
+    rename = commands | dict(
+        effectiveAt=at(11), endAt=at(12), publicReason="设备保养改期"
+    )
+    conflict = post(client, url + "/reschedule", rename, "conflict")
+    assert conflict.status_code == 409 and conflict.json()["code"] == "PLAN_CONFLICT"
+    assert client.get(url, headers=headers("M3")).json() == original.json()
+    revised = post(
+        client,
+        url + "/reschedule",
+        rename | dict(effectiveAt=at(12), endAt=at(13)),
+        "revised",
+    )
+    assert revised.status_code == 200 and revised.json()["revision"] == 2
+    assert revised.json()["effectiveAt"] == at(12)
+    start = commands | dict(delegation=worker, expectedRevision=2)
+    assert post(client, url + "/start", start, "too-early").status_code == 409
+    clock = day.replace(hour=12)
+    current = post(client, url + "/start", start, "opened")
+    assert current.status_code == 200
+    assert current.json()["plannedEndAt"] == at(13)
+    assert current.json()["startedAt"] == at(12) and current.json()["endAt"] is None
+    assert post(client, url + "/start", start, "opened").json() == current.json()
+    assert claim(client, "during", start=14, end=15).status_code == 409
+    clock = day.replace(hour=13)
+
+    def available_after_cutoff():
+        return client.get(
+            "/api/v1/d/availability",
+            params=dict(roomId="101", seatId="10101", startAt=at(14), endAt=at(15)),
+            headers=bearer(client.student_identity[1]),
+        ).json()["available"]
+
+    assert not available_after_cutoff()
+    assert claim(client, "overrun", start=14, end=15).status_code == 409
+    assert post(client, url + "/reschedule", rename, "stale").status_code == 409
+    cleared = post(
+        client,
+        url + "/release",
+        commands | dict(expectedRevision=3, releasedAt=at(13), recoveryRef="safe"),
+        "safe",
+    )
+    assert cleared.status_code == 200 and cleared.json()["status"] == "RELEASED"
+    assert cleared.json()["plannedEndAt"] == at(13)
+    assert available_after_cutoff()
+    assert claim(client, "after", start=14, end=15).status_code == 201
+
+
+def test_planned_work_start_preserves_later_booking(live, monkeypatch):
+    client, _, safety = live
+    start = datetime.fromisoformat("2030-01-01T09:00:00+08:00")
+    clock = start - timedelta(hours=10)
+    for module in (occupancy_api, restrictions):
+        monkeypatch.setattr(module, "now", lambda: clock)
+    body = stop(safety, "later-occupied") | dict(
+        kind="PLANNED_STOP",
+        effectiveAt=start.isoformat(),
+        endAt=(start + timedelta(hours=1)).isoformat(),
+    )
+    original = post(client, STOP, body, "later-occupied")
+    assert original.status_code == 201
+    later = claim(client, "later-booking", start=10, end=11)
+    assert later.status_code == 201
+    token = login(client, "repair", "blocked-worker")
+    url = STOP + "/" + original.json()["restrictionId"]
+    clock = start
+    result = post(
+        client,
+        url + "/start",
+        dict(
+            source=body["source"],
+            expectedRevision=1,
+            delegation=dict(
+                actorId=safety["actorId"],
+                authorizationRef=reference(
+                    token, "M3", safety["actorId"], "M3_WORK", "101"
+                ),
+            ),
+        ),
+        "start-conflict",
+    )
+    assert result.status_code == 409 and result.json()["code"] == "PLAN_CONFLICT"
+    assert client.get(url, headers=headers("M3")).json() == original.json()
+    assert (
+        client.get(
+            ROOT + "/claims/" + later.json()["claimId"], headers=headers("M1")
+        ).json()["status"]
+        == "ESTABLISHED"
+    )
+    receipt = client.get(
+        ROOT + "/operations/start-conflict", headers=headers("M3")
+    ).json()
+    assert receipt["status"] == "FAILED" and receipt["error"]["code"] == "PLAN_CONFLICT"

@@ -57,6 +57,8 @@ for module in ("d", "m1", "m2", "m3"):
                 if oid == "D49"
                 else "M3_T49_PENDING_JOINT_REVIEW"
                 if oid in {"M319", "M320"}
+                else "M3_P1_PENDING_JOINT_REVIEW"
+                if oid in {"D50", "D51"}
                 else "CONFIRMED_2026_12_04"
             )
             assert operation["x-business-decision"] == business_decision

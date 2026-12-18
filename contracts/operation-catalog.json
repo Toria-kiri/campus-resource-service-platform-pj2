@@ -941,6 +941,50 @@
     "async_": false
   },
   {
+    "module": "D",
+    "id": "D50",
+    "method": "post",
+    "path": "/service/v1/d/restrictions/{restrictionId}/start",
+    "title": "确认计划开工并持续阻断",
+    "requirements": [
+      "M3-R17",
+      "M3-R22",
+      "D-R03"
+    ],
+    "permission": "信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口",
+    "body": "PlanStart",
+    "result": "Restriction",
+    "audience": "SERVICE",
+    "blockers": [],
+    "phase": "P1",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "D 写事务检查后续占用；有冲突退回，原计划与预约保留。成功后持续阻断至安全恢复。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D51",
+    "method": "post",
+    "path": "/service/v1/d/restrictions/{restrictionId}/reschedule",
+    "title": "原子改期未生效计划",
+    "requirements": [
+      "M3-R17",
+      "M3-R22",
+      "D-R03"
+    ],
+    "permission": "信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未生效且未开工",
+    "body": "PlanReschedule",
+    "result": "Restriction",
+    "audience": "SERVICE",
+    "blockers": [],
+    "phase": "P1",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。",
+    "async_": false
+  },
+  {
     "module": "M1",
     "id": "M101",
     "method": "get",

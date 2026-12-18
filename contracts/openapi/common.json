@@ -966,6 +966,14 @@
           },
           "seatId": {
             "$ref": "#/components/schemas/SeatId"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "D 确认实际开工保护的时刻。"
+          },
+          "plannedEndAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "开工前批准的窗口结束。开工后的有效限制由 endAt 表达。"
           }
         },
         "required": [
@@ -4086,6 +4094,59 @@
         "required": [
           "state",
           "requestedAt"
+        ],
+        "additionalProperties": false
+      },
+      "PlanStart": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          }
+        },
+        "required": [
+          "source",
+          "expectedRevision",
+          "delegation"
+        ],
+        "additionalProperties": false
+      },
+      "PlanReschedule": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/Delegation"
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "publicReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source",
+          "expectedRevision",
+          "delegation",
+          "effectiveAt",
+          "endAt",
+          "publicReason"
         ],
         "additionalProperties": false
       }

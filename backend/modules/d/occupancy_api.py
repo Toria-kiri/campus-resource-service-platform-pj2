@@ -150,7 +150,12 @@ def record(db, key, action, body, execute, target=None):
             and action in {"D12", "D14"}
             and error.code == "STATE_CONFLICT"
         )
-        if not (create_rejected or withdrawal_rejected):
+        plan_rejected = action in {"D50", "D51"} and error.code in {
+            "STATE_CONFLICT",
+            "PLAN_CONFLICT",
+            "VERSION_CONFLICT",
+        }
+        if not (create_rejected or withdrawal_rejected or plan_rejected):
             raise
         result = {"error": dict(code=error.code, message=error.message, requestId=key)}
     db.execute(
