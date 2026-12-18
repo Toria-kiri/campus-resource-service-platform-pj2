@@ -84,7 +84,7 @@ M315 和 M317 均需当前教室的 `M3_RESOURCE_CONTROL`、Bearer 凭据、幂�
 
 M317 对已建立的计划使用 D 返回的 `restrictionId`，经 D11 核实来源、版本和起始时刻后通过 D12 撤回。创建结果未知、尚无 D 编号时，本版支持在同一路径传该工单公开的 `resourceSync[].resourceKey`。此寻址约定待 D 组共同确认。M3 通过 D14 封存原创建请求，只在收到同来源、同创建号且两项保证均成立的 CloseResult 后确认已撤回。202 可通过 Location 查询 M318。撤回保留原工单，其他来源继续独立生效。
 
-[T40 联调](../../../docs/tasks/DELIVERY.md#m3-t40-创建结果未知时撤回计划)已验证真实 D14 拦截迟到创建及回执丢失后按原键确认。D12/D14 在计划生效时刻的并发裁决仍待跨服务验证。派单前误停用走 [T49 更正流程](../../../docs/tasks/M3-T49.md)，核实更正不会生成技术验收记录。[报修、调度、维修、验收与评价页面](../../../frontend/README.md)已接入。真实 D 单座紧急停用和分人恢复已在[分支联调](../../../docs/tasks/DELIVERY.md)验证，选房及计划撤回边界仍待复验。[分人恢复及撤回测试](tests/test_withdraw_recovery.py)
+[T40 联调](../../../docs/tasks/DELIVERY.md#m3-t40-创建结果未知时撤回计划)已验证真实 D14 拦截迟到创建及回执丢失后按原键确认。[计划生效边界回归](../../../docs/tasks/DELIVERY.md#m3-t28t40-计划撤回生效边界)覆盖卡在生效时刻的撤回及丢回执补查。派单前误停用走 [T49 更正流程](../../../docs/tasks/M3-T49.md)，核实更正不会生成技术验收记录。[报修、调度、维修、验收与评价页面](../../../frontend/README.md)已接入。真实 D 单座紧急停用和分人恢复已在[分支联调](../../../docs/tasks/DELIVERY.md)验证。[分人恢复及撤回测试](tests/test_withdraw_recovery.py)
 
 ## M3-FLOW 维修邮件
 

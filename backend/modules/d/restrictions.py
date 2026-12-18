@@ -221,6 +221,11 @@ def release(request: Request, restrictionId: str, body: Release, key: Key):
             permission(db, body.delegation, row["room_id"])
             if row["revision"] != body.expectedRevision or row["released_at"]:
                 problem(409, "VERSION_CONFLICT", "限制版本已变化")
+            if row["kind"] == "PLANNED_STOP":
+                start = datetime.fromisoformat(row["starts_at"])
+                # A pre-start decision cannot withdraw the plan once D reaches its start.
+                if body.releasedAt < start <= now():
+                    problem(409, "STATE_CONFLICT", "计划已生效，须经安全确认后解除")
             return finish(db, row, body.releasedAt, body.recoveryRef)
 
         return record(db, key, "D12", body, apply, restrictionId)
