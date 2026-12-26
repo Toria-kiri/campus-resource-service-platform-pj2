@@ -89,6 +89,7 @@ export interface Order {
   round: number
   createdAt: string
   deadlineAt: string | null
+  estimatedCompletionAt?: string
   impact: string
   resourceSync: Resource[]
   progress?: { occurredAt: string; round: number; content: string }[]
@@ -187,7 +188,7 @@ export async function writeOrder<T = Order>(
     | { expectedVersion: number; plannedStartAt: string; plannedEndAt: string; reason: string }
     | { expectedVersion: number; reason: string; approved?: boolean }
     | { expectedVersion: number; reason: string; urgency: Order['urgency']; valid: boolean }
-    | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string },
+    | { expectedVersion: number; reason: string; workerId: string; handoverNote?: string; estimatedCompletionAt?: string },
 ) {
   const current = session
   if (!current?.userId) throw new Error('请先登录后再提交。')

@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from .dispatch import conflict
+from .dispatch import conflict, update_estimate
 from .models import ApiError, forbidden
 
 
@@ -44,6 +44,8 @@ def perform(order, operation, command, actor, now):
     if operation == "M310":
         set_phase(order, "IN_PROGRESS", "REPAIR", now, 24, 4)
     elif operation == "M311":
+        if "estimatedCompletionAt" in command.model_fields_set:
+            update_estimate(order, command.estimatedCompletionAt, now)
         order.setdefault("progress", []).append(
             {
                 "workerId": actor,
@@ -63,6 +65,7 @@ def perform(order, operation, command, actor, now):
                 "occurredAt": now.isoformat(),
             }
         )
+        order.pop("estimatedCompletionAt", None)
         set_phase(order, "PENDING_ACCEPTANCE", "ACCEPTANCE", now, 24, 2)
 
 

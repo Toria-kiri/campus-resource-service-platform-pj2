@@ -55,6 +55,20 @@ def terminate(order, operation, last_valid):
     )
 
 
+def update_estimate(order, estimate, now):
+    """Apply a forecast at commit time, after any idempotent replay."""
+    if estimate is None:
+        order.pop("estimatedCompletionAt", None)
+        return
+    try:
+        target = datetime.fromisoformat(estimate).astimezone(now.tzinfo)
+    except (ValueError, OverflowError):
+        raise ApiError(400, "INVALID_TIME", "预计完工时间无效") from None
+    if target <= now:
+        raise ApiError(400, "INVALID_TIME", "预计完工时间须晚于当前时间")
+    order["estimatedCompletionAt"] = target.isoformat()
+
+
 def assign(order, command: Assignment, last_valid, now: datetime):
     if order["status"] not in {"SUBMITTED", "ASSIGNED", "IN_PROGRESS"}:
         raise conflict("当前状态不允许派单")
@@ -78,6 +92,8 @@ def assign(order, command: Assignment, last_valid, now: datetime):
         for worker in (order.get("workerId"), command.workerId):
             if worker and worker not in participants:
                 participants.append(worker)
+    # A new assignee does not inherit the previous worker's estimate.
+    update_estimate(order, command.estimatedCompletionAt, now)
     order["workerId"] = command.workerId
 
 

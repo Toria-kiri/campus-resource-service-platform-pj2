@@ -153,6 +153,7 @@ class WorkOrder(BaseModel):
     ]
     round: int
     deadlineAt: str | None
+    estimatedCompletionAt: str | None = None
     workerId: Id | None = None
     resourceSync: list[dict]
     plannedWorkEnabled: bool | None = None
@@ -197,7 +198,16 @@ class Assessment(ReasonCommand):
     urgency: Urgency
 
 
+Estimate = Annotated[
+    str,
+    Field(
+        pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$"
+    ),
+]
+
+
 class Assignment(ReasonCommand):
+    estimatedCompletionAt: Estimate | None = None
     workerId: Id
     handoverNote: Annotated[str, Field(min_length=1, pattern=r"\S")] | None = None
 
@@ -221,6 +231,7 @@ class VersionCommand(BaseModel):
 
 
 class ProgressCommand(VersionCommand):
+    estimatedCompletionAt: Estimate | None = None
     content: str
 
     @field_validator("content")

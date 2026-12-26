@@ -2,6 +2,7 @@
 
 这里存放做了什么、怎样运行、如何检查及实际检查结果。正式业务要求仍在 [requirements](../requirements/README.md)，不因任务延期或记录移动而删除。
 
+- [M3 验收表](M3-ACCEPTANCE.md)与[现场演示操作卡](M3-DEMO.md)。
 - [开发计划与依赖](development-plan.md)。
 - [INIT-002 开发环境](INIT-002-dev-environment.md)。
 - [INIT-003 共同基础](INIT-003-common-foundation.md)。

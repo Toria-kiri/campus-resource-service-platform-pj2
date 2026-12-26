@@ -48,3 +48,16 @@ test('完工校验处理结果上下界，生成 M312 请求', () => {
     /阶段/,
   )
 })
+
+test('预计完工按北京时间发送，省略保留、显式撤回，完工不携带预估', () => {
+  const body = { expectedVersion: 4, content: '排查线路' }
+  const submit = (time: string | null) => repairCommand('progress', working, 'worker', body.content, time)
+  assert.deepEqual(submit(''), body)
+  assert.deepEqual(submit(null), { ...body, estimatedCompletionAt: null })
+  assert.deepEqual(submit('2027-01-01T00:15'), {
+    ...body, estimatedCompletionAt: '2027-01-01T00:15:00+08:00',
+  })
+  assert.throws(() => submit('2027-01-01'), /完整/)
+  assert.deepEqual(repairCommand('finish', working, 'worker', '故障已排除', '2027-01-01T00:15'),
+    { expectedVersion: 4, result: '故障已排除' })
+})

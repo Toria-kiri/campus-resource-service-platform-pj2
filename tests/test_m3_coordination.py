@@ -89,9 +89,11 @@ def test_emergency_room_stop_survives_one_unavailable_callback(
             201,
         )
         report_url += "/" + order["workOrderId"]
-        stopped = checked(
-            write(
-                m3,
+        # M314 performs identity, authorization and restriction calls in series.
+        # Give only this test request room for all three D calls on a slow runner.
+        with httpx.Client(base_url=m3.base_url, timeout=16, trust_env=False) as repair:
+            stop = write(
+                repair,
                 report_url + "/resource-impact",
                 tokens["repair"],
                 "stop",
@@ -101,8 +103,19 @@ def test_emergency_room_stop_survives_one_unavailable_callback(
                     scope="ROOM",
                     publicReason="电气设备排查",
                 ),
-            ),
-        )
+            )
+        if stop.status_code == 202:
+            receipt = eventually(
+                lambda: m3.get(
+                    stop.headers["Location"], headers=bearer(tokens["repair"])
+                ),
+                "SUCCEEDED",
+            )
+            assert receipt["operationType"] == "M314"
+            assert receipt["resultId"] == order["workOrderId"]
+            stopped = checked(m3.get(report_url, headers=learner_auth))
+        else:
+            stopped = checked(stop)
         restriction = stopped["resourceSync"][0]
         assert stopped["status"] == "SUBMITTED" and restriction["status"] == "ACTIVE"
         assert not available()

@@ -20,6 +20,8 @@ watchEffect(() => {
 })
 const content = ref(''),
   result = ref(''),
+  estimate = ref(''),
+  clearEstimate = ref(false),
   busy = ref(false)
 const messages = {
   start: '已开始维修。',
@@ -37,12 +39,16 @@ async function submit(action: RepairAction) {
       props.order,
       props.userId,
       action === 'progress' ? content.value : result.value,
+      clearEstimate.value ? null : estimate.value,
     )
     const updated = await writeOrder<Order | Operation>(
       orderPath(props.order.workOrderId) + '/' + action, body,
     )
     if ('workOrderId' in updated) {
-      if (action === 'progress') content.value = ''
+      if (action === 'progress') {
+        content.value = estimate.value = ''
+        clearEstimate.value = false
+      }
       emit('saved', updated, messages[action])
     } else {
       operation.value = updated
@@ -78,6 +84,15 @@ async function submit(action: RepairAction) {
           <label>
             维修进度
             <textarea v-model="content" rows="3" required></textarea>
+          </label>
+          <label>
+            预计完工时间（北京时间，可选）
+            <input v-model="estimate" type="datetime-local" name="estimate" :disabled="clearEstimate" />
+            <small v-if="order.estimatedCompletionAt && !clearEstimate">留空保留当前预估。</small>
+          </label>
+          <label v-if="order.estimatedCompletionAt" class="check">
+            <input v-model="clearEstimate" type="checkbox" />
+            撤回原预估，改为待确认
           </label>
           <div class="actions"><button class="primary">追加进度</button></div>
         </form>

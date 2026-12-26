@@ -34,7 +34,7 @@ def ok(reply):
     return reply.json()
 
 
-def assigned(c, impact="NOTICE_ONLY"):
+def assigned(c, impact="NOTICE_ONLY", **assignment):
     order = write(c, "/work-orders", "alice", REPORT).json()
     order = ok(
         action(
@@ -67,7 +67,13 @@ def assigned(c, impact="NOTICE_ONLY"):
     )
     return ok(
         action(
-            c, order, "assignments", "dispatch", workerId="worker", reason="电工检修"
+            c,
+            order,
+            "assignments",
+            "dispatch",
+            workerId="worker",
+            reason="电工检修",
+            **assignment,
         )
     )
 
@@ -93,6 +99,94 @@ def finished(c, impact="NOTICE_ONLY"):
 def accept(c, order, actor="review", key=None, **fields):
     params = {"round": order["round"], "decision": "PASS", **fields}
     return action(c, order, "acceptance", actor, key=key, **params)
+
+
+def test_estimate_through_repair_and_return(env):
+    c, d, _ = env
+    staff(d)
+    target = datetime.now(CAMPUS_TIME) + timedelta(hours=6)
+    first = target.isoformat()
+    updated = (target + timedelta(hours=2)).isoformat()
+    order = assigned(c, "EMERGENCY_STOP", estimatedCompletionAt=first)
+    assert current(c, order)["estimatedCompletionAt"] == first
+    order = ok(action(c, order, "start", "worker"))
+    deadline = order["deadlineAt"]
+    assert order["estimatedCompletionAt"] == first
+
+    def progress(item, actor="worker", **fields):
+        return action(c, item, "progress", actor, content="正在检修", **fields)
+
+    assert progress(order, "second", estimatedCompletionAt=updated).status_code == 403
+    saved = ok(progress(order, key="estimate", estimatedCompletionAt=updated))
+    assert ok(progress(order, key="estimate", estimatedCompletionAt=updated)) == saved
+    assert (
+        progress(order, key="estimate", estimatedCompletionAt=first).status_code == 409
+    )
+    assert progress(order, estimatedCompletionAt=None).status_code == 409
+    saved = ok(progress(saved))
+    assert current(c, saved)["estimatedCompletionAt"] == updated
+    assert saved["deadlineAt"] == deadline and not d.release_calls
+    cleared = ok(progress(saved, estimatedCompletionAt=None))
+    assert "estimatedCompletionAt" not in current(c, cleared)
+    saved = ok(progress(cleared, estimatedCompletionAt=updated))
+    done = ok(action(c, saved, "finish", "worker", result="已检修并测试电路"))
+    assert "estimatedCompletionAt" not in done and not d.release_calls
+    returned = ok(accept(c, done, decision="RETURN", reason="仍存在安全隐患"))
+    assert returned["round"] == 2 and "estimatedCompletionAt" not in returned
+
+
+def test_estimate_time_validation_and_reassignment(env):
+    c, d, _ = env
+    staff(d)
+    target = datetime.now(CAMPUS_TIME) + timedelta(days=1)
+    order = assigned(c, estimatedCompletionAt=target.isoformat())
+
+    def reassign(**fields):
+        return action(
+            c,
+            order,
+            "assignments",
+            "dispatch",
+            workerId="second",
+            reason="换班",
+            **fields,
+        )
+
+    for value, status in [
+        ("2026-12-24T10:00:00", 422),
+        ("2099-02-30T13:00:00Z", 400),
+        ("2099-12-31T13:00:00+08:90", 422),
+        (order["createdAt"], 400),
+    ]:
+        assert reassign(estimatedCompletionAt=value).status_code == status
+    assert current(c, order)["version"] == order["version"]
+    second = ok(reassign())
+    assert "estimatedCompletionAt" not in second
+    assert second["deadlineAt"] == order["deadlineAt"]
+    working = ok(action(c, second, "start", "second"))
+    assert (
+        action(
+            c,
+            working,
+            "progress",
+            "second",
+            content="复查",
+            estimatedCompletionAt=order["createdAt"],
+        ).status_code
+        == 400
+    )
+    assert current(c, working)["version"] == working["version"]
+    updated = ok(
+        action(
+            c,
+            working,
+            "progress",
+            "second",
+            content="复查",
+            estimatedCompletionAt="2099-01-01T20:00:00Z",
+        )
+    )
+    assert updated["estimatedCompletionAt"] == "2099-01-02T04:00:00+08:00"
 
 
 def test_repair_return_and_evaluation(env):

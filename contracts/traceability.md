@@ -78,7 +78,7 @@
 | M2-R22 | 错误与隐私 | D20, M205 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M2-R23 | 工程交付要求 | M203, M208, M210 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M3-F01 | 故障上报 | D03, M301, M302 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
-| M3-F02 | 我的报修 | M303, M304 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
+| M3-F02 | [我的报修与预计完工](../docs/tasks/M3-ACCEPTANCE.md) | M303, M304, M309, M311, M312 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F03 | 调度工作台 | D01, M304–M307, M309 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F04 | 维修工作台 | D01, M304, M305, M310–M312 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
 | M3-F05 | 验收与评价 | D01, M303–M305, M313, M315, M316, M318 | [M3需求](../docs/requirements/M3-requirements.md)；共同规范及两份工作流 |
