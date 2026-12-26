@@ -32,7 +32,8 @@ def start_withdraw(db, order, actor, key, reference, target, reason, now):
     intent = json.loads(raw)
     if intent.get("kind") != "PLANNED_STOP":
         raise conflict("只能撤回计划停用")
-    plan_start = intent["effectiveAt"]
+    fact = json.loads(result) if state == "SUCCEEDED" else None
+    plan_start = fact["effectiveAt"] if fact else intent["effectiveAt"]
     if (
         order["status"] not in {"SUBMITTED", "ASSIGNED"}
         or now >= datetime.fromisoformat(plan_start)
@@ -54,8 +55,7 @@ def start_withdraw(db, order, actor, key, reference, target, reason, now):
             "UPDATE m3_resource_operations SET lease_owner=NULL,lease_until=0 WHERE d_request=?",
             (original,),
         )
-    elif state == "SUCCEEDED":
-        fact = json.loads(result)
+    elif fact:
         resource_id = entry.get("restrictionId")
         if (
             not resource_id

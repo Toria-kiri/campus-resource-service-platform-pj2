@@ -15,6 +15,15 @@ from .identity_api import Input, Key, NonEmpty, RoomId, bearer, db_path, service
 from .queries import offset, page_value
 
 router = APIRouter()
+M2_ACTIONS = {
+    "CREATE": "M2_APPLY",
+    "WITHDRAW": "M2_APPLY",
+    "FIRST_REVIEW": "M2_APPROVE_L1",
+    "REJECT_L1": "M2_APPROVE_L1",
+    "FINAL_REVIEW": "M2_APPROVE_L2",
+    "REJECT_L2": "M2_APPROVE_L2",
+    "APPROVED": "M2_APPROVE_L2",
+}
 M3_ACTIONS = {
     "M302": "M3_REPORT",
     "M308": "M3_REPORT",
@@ -29,6 +38,7 @@ M3_ACTIONS = {
     "M314": "M3_RESOURCE_CONTROL",
     "M315": "M3_RESOURCE_CONTROL",
     "M317": "M3_RESOURCE_CONTROL",
+    "M321": "M3_RESOURCE_CONTROL",
     "M319": "M3_DISPATCH",
     "M320": "M3_ACCEPT",
 }
@@ -109,7 +119,8 @@ def create(request: Request, body: AuditCreate, key: Key):
                WHERE module=? AND event_hash=?""",
             (module, binding),
         ).fetchone()
-        required = M3_ACTIONS.get(body.action, body.action)
+        actions = {"M2": M2_ACTIONS, "M3": M3_ACTIONS}.get(module, {})
+        required = actions.get(body.action, body.action)
         if (
             not proof
             or proof["room_id"] != body.roomId

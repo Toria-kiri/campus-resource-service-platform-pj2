@@ -9,7 +9,7 @@ from threading import Event, Thread
 
 import httpx
 
-from . import audit, cleanup, notifications
+from . import audit, cleanup, notifications, plan_work
 from .impact import pending_ids, process
 from .overdue import scan_due_stages
 from .store import Store, database_path
@@ -43,12 +43,17 @@ def recover(stop):
             store = Store(path)
             jobs = pending_ids(store)
             closing_orders = cleanup.pending(store)
-            if jobs or closing_orders:
+            planning = plan_work.pending(store)
+            if jobs or closing_orders or planning:
                 with httpx.Client(base_url=base, timeout=5, trust_env=False) as client:
                     for job in jobs:
                         if stop.is_set():
                             break
                         process(store, client, "Bearer " + token, job)
+                    for actor, key in planning:
+                        if stop.is_set():
+                            break
+                        plan_work.advance(store, client, "Bearer " + token, actor, key)
                     for actor, key in closing_orders:
                         if stop.is_set():
                             break

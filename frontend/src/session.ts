@@ -51,6 +51,7 @@ export async function checkRejectedLogin(token: string) {
 }
 
 export function canOpen(path:string, permissions:string[]) {
+  if (path === '#/audit') return permissions.includes('D_AUDIT_READ')
   if (path === '#/room-approval')
     return ['M2_APPLY','M2_APPROVE_L1','M2_APPROVE_L2','M2_AUDIT_READ'].some(p=>permissions.includes(p))
   if (path === '#/report')

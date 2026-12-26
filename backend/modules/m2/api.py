@@ -293,9 +293,9 @@ def withdraw(
     body: Version,
     key: Key,
 ):
-    _, person = user
+    directory, person = user
     result = flow.withdraw(
-        get_path(request), person, applicationId, key, body.model_dump()
+        get_path(request), directory, person, applicationId, key, body.model_dump()
     )
     return response_for(*result, response, request)
 

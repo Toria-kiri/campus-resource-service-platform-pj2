@@ -11,6 +11,17 @@ def source(value):
     return {"module": "M2", "businessId": identifier, "resourceKey": identifier}
 
 
+def audit_event(app_id, room, action):
+    return {
+        "businessModule": "M2",
+        "businessId": app_id,
+        "roomId": room,
+        "action": action,
+        "occurredAt": rules.now().isoformat(),
+        "correlationId": uuid4().hex,
+    }
+
+
 def create(path, directory, person, key, body):
     actor = person["userId"]
     with store.transaction(path) as db:
@@ -19,7 +30,9 @@ def create(path, directory, person, key, body):
             return store.get(db, request["application_id"])
     start, end = rules.interval(body["startAt"], body["endAt"])
     room = body["roomId"]
-    require(directory, person, "M2_APPLY", room)
+    app_id = uuid4().hex
+    event = audit_event(app_id, room, "CREATE")
+    require(directory, person, "M2_APPLY", room, event)
     preflight(directory, room, start, end, body["participantCount"])
     with store.transaction(path, write=True) as db:
         request = store.find_request(db, actor, "CREATE", "", key, body)
@@ -28,7 +41,7 @@ def create(path, directory, person, key, body):
         accepted = rules.now()
         cutoff = rules.dates(start, accepted)
         value = {
-            "applicationId": uuid4().hex,
+            "applicationId": app_id,
             "applicantId": actor,
             "roomId": room,
             "startAt": start.isoformat(),
@@ -47,7 +60,14 @@ def create(path, directory, person, key, body):
             "approvedAt": None,
         }
         store.transition(
-            db, value, "PENDING_L1", actor, "CREATE", accepted, initial=True
+            db,
+            value,
+            "PENDING_L1",
+            actor,
+            "CREATE",
+            accepted,
+            initial=True,
+            audit=event,
         )
         store.save_request(
             db, actor, "CREATE", "", key, body, value["applicationId"], accepted
@@ -55,8 +75,8 @@ def create(path, directory, person, key, body):
         return value
 
 
-def require(directory, person, permission, room):
-    if not directory.allows(person, permission, room):
+def require(directory, person, permission, room, event=None):
+    if not directory.allows(person, permission, room, event=event):
         raise rules.RuleError(403, "FORBIDDEN", "没有该教室的操作权限")
 
 
@@ -89,14 +109,22 @@ def decide(path, directory, person, app_id, key, body):
     with store.transaction(path) as db:
         value = store.get(db, app_id)
     permission = f"M2_APPROVE_L{body['stage']}"
-    require(directory, person, permission, value["roomId"])
     final = body["stage"] == 2 and body["decision"] == "APPROVE"
+    action = "FINAL_REVIEW" if final else "FIRST_REVIEW"
+    if body["decision"] == "REJECT":
+        action = f"REJECT_L{body['stage']}"
+    event = audit_event(app_id, value["roomId"], action)
+    require(directory, person, permission, value["roomId"], event)
     with store.transaction(path) as db:
         replay = store.find_request(db, actor, "DECIDE", app_id, key, body)
         if replay:
             return store.get(db, app_id), replay
         rules.check_decision(store.get(db, app_id), actor, body, rules.now())
     if final:
+        # Bind the final approver's command while their session is available.
+        # Publish this second event only on durable resource confirmation.
+        approval = audit_event(app_id, value["roomId"], "APPROVED")
+        require(directory, person, permission, value["roomId"], approval)
         preflight(
             directory,
             value["roomId"],
@@ -120,6 +148,7 @@ def decide(path, directory, person, app_id, key, body):
         if final:
             resource = {
                 "action": "create",
+                "approvalAudit": approval,
                 "payload": {
                     "source": source(value),
                     "kind": "WHOLE_ROOM",
@@ -132,25 +161,47 @@ def decide(path, directory, person, app_id, key, body):
                     ),
                 },
             }
-            store.transition(db, value, "CONFIRMING", actor, "FINAL_REVIEW", clock)
+            store.transition(
+                db, value, "CONFIRMING", actor, "FINAL_REVIEW", clock, audit=event
+            )
         elif body["decision"] == "REJECT":
             store.transition(
-                db, value, "REJECTED", actor, "REJECT", clock, notice="APPROVAL_RESULT"
+                db,
+                value,
+                "REJECTED",
+                actor,
+                "REJECT",
+                clock,
+                audit=event,
+                notice="APPROVAL_RESULT",
             )
         else:
             value["currentStage"] = 2
             value["deadlineAt"] = rules.deadline(
                 clock, rules.local(value["finalizeBefore"])
             ).isoformat()
-            store.transition(db, value, "PENDING_L2", actor, "FIRST_REVIEW", clock)
+            store.transition(
+                db, value, "PENDING_L2", actor, "FIRST_REVIEW", clock, audit=event
+            )
         request = store.save_request(
             db, actor, "DECIDE", app_id, key, body, app_id, clock, resource
         )
         return value, request
 
 
-def withdraw(path, person, app_id, key, body):
+def withdraw(path, directory, person, app_id, key, body):
     actor = person["userId"]
+    with store.transaction(path) as db:
+        value = store.get(db, app_id)
+        if value["applicantId"] != actor:
+            raise rules.RuleError(404, "NOT_FOUND", "申请不存在或不可见")
+        replay = store.find_request(db, actor, "WITHDRAW", app_id, key, body)
+        if replay:
+            return value, replay
+    event = audit_event(app_id, value["roomId"], "WITHDRAW")
+    # Ownership still permits withdrawal after the application grant is revoked.
+    if not directory.allows(person, "M2_APPLY", value["roomId"], event=event):
+        event = None
     with store.transaction(path, write=True) as db:
         value = store.get(db, app_id)
         if value["applicantId"] != actor:
@@ -173,6 +224,7 @@ def withdraw(path, person, app_id, key, body):
                 )
             resource = {
                 "action": "release",
+                "withdrawAudit": event,
                 "claimId": value["claimId"],
                 "payload": {
                     "source": source(value),
@@ -185,7 +237,9 @@ def withdraw(path, person, app_id, key, body):
             value["deadlineAt"]
         ):
             value["cancelReason"] = "申请人撤销"
-            store.transition(db, value, "WITHDRAWN", actor, "WITHDRAW", clock)
+            store.transition(
+                db, value, "WITHDRAWN", actor, "WITHDRAW", clock, audit=event
+            )
         else:
             raise rules.RuleError(409, "STATE_CONFLICT", "当前阶段无法撤销")
         request = store.save_request(

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from . import audit, correction, notifications
+from . import audit, correction, notifications, plan_work
 from .cleanup import start_cleanup
 from .dispatch import conflict, transition
 from .models import ApiError, Report, not_found
@@ -39,6 +39,7 @@ def migrate(path: Path):
             "m3_006_overdue_scan.sql",
             "m3_007_repair_mail.sql",
             "m3_008_public_audit.sql",
+            "m3_009_planned_work.sql",
         ):
             if db.execute(
                 "SELECT 1 FROM m3_migrations WHERE name=?", (name,)
@@ -224,6 +225,18 @@ class Store:
         with closing(self.connect()) as db:
             return correction.evidence(db, order)
 
+    def termination_reason(self, order):
+        operation = {"REJECTED": "M307", "CANCELLED": "M308"}.get(order["status"])
+        if not operation:
+            return None
+        with closing(self.connect()) as db:
+            row = db.execute(
+                """SELECT json_extract(command, '$.reason') FROM m3_dispatch_events
+                   WHERE order_id=? AND version=? AND operation=?""",
+                (order["workOrderId"], order["version"], operation),
+            ).fetchone()
+        return row[0] if row else None
+
     def detail(self, order_id):
         with closing(self.connect()) as db:
             row = db.execute(
@@ -257,6 +270,8 @@ class Store:
             order = json.loads(row[0])
             if order["version"] != command.expectedVersion:
                 raise ApiError(409, "VERSION_CONFLICT", "工单版本已更新，请刷新")
+            if plan_work.pending_on(db, order_id):
+                raise conflict("已有在途计划操作，请先核实原请求")
             assessment = db.execute(
                 "SELECT command FROM m3_dispatch_events WHERE order_id=? AND operation='M306' ORDER BY version DESC LIMIT 1",
                 (order_id,),

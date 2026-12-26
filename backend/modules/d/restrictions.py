@@ -39,6 +39,28 @@ class Release(Input):
     delegation: Delegation
 
 
+class PlanChange(Input):
+    source: Source
+    expectedRevision: int = Field(ge=1)
+    delegation: Delegation
+
+
+class PlanTarget(Input):
+    restrictionId: NonEmpty
+    source: Source
+    expectedRevision: int = Field(ge=1)
+
+
+class PlanStart(PlanChange):
+    otherPlans: list[PlanTarget] = Field(default_factory=list)
+
+
+class Reschedule(PlanChange):
+    effectiveAt: Stamp
+    endAt: Stamp
+    publicReason: NonEmpty
+
+
 class Version(Input):
     expectedVersion: int = Field(ge=1)
 
@@ -52,8 +74,7 @@ def require_m3(request, source=None):
         raise identity.forbidden()
 
 
-def permission(db, delegation, room):
-    action = "M3_RESOURCE_CONTROL"
+def permission(db, delegation, room, action="M3_RESOURCE_CONTROL"):
     actor = identity.delegated_access(
         db, "M3", delegation.actorId, action, room, delegation.authorizationRef
     )
@@ -97,6 +118,9 @@ def restriction(row):
         value["coordinationId"] = row["coordination_id"]
     if row["seat_id"]:
         value["seatId"] = row["seat_id"]
+    if row["started_at"]:
+        value["startedAt"] = row["started_at"]
+        value["plannedEndAt"] = row["planned_end_at"]
     return value
 
 
@@ -107,6 +131,24 @@ def unique_source(db, key):
         (key, key),
     ).fetchone():
         raise identity.conflict()
+
+
+def check_plan_conflicts(db, room, seat, start, end=None):
+    if db.execute(
+        """SELECT 1 FROM d_claims WHERE room_id=? AND status='ACTIVE'
+        AND (kind='WHOLE_ROOM' OR ? IS NULL OR seat_id=?)
+        AND julianday(ends_at)>julianday(?)
+        AND (? IS NULL OR julianday(starts_at)<julianday(?))""",
+        (
+            room,
+            seat,
+            seat,
+            start.isoformat(),
+            end.isoformat() if end else None,
+            end.isoformat() if end else None,
+        ),
+    ).fetchone():
+        problem(409, "PLAN_CONFLICT", "施工影响范围与已有预约重叠")
 
 
 def establish(db, b):
@@ -129,18 +171,7 @@ def establish(db, b):
     if b.kind == "PLANNED_STOP":
         if not b.endAt or not clock < b.effectiveAt < b.endAt:
             problem(422, "VALIDATION_ERROR", "计划须为未来有效区间")
-        if db.execute(
-            """SELECT 1 FROM d_claims WHERE room_id=? AND status='ACTIVE'
-            AND (? IS NULL OR seat_id=?) AND julianday(starts_at)<julianday(?) AND julianday(ends_at)>julianday(?)""",
-            (
-                b.roomId,
-                b.seatId,
-                b.seatId,
-                b.endAt.isoformat(),
-                b.effectiveAt.isoformat(),
-            ),
-        ).fetchone():
-            problem(409, "PLAN_CONFLICT", "计划与已有预约重叠")
+        check_plan_conflicts(db, b.roomId, b.seatId, b.effectiveAt, b.endAt)
     else:
         if b.endAt or b.effectiveAt > clock:
             problem(422, "VALIDATION_ERROR", "紧急停用需已生效且没有结束时间")
@@ -194,7 +225,8 @@ def read(request: Request, restrictionId: str):
 
 def finish(db, row, when, ref):
     emergency = row["kind"] == "EMERGENCY_STOP"
-    if when > now() or (emergency and when <= datetime.fromisoformat(row["starts_at"])):
+    started = row["started_at"] or (row["starts_at"] if emergency else None)
+    if when > now() or (started and when <= datetime.fromisoformat(started)):
         problem(422, "VALIDATION_ERROR", "恢复时间无效")
     cid = str(uuid4()) if emergency else None
     rid = row["restriction_id"]
@@ -229,6 +261,109 @@ def release(request: Request, restrictionId: str, body: Release, key: Key):
             return finish(db, row, body.releasedAt, body.recoveryRef)
 
         return record(db, key, "D12", body, apply, restrictionId)
+
+
+def unopened_plan(db, restriction_id, body, action):
+    row = get(db, restriction_id)
+    if restriction(row)["source"] != body.source.model_dump():
+        raise identity.forbidden()
+    permission(db, body.delegation, row["room_id"], action)
+    if row["revision"] != body.expectedRevision:
+        problem(409, "VERSION_CONFLICT", "限制版本已变化")
+    if row["kind"] != "PLANNED_STOP" or row["released_at"] or row["started_at"]:
+        problem(409, "STATE_CONFLICT", "只能操作尚未开工的有效计划")
+    return row
+
+
+@router.post("/restrictions/{restrictionId}/start", operation_id="D50")
+def start_plan(request: Request, restrictionId: str, body: PlanStart, key: Key):
+    require_m3(request, body.source)
+    with identity.transaction(request.app.state.settings.d_database, write=True) as db:
+
+        def apply():
+            primary = unopened_plan(db, restrictionId, body, "M3_WORK")
+            rows = [primary]
+            ids = {restrictionId}
+            for target in body.otherPlans:
+                if (
+                    target.restrictionId in ids
+                    or target.source.module != "M3"
+                    or target.source.businessId != body.source.businessId
+                ):
+                    problem(409, "STATE_CONFLICT", "施工来源必须属于同一工单且不得重复")
+                row = unopened_plan(
+                    db,
+                    target.restrictionId,
+                    PlanChange(
+                        source=target.source,
+                        expectedRevision=target.expectedRevision,
+                        delegation=body.delegation,
+                    ),
+                    "M3_WORK",
+                )
+                if row["room_id"] != primary["room_id"]:
+                    raise identity.forbidden()
+                ids.add(target.restrictionId)
+                rows.append(row)
+            clock = now()
+            for row in rows:
+                if not (
+                    datetime.fromisoformat(row["starts_at"])
+                    <= clock
+                    < datetime.fromisoformat(row["ends_at"])
+                ):
+                    problem(409, "STATE_CONFLICT", "仅能在获准施工窗口内开工")
+                check_plan_conflicts(db, row["room_id"], row["seat_id"], clock)
+            # Every source is validated before any source gets an indefinite hold.
+            facts = []
+            for row in rows:
+                rid = row["restriction_id"]
+                db.execute(
+                    """UPDATE d_restrictions SET planned_end_at=ends_at, ends_at='',
+                    started_at=?, revision=revision+1 WHERE restriction_id=?""",
+                    (clock.isoformat(), rid),
+                )
+                facts.append(restriction(get(db, rid)))
+            result = facts[0]
+            if len(facts) > 1:
+                result["otherRestrictions"] = facts[1:]
+            return result
+
+        return record(db, key, "D50", body, apply, restrictionId)
+
+
+@router.post("/restrictions/{restrictionId}/reschedule", operation_id="D51")
+def reschedule_plan(request: Request, restrictionId: str, body: Reschedule, key: Key):
+    require_m3(request, body.source)
+    with identity.transaction(request.app.state.settings.d_database, write=True) as db:
+
+        def apply():
+            row = unopened_plan(db, restrictionId, body, "M3_RESOURCE_CONTROL")
+            clock = now()
+            if (
+                datetime.fromisoformat(row["starts_at"])
+                <= clock
+                < datetime.fromisoformat(row["ends_at"])
+            ):
+                problem(409, "STATE_CONFLICT", "生效窗口不能通过改期解除")
+            if not clock < body.effectiveAt < body.endAt:
+                problem(422, "VALIDATION_ERROR", "请指定尚未开始的有效计划区间")
+            check_plan_conflicts(
+                db, row["room_id"], row["seat_id"], body.effectiveAt, body.endAt
+            )
+            db.execute(
+                """UPDATE d_restrictions SET starts_at=?, ends_at=?,
+                public_reason=?, revision=revision+1 WHERE restriction_id=?""",
+                (
+                    body.effectiveAt.isoformat(),
+                    body.endAt.isoformat(),
+                    body.publicReason,
+                    restrictionId,
+                ),
+            )
+            return restriction(get(db, restrictionId))
+
+        return record(db, key, "D51", body, apply, restrictionId)
 
 
 def notice(db, nid):

@@ -1,4 +1,4 @@
-"""M3-T37: recover a real D release after the M3 process is replaced."""
+"""Recover a real D start or release after the M3 process is replaced."""
 
 import multiprocessing
 import os
@@ -15,6 +15,7 @@ from fastapi import FastAPI, Request, Response
 
 from backend.modules.m3.main import app as m3_app
 from tests.course_demo import M1, D, checked, lab
+from tests.demo_clock import DemoClock
 from tests.test_m2_http import bearer, eventually, network, write
 
 
@@ -243,3 +244,171 @@ def test_lost_release_recovers_after_m3_process_restart(tmp_path, monkeypatch):
                     == completed
                 )
                 assert available()
+
+
+def test_lost_planned_start_recovers_after_restart_and_midnight(tmp_path, monkeypatch):
+    monkeypatch.setenv("M3_P1_PLANNED_WORK", "1")
+    clock = DemoClock()
+    window_day = clock.now().date() + timedelta(days=1)
+    next_day = window_day + timedelta(days=1)
+    with lab(tmp_path, secrets.token_urlsafe(16), clock=clock, start_m3=False) as (
+        clients,
+        tokens,
+    ):
+        d, m1 = clients["d"], clients["m1"]
+        student = bearer(tokens["learner"])
+        technician = bearer(tokens["technician"])
+        worker = checked(d.get(D + "/context", headers=technician))["userId"]
+        root = "/api/v1/m3/work-orders"
+        restriction_root = "/service/v1/d/restrictions"
+        service = bearer(os.environ["M3_D_SERVICE_TOKEN"])
+        start_receipts = []
+        allow_receipt = Event()
+        proxy = FastAPI()
+
+        @proxy.api_route("/{path:path}", methods=["GET", "POST", "PUT"])
+        async def forward(request: Request):
+            async with httpx.AsyncClient(
+                base_url=d.base_url, timeout=4, trust_env=False
+            ) as client:
+                reply = await client.request(
+                    request.method,
+                    request.url.path,
+                    params=request.query_params,
+                    headers={
+                        key: value
+                        for key, value in request.headers.items()
+                        if key not in {"host", "connection", "content-length"}
+                    },
+                    content=await request.body(),
+                )
+            if request.method == "POST" and request.url.path.endswith("/start"):
+                start_receipts.append((request.headers["Idempotency-Key"], reply))
+                if not allow_receipt.is_set():
+                    return Response(status_code=503)
+            return Response(
+                content=reply.content,
+                status_code=reply.status_code,
+                media_type=reply.headers.get("Content-Type"),
+            )
+
+        def jump(target):
+            with clock.lock:
+                clock.change(
+                    dict(action="jump", target=target, revision=clock.revision)
+                )
+
+        position = dict(roomId="101", seatId="10115")
+        slot = dict(
+            **position,
+            startAt=f"{next_day}T10:00:00+08:00",
+            endAt=f"{next_day}T11:00:00+08:00",
+        )
+
+        def available():
+            return checked(m1.get(M1 + "/availability", params=slot, headers=student))[
+                "available"
+            ]
+
+        initial_start = f"{window_day}T22:00:00+08:00"
+        initial_end = f"{window_day}T23:00:00+08:00"
+        with network(proxy) as link:
+            monkeypatch.setenv("M3_D_BASE_URL", str(link.base_url).rstrip("/"))
+            with m3_process() as (m3, first_pid):
+                order = checked(
+                    write(
+                        m3,
+                        root,
+                        tokens["learner"],
+                        "report",
+                        dict(
+                            **position,
+                            category="ELECTRICAL",
+                            title="晚间计划更换电源面板",
+                            description="可正常使用，预定窗口内更换电源面板。",
+                            suspectedSafetyIssue=False,
+                        ),
+                    ),
+                    201,
+                )
+                detail = root + "/" + order["workOrderId"]
+
+                def action(actor, route, **body):
+                    return write(
+                        m3,
+                        detail + "/" + route,
+                        tokens[actor],
+                        route,
+                        dict(expectedVersion=order["version"], **body),
+                    )
+
+                order = checked(
+                    action(
+                        "repair",
+                        "resource-impact",
+                        impact="PLANNED_STOP",
+                        scope="SEAT",
+                        seatId=position["seatId"],
+                        plannedStartAt=initial_start,
+                        plannedEndAt=initial_end,
+                        publicReason="晚间计划更换电源面板",
+                    )
+                )
+                order = checked(
+                    action(
+                        "dispatcher",
+                        "assessment",
+                        valid=True,
+                        urgency="NORMAL",
+                        reason="确认施工",
+                    )
+                )
+                order = checked(
+                    action(
+                        "dispatcher",
+                        "assignments",
+                        workerId=worker,
+                        reason="安排值班维修",
+                    )
+                )
+                assert available()
+                jump(f"{window_day}T22:00:00")
+                launch = action("technician", "start")
+                assert checked(launch, 202)["status"] == "RESULT_UNKNOWN"
+                status_url = launch.headers["Location"]
+                pending = checked(m3.get(detail, headers=student))
+                assert pending["status"] == "ASSIGNED"
+                original_key, original_reply = start_receipts[0]
+                original = checked(original_reply)
+                assert original["startedAt"] == initial_start
+                assert original["plannedEndAt"] == initial_end
+                assert original["endAt"] is None
+                assert not available()
+
+            jump(f"{next_day}T00:01:00")
+            assert not available()
+            assert (
+                write(
+                    m1, M1 + "/reservations", tokens["learner"], "new-slot", slot
+                ).status_code
+                == 409
+            )
+            with m3_process() as (m3, second_pid):
+                assert second_pid != first_pid
+                assert checked(m3.get(detail, headers=student))["status"] == "ASSIGNED"
+                assert checked(m3.get(status_url, headers=technician))["status"] in {
+                    "IN_FLIGHT",
+                    "RESULT_UNKNOWN",
+                }
+                allow_receipt.set()
+                eventually(lambda: m3.get(status_url, headers=technician), "SUCCEEDED")
+                recovered = checked(m3.get(detail, headers=student))
+                assert recovered["status"] == "IN_PROGRESS"
+                assert recovered["resourceSync"][0]["plan"] == dict(
+                    startAt=initial_start, endAt=initial_end, startedAt=initial_start
+                )
+                assert len(start_receipts) >= 2
+                assert {key for key, _ in start_receipts} == {original_key}
+                d_url = restriction_root + "/" + original["restrictionId"]
+                assert checked(d.get(d_url, headers=service)) == original
+                assert not available()

@@ -941,6 +941,50 @@
     "async_": false
   },
   {
+    "module": "D",
+    "id": "D50",
+    "method": "post",
+    "path": "/service/v1/d/restrictions/{restrictionId}/start",
+    "title": "确认计划开工并持续阻断",
+    "requirements": [
+      "M3-R17",
+      "M3-R22",
+      "D-R03"
+    ],
+    "permission": "信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口",
+    "body": "PlanStart",
+    "result": "PlanStartResult",
+    "audience": "SERVICE",
+    "blockers": [],
+    "phase": "P1",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "D 原子检查同工单全部选定来源的批准窗口、版本与后续预约。存在冲突时保留原计划与预约；成功后持续阻断至安全恢复。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D51",
+    "method": "post",
+    "path": "/service/v1/d/restrictions/{restrictionId}/reschedule",
+    "title": "原子改期未开工且不在生效窗口的计划",
+    "requirements": [
+      "M3-R17",
+      "M3-R22",
+      "D-R03"
+    ],
+    "permission": "信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口",
+    "body": "PlanReschedule",
+    "result": "Restriction",
+    "audience": "SERVICE",
+    "blockers": [],
+    "phase": "P1",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。",
+    "async_": false
+  },
+  {
     "module": "M1",
     "id": "M101",
     "method": "get",
@@ -1859,7 +1903,7 @@
     "requirements": [
       "M3-R08"
     ],
-    "permission": "当前维修人；需停用须已确认阻断；计划开工P0禁用",
+    "permission": "当前维修人；需停用须已确认阻断；计划开工仅 P1 草稿开关启用",
     "body": "VersionCommand",
     "result": "WorkOrder",
     "audience": "USER",
@@ -1867,8 +1911,8 @@
     "phase": "P0",
     "implementationOwner": "M3",
     "query": [],
-    "notes": "开始当前普通/紧急维修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
-    "async_": false
+    "notes": "P0 开始当前普通或紧急维修。P1 计划开工须获 D 确认，响应未知可通过 M318 查询，D 确认后工单才进入维修中。",
+    "async_": true
   },
   {
     "module": "M3",
@@ -2080,5 +2124,26 @@
     "query": [],
     "notes": "记录核实依据。通过后仍须 M315 安全确认，拒绝则保留停用并恢复调度。新增隐患使旧核实失效。",
     "async_": false
+  },
+  {
+    "module": "M3",
+    "id": "M321",
+    "method": "post",
+    "path": "/api/v1/m3/work-orders/{workOrderId}/planned-restrictions/{restrictionId}/reschedule",
+    "title": "申请计划施工改期",
+    "requirements": [
+      "M3-R17",
+      "M3-R22"
+    ],
+    "permission": "本教室 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用",
+    "body": "PlanRescheduleCommand",
+    "result": "WorkOrder",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P1",
+    "implementationOwner": "M3",
+    "query": [],
+    "notes": "按版本改期同一来源，D 确认前保留原窗口。响应未知可通过 M318 查询。",
+    "async_": true
   }
 ]

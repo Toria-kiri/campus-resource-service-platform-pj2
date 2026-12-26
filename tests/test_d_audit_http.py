@@ -12,7 +12,7 @@ import pytest
 
 from backend.runtime.delegation import audit_key, reference
 from database.migrate import D_MIGRATIONS, migrate
-from tests.course_demo import ROOMS, D, checked, lab
+from tests.course_demo import ROOMS, D, approve, checked, lab
 from tests.test_m2_http import bearer, write
 
 POST = "/service/v1/d/audit-events"
@@ -286,6 +286,80 @@ def test_m3_real_handoff_no_raw_report_or_replayed_events(campus, tmp_path):
     }
 
 
+def test_m2_audit_through_approval_and_legacy_backlog(campus, tmp_path):
+    clients, tokens, _ = campus
+    d = clients["d"]
+    with closing(sqlite3.connect(tmp_path / "m2.sqlite3")) as db, db:
+        db.executemany(
+            "INSERT INTO m2_mail_audit_outbox VALUES (?, 'audit-events', '{}')",
+            [(str(i),) for i in range(50)],
+        )
+    url, body = approve(clients["m2"], tokens)
+    app_id = url.split("/")[-1]
+    expected = {
+        "CREATE": "learner",
+        "FIRST_REVIEW": "first",
+        "FINAL_REVIEW": "final",
+        "APPROVED": "final",
+    }
+    deadline = time.monotonic() + 20
+    while True:
+        page = checked(
+            d.get(
+                GET,
+                headers=bearer(tokens["auditor"]),
+                params={"roomId": body["roomId"]},
+            )
+        )
+        events = [r for r in page["items"] if r["businessId"] == app_id]
+        if len(events) >= 4:
+            break
+        assert time.monotonic() < deadline, events
+        time.sleep(0.25)
+    assert len(events) == 4
+    assert {r["action"] for r in events} == set(expected)
+    assert body["purpose"] not in str(events)
+    with closing(sqlite3.connect(tmp_path / "d.sqlite3")) as db:
+        rows = db.execute(
+            "SELECT actor_id,record FROM d_audit_events WHERE module='M2'"
+        ).fetchall()
+    assert {json.loads(r)["action"]: uid for uid, r in rows} == {
+        action: actor(d, tokens[name]) for action, name in expected.items()
+    }
+    with closing(sqlite3.connect(tmp_path / "m2.sqlite3")) as db:
+        assert (
+            db.execute(
+                "SELECT count(*) FROM m2_mail_audit_outbox WHERE endpoint='audit-events'"
+            ).fetchone()[0]
+            == 50
+        )
+
+
+def test_m2_cannot_use_applicant_proof_for_approval(campus):
+    clients, tokens, _ = campus
+    d = clients["d"]
+    user = tokens["learner"]
+    uid = actor(d, user)
+    service = os.environ["M2_D_SERVICE_TOKEN"]
+    event = dict(
+        businessModule="M2",
+        businessId="example",
+        roomId="202",
+        action="APPROVED",
+        occurredAt="2026-12-17T13:30:00+08:00",
+        correlationId="event-1",
+    )
+    binding = audit_key(event)
+    proof = reference(user, "M2", uid, "M2_APPLY", "202", audit_binding=binding)
+    request = dict(
+        action="M2_APPLY",
+        roomId="202",
+        delegation=dict(actorId=uid, authorizationRef=proof),
+    )
+    assert checked(write(d, CHECK, service, binding, request))["allowed"]
+    assert write(d, POST, service, "wrong-action", event).status_code == 403
+
+
 def test_audit_upgrade_preserves_previous_records(tmp_path):
     path = tmp_path / "old.sqlite3"
     migrate(path, names=D_MIGRATIONS[:8])
@@ -294,7 +368,7 @@ def test_audit_upgrade_preserves_previous_records(tmp_path):
             """INSERT INTO d_notifications VALUES
             ('prior','M3','old','digest','ACCEPTED',1,'2026-12-17T12:00:00Z')"""
         )
-    assert migrate(path) == ["d_009_audit.sql"]
+    assert migrate(path) == ["d_009_audit.sql", "d_010_planned_work.sql"]
     assert not migrate(path)
     with closing(sqlite3.connect(path)) as db:
         assert db.execute(

@@ -22,7 +22,7 @@ export function impactChoices(order: Order) {
   if (passed(order)) return ['EMERGENCY_STOP'] as Impact[]
   return kinds.slice(Math.max(0, kinds.indexOf(order.impact as Impact)))
 }
-function campusTimestamp(value: string) {
+export function campusTimestamp(value: string) {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?$/.test(value))
     throw new Error('请填写完整的校园日期和时间。')
   return value + (value.length === 16 ? ':00' : '') + '+08:00'

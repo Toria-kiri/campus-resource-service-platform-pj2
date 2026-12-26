@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 
-from backend.runtime.delegation import reference
+from backend.runtime.delegation import audit_key, reference
 
 from .rules import RuleError, local
 
@@ -67,24 +67,27 @@ class Directory:
             raise unavailable()
         return result
 
-    def delegation(self, actor, permission, room):
+    def delegation(self, actor, permission, room, *, binding=None):
         return {
             "actorId": actor,
             "authorizationRef": reference(
-                self.user_token, "M2", actor, permission, room
+                self.user_token, "M2", actor, permission, room, audit_binding=binding
             ),
         }
 
-    def allows(self, person, permission, room):
+    def allows(self, person, permission, room, *, event=None):
         if permission not in person["permissions"] or room not in person["roomScopes"]:
             return False
+        binding = audit_key(event) if event is not None else None
         response = self.call(
             "POST",
             "/service/v1/d/authorization-checks",
             service=True,
-            key=uuid4().hex,
+            key=binding or uuid4().hex,
             json={
-                "delegation": self.delegation(person["userId"], permission, room),
+                "delegation": self.delegation(
+                    person["userId"], permission, room, binding=binding
+                ),
                 "action": permission,
                 "roomId": room,
             },
