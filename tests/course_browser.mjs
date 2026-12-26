@@ -231,6 +231,11 @@ async function courseDemo() {
   await wait("!sessionStorage.getItem('campus.login')")
   console.log('Shared login, refresh, switch, access denial, return and logout OK')
 
+  await singleSeatRepair()
+}
+
+async function singleSeatRepair() {
+  await has('登录校园账号')
   await repairRound({
     room: '101',
     seat: '10115',
@@ -346,19 +351,47 @@ async function repairRound({room, seat, reportTitle, description, reason, afterS
   await openAs('dispatcher','dispatch')
   await set('aside select:has(option[value="assignments"])','assignments')
   await set('aside input[placeholder="输入目标维修人编号"]',process.env.DEMO_REPAIR_WORKER)
+  // The demo clock may have jumped to another month. Use its local calendar.
+  const localEstimate = hours => new Date(Date.parse(stopTime.replace(' ', 'T') + 'Z')
+    + hours * 3600000).toISOString().slice(0, 16)
+  const checkEstimate = hours => wait(`document.querySelector('.estimate time')?.dateTime===${JSON.stringify(localEstimate(hours)+':00+08:00')}`)
+  await set('aside input[name=estimate]',localEstimate(1))
   await set('aside textarea','安排维修人员现场检修')
   await button('确认派单')
   await orderStatus('已派单')
+  await checkEstimate(1)
 
   await openAs('technician','work')
   await button('开始维修')
   await orderStatus('维修中')
+  await checkEstimate(1)
+  await set('aside input[name=estimate]',localEstimate(2))
   await set('aside form:first-of-type textarea','已断电拆除原面板')
   await button('追加进度')
   await has('已断电拆除原面板')
+  await checkEstimate(2)
+  await openAs('learner','my')
+  await width(390)
+  await checkEstimate(2)
+  await has('恢复开放须另行确认安全')
+  await fit()
+  await width(1140)
+  if (seat) {
+    await button('时间控制')
+    await set('.demo input[type=datetime-local]',localEstimate(2)+':01')
+    await button('跳到指定时间')
+    await has('已过预估时间，等待更新')
+    await button('收起面板')
+    await button('刷新详情')
+    await orderStatus('维修中')
+    await has('停用限制已建立')
+  }
+  await openAs('technician','work')
   await set('aside form:nth-of-type(2) textarea','已更换面板并检查绝缘')
   await button('提交完工')
   await orderStatus('待验收')
+  await wait("!document.querySelector('.estimate')")
+  console.log('M3 dispatch and updated estimates, mobile reporter view and finish OK')
 
   await openAs('reviewer','acceptance')
   await button('提交验收通过')
@@ -461,6 +494,7 @@ async function crossRepair() {
 }
 
 if (process.env.DEMO_CROSS_REPAIR === '1') await crossRepair()
+else if (process.env.DEMO_M3_ONLY === '1') await singleSeatRepair()
 else await courseDemo()
 await rpc('Browser.close',{})
 ws.close()

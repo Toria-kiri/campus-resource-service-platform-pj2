@@ -219,6 +219,10 @@ def main():
             return
         print("D、M1、M2、M3 分别使用 8000 至 8003。")
         print("账号", " / ".join(tokens), "临时演示口令", password)
+        worker = checked(
+            clients["d"].get(D + "/context", headers=bearer(tokens["technician"]))
+        )
+        print("派单时填写的维修人编号", worker["userId"])
         print("时间控制口令", clock.secret)
         input("另开终端启动前端。按回车关闭四个服务并清理临时数据。")
 

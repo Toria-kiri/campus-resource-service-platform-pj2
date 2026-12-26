@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { orderPath, writeOrder, type Order } from './api'
+import { campusTimestamp } from './impact'
 import { availableActions } from './dispatch'
 const props = defineProps<{ order: Order }>()
 const emit = defineEmits<{ saved: [order: Order, message: string]; pending: [value: boolean] }>()
@@ -11,6 +12,7 @@ const valid = ref('true'),
   reason = ref(''),
   worker = ref(''),
   handover = ref(''),
+  estimate = ref(''),
   busy = ref(false),
   error = ref('')
 const assignLabel = computed(() => (props.order.status === 'SUBMITTED' ? '派单' : '改派'))
@@ -23,6 +25,7 @@ function change(event: Event) {
   const action = actions.value.find((candidate) => candidate === value)
   if (action) {
     mode.value = action
+    estimate.value = ''
     reason.value = ''
     error.value = ''
   }
@@ -40,6 +43,7 @@ async function submit() {
     payload = {
       ...common,
       workerId: worker.value.trim(),
+      ...(estimate.value ? { estimatedCompletionAt: campusTimestamp(estimate.value) } : {}),
       ...(props.order.status === 'IN_PROGRESS' ? { handoverNote: handover.value.trim() } : {}),
     }
   } else payload = common
@@ -95,6 +99,11 @@ async function submit() {
           <label>
             维修人编号
             <input v-model="worker" required autocomplete="off" placeholder="输入目标维修人编号" />
+          </label>
+          <label>
+            预计完工时间（北京时间，可选）
+            <input v-model="estimate" type="datetime-local" name="estimate" />
+            <small v-if="order.estimatedCompletionAt">改派后如未填写，将清除原预估。</small>
           </label>
           <label v-if="order.status === 'IN_PROGRESS'">
             交接说明

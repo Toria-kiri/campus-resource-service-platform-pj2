@@ -42,7 +42,11 @@ def wait_for(process, read):
 
 def main():
     parser = argparse.ArgumentParser(description="本机四服务 Edge 验收")
-    parser.add_argument(
+    scenarios = parser.add_mutually_exclusive_group()
+    scenarios.add_argument(
+        "--m3-only", action="store_true", help="只跑单座报修、预估更新及审计"
+    )
+    scenarios.add_argument(
         "--cross-repair", action="store_true", help="验证整室维修停用联动"
     )
     args = parser.parse_args()
@@ -118,6 +122,7 @@ def main():
                         DEMO_KEY=clock.secret,
                         DEMO_PORT=port,
                         DEMO_REPAIR_WORKER=worker,
+                        DEMO_M3_ONLY="1" if args.m3_only else "0",
                         DEMO_CROSS_REPAIR="1" if args.cross_repair else "0",
                     ),
                     check=True,

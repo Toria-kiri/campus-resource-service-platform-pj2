@@ -148,8 +148,19 @@ async function cancel() {
     saving.value = false
   }
 }
-onMounted(load)
-onUnmounted(() => controller?.abort())
+const clock = ref(businessNow())
+const syncClock = () => { clock.value = businessNow() }
+let timer: number
+onMounted(() => {
+  window.addEventListener('demo-change', syncClock)
+  timer = window.setInterval(syncClock, 30000)
+  void load()
+})
+onUnmounted(() => {
+  controller?.abort()
+  window.removeEventListener('demo-change', syncClock)
+  window.clearInterval(timer)
+})
 </script>
 <template>
   <p>
@@ -201,6 +212,17 @@ onUnmounted(() => controller?.abort())
           <dd>{{ order.urgency === 'URGENT' ? '紧急' : '普通' }}</dd>
           <dt>当前维修人</dt>
           <dd>{{ order.workerId || '待分配' }}</dd>
+        </template>
+        <template v-if="['SUBMITTED', 'ASSIGNED', 'IN_PROGRESS'].includes(order.status)">
+          <dt>预计完工</dt>
+          <dd class="estimate">
+            <template v-if="order.estimatedCompletionAt">
+              <time :datetime="order.estimatedCompletionAt">{{ formatTime(order.estimatedCompletionAt) }}</time>
+              <small v-if="Date.parse(order.estimatedCompletionAt) <= clock">已过预估时间，等待更新</small>
+              <small v-else-if="hasStop(order)">恢复开放须另行确认安全</small>
+            </template>
+            <span v-else>待确认</span>
+          </dd>
         </template>
         <template v-if="order.deadlineAt">
           <dt>阶段截止</dt>
@@ -368,3 +390,7 @@ onUnmounted(() => controller?.abort())
     </aside>
   </div>
 </template>
+
+<style scoped>
+.estimate small { display: block; }
+</style>

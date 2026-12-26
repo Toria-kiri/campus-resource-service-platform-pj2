@@ -2573,6 +2573,10 @@
       "Assignment": {
         "type": "object",
         "properties": {
+          "estimatedCompletionAt": {
+            "$ref": "#/components/schemas/NullableTimestamp",
+            "description": "预计完工时间，须晚于服务端受理时间。改派时未填或传 null 清除旧预估。"
+          },
           "expectedVersion": {
             "$ref": "#/components/schemas/Version"
           },
@@ -2599,6 +2603,10 @@
       "ProgressCommand": {
         "type": "object",
         "properties": {
+          "estimatedCompletionAt": {
+            "$ref": "#/components/schemas/NullableTimestamp",
+            "description": "预计完工时间，须晚于服务端受理时间。省略保留当前预估，null 撤回。"
+          },
           "expectedVersion": {
             "$ref": "#/components/schemas/Version"
           },
@@ -3035,6 +3043,10 @@
       "WorkOrder": {
         "type": "object",
         "properties": {
+          "estimatedCompletionAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "本轮预计完工时间，仅已派单或维修中且已填报时返回。与阶段截止、停用窗口和安全恢复独立。"
+          },
           "workOrderId": {
             "$ref": "#/components/schemas/Id"
           },
