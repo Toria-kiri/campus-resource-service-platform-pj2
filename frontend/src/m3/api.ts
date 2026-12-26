@@ -79,6 +79,7 @@ export interface Order {
   category: Report['category']
   title: string
   description?: string
+  terminationReason?: string
   suspectedSafetyIssue?: boolean
   status: keyof typeof statuses
   phase: keyof typeof phases

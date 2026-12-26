@@ -74,6 +74,7 @@ def close(directory, value, request_id):
 
 def save_candidate(path, row, value, claim):
     """Persist a local approval candidate before proving it survived the commit."""
+    approval = json.loads(row["resource_command"]).get("approvalAudit")
     request_id = row["request_id"]
     cutoff = rules.local(value["finalizeBefore"])
     if (
@@ -94,7 +95,13 @@ def save_candidate(path, row, value, claim):
         db.execute(
             "UPDATE m2_requests SET resource_command=? WHERE request_id=?",
             (
-                store.encode({"action": "approval_candidate", "claim": claim}),
+                store.encode(
+                    {
+                        "action": "approval_candidate",
+                        "claim": claim,
+                        "approvalAudit": approval,
+                    }
+                ),
                 request_id,
             ),
         )
@@ -125,6 +132,7 @@ def save_candidate(path, row, value, claim):
             row["actor_id"],
             "APPROVED",
             approved_at,
+            audit=approval,
             notice="APPROVAL_RESULT",
         )
         store.finish(db, row, "SUCCEEDED", approved_at)
@@ -257,7 +265,13 @@ def advance_withdraw(path, directory, row, value, command):
         if current["status"] == "APPROVED":
             current["cancelReason"] = "申请人撤销"
             store.transition(
-                db, current, "WITHDRAWN", row["actor_id"], "WITHDRAW", clock
+                db,
+                current,
+                "WITHDRAWN",
+                row["actor_id"],
+                "WITHDRAW",
+                clock,
+                audit=command.get("withdrawAudit"),
             )
         store.finish(db, row, "SUCCEEDED", clock)
 
@@ -390,9 +404,6 @@ def tick(path, http):
         requests = db.execute(
             "SELECT request_id FROM m2_requests WHERE resource_command IS NOT NULL ORDER BY updated_at"
         ).fetchall()
-        outbox = db.execute(
-            "SELECT * FROM m2_mail_audit_outbox ORDER BY rowid LIMIT 50"
-        ).fetchall()
     for event in events:
         try:
             advance_event(path, directory, event)
@@ -401,15 +412,43 @@ def tick(path, http):
     for row in requests:
         advance_request(path, directory, row["request_id"])
     store.sweep(path, rules.now())
+    with store.transaction(path) as db:
+        outbox = db.execute(
+            # Preserve old unbound rows for inspection without starving later mail.
+            """SELECT * FROM m2_mail_audit_outbox
+               WHERE endpoint IN ('notifications','bound-audit') ORDER BY rowid LIMIT 50"""
+        ).fetchall()
     for event in outbox:
+        payload = json.loads(event["payload"])
+        endpoint = (
+            "audit-events" if event["endpoint"] == "bound-audit" else "notifications"
+        )
         try:
             response = directory.call(
                 "POST",
-                f"/service/v1/d/{event['endpoint']}",
+                f"/service/v1/d/{endpoint}",
                 service=True,
                 key=event["event_id"],
-                json=json.loads(event["payload"]),
+                json=payload,
             )
+            if endpoint == "audit-events":
+                if response.status_code != 201:
+                    continue
+                receipt = object_value(response)
+                if not (
+                    receipt.get("auditId")
+                    and receipt.get("recordedAt")
+                    and all(
+                        receipt.get(k) == payload[k]
+                        for k in (
+                            "businessModule",
+                            "businessId",
+                            "action",
+                            "occurredAt",
+                        )
+                    )
+                ):
+                    continue
         except rules.RuleError:
             continue
         if response.status_code in {200, 201}:

@@ -62,7 +62,9 @@ def enqueue(db, endpoint, payload):
     )
 
 
-def transition(db, value, status, actor, action, clock, *, initial=False, notice=None):
+def transition(
+    db, value, status, actor, action, clock, *, initial=False, notice=None, audit=None
+):
     previous = None if initial else value["status"]
     value["status"] = status
     value["version"] = 1 if initial else value["version"] + 1
@@ -93,18 +95,9 @@ def transition(db, value, status, actor, action, clock, *, initial=False, notice
         VALUES (?,?,?,?,?,?)""",
         (value["applicationId"], actor, action, occurred, previous, status),
     )
-    enqueue(
-        db,
-        "audit-events",
-        {
-            "businessModule": "M2",
-            "businessId": value["applicationId"],
-            "roomId": value["roomId"],
-            "action": action,
-            "occurredAt": occurred,
-            "correlationId": f"{value['applicationId']}-{value['version']}",
-        },
-    )
+    # Only enqueue events already bound by D02. System actions stay in m2_history.
+    if audit is not None:
+        enqueue(db, "bound-audit", audit)
     if notice:
         enqueue(
             db,

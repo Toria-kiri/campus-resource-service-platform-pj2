@@ -6,6 +6,7 @@ import { orderHref, repairWorkspace } from './m3/workspace'
 import ReportForm from './m3/ReportForm.vue'
 import OrdersList from './m3/OrdersList.vue'
 import DispatchBoard from './m3/DispatchBoard.vue'
+import AuditLog from './AuditLog.vue'
 import AccountLogin from './AccountLogin.vue'
 import { session, restore, logout, canOpen, pendingLogin } from './session'
 import OrderDetail from './m3/OrderDetail.vue'
@@ -17,6 +18,7 @@ const route = computed(() => hash.value.split('?')[0])
 const isHistory = computed(() => seatRoute(route.value))
 const isBooking = computed(() => route.value === '#/availability')
 const isRoomApproval = computed(() => route.value === '#/room-approval')
+const isAudit = computed(() => route.value === '#/audit')
 const isList = computed(() => route.value === '#/my')
 const desk = computed(() => {
   const section = route.value.split('/')[1]
@@ -44,7 +46,7 @@ function leave() {
   failed.value = false
   void logout()
 }
-const isM3 = computed(() => !isHistory.value && !isBooking.value && !isRoomApproval.value)
+const isM3 = computed(() => !isHistory.value && !isBooking.value && !isRoomApproval.value && !isAudit.value)
 const workspace = computed(() => repairWorkspace(context.value))
 const lookupId = ref('')
 const hasAccess = computed(() => desk.value && workspace.value.desks[desk.value])
@@ -110,6 +112,8 @@ onUnmounted(() => {
     <template v-else>
     <div class="account">
       <strong>{{session.account}}</strong>
+      <a v-if="context?.permissions.includes('D_AUDIT_READ')" href="#/audit"
+        :aria-current="isAudit ? 'page' : undefined">公共审计</a>
       <button class="text-btn" @click="leave">切换账号</button>
       <button class="text-btn" @click="leave">退出登录</button>
     </div>
@@ -127,6 +131,8 @@ onUnmounted(() => {
       </nav>
     </template>
     <p v-if="denied || (desk && !hasAccess)" class="error" role="alert">没有访问权限</p>
+      <AuditLog v-else-if="isAudit" :key="session.userId" :request="session.request"
+        :rooms="session.context.roomScopes" />
       <template v-else-if="desk">
         <template v-if="context && hasAccess">
           <OrderDetail

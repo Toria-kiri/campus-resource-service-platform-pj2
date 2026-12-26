@@ -167,6 +167,11 @@ def test_action_privacy_idempotency_and_terminal_states(dispatch):
         ]
         == "REJECTED"
     )
+    for item, reason in ((order, "已恢复"), (invalid, "重复工单")):
+        url = BASE + "/work-orders/" + item["workOrderId"]
+        detail = c.get(url, headers={"Authorization": "Bearer alice"})
+        assert detail.json()["terminationReason"] == reason
+        assert c.get(url, headers={"Authorization": "Bearer bob"}).status_code == 404
     with closing(Store(path).connect()) as db:
         assert db.execute(
             "SELECT json_extract(command,'$.reason') FROM m3_dispatch_events WHERE operation='M307'"

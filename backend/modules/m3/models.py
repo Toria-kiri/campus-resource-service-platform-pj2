@@ -137,6 +137,7 @@ class WorkOrder(BaseModel):
     category: Category
     title: str
     description: str | None = None
+    terminationReason: str | None = None
     suspectedSafetyIssue: bool | None = None
     status: Status
     version: int

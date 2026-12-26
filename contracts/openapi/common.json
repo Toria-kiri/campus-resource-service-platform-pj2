@@ -3060,6 +3060,10 @@
           "description": {
             "type": "string"
           },
+          "terminationReason": {
+            "type": "string",
+            "description": "M304 详情、M307/M308 成功回执仅在已取消或已驳回且有对应终止记录时返回本次原因。"
+          },
           "suspectedSafetyIssue": {
             "type": "boolean"
           },

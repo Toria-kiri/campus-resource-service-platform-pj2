@@ -178,6 +178,8 @@ def mine(
 def detail(workOrderId: Id, d: D, store: Orders):
     context = d.context()
     order = visible_detail(context, store.detail(workOrderId), directory=d)
+    if reason := store.termination_reason(order):
+        order["terminationReason"] = reason
     if order.get("stopCorrection") and any(
         permission in context.permissions
         and d.allowed(context.userId, order["roomId"], permission)
@@ -365,7 +367,10 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
                     status, status_code=202, headers={"Location": status["statusUrl"]}
                 )
             previous = store.previous(context.userId, key, fingerprint)
-    return visible_detail(context, record, previous)
+    result = visible_detail(context, record, previous)
+    if operation in {"M307", "M308"}:
+        result["terminationReason"] = command.reason
+    return result
 
 
 @app.post(ORDER + "/assessment", operation_id="M306", **ORDER_RESPONSE)

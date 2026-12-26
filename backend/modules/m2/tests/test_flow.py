@@ -11,7 +11,7 @@ from database.migrate import MIGRATIONS, MigrationError
 
 
 class AvailableDirectory:
-    def allows(self, person, permission, room):
+    def allows(self, person, permission, room, *, event=None):
         return room == "101" and permission in person["permissions"]
 
     def room(self, room):
@@ -123,12 +123,14 @@ class M2FlowTest(unittest.TestCase):
         self.assertEqual(both.exception.status, 403)
         withdraw, _ = flow.withdraw(
             self.db,
+            self.directory,
             self.person,
             next_stage["applicationId"],
             "withdraw",
             {"expectedVersion": next_stage["version"]},
         )
         self.assertEqual(withdraw["status"], "WITHDRAWN")
+        self.assertEqual(self.queued_actions(), ["CREATE", "FIRST_REVIEW", "WITHDRAW"])
         pending = self.create("expires")
         self.clock = rules.local(pending["deadlineAt"])
         with self.assertRaisesRegex(rules.RuleError, "已经截止"):
@@ -138,6 +140,31 @@ class M2FlowTest(unittest.TestCase):
             self.assertEqual(
                 store.get(db, pending["applicationId"])["status"], "EXPIRED"
             )
+
+    def queued_actions(self):
+        with store.transaction(self.db) as db:
+            return [
+                row[0]
+                for row in db.execute(
+                    """SELECT json_extract(payload, '$.action') FROM m2_mail_audit_outbox
+                   WHERE endpoint='bound-audit' ORDER BY rowid"""
+                )
+            ]
+
+    def test_audit_replay_and_revoked_withdrawal(self):
+        value = self.create()
+        self.create()
+        self.assertEqual(self.queued_actions(), ["CREATE"])
+        withdrawn, _ = flow.withdraw(
+            self.db,
+            self.directory,
+            {**self.person, "permissions": []},
+            value["applicationId"],
+            "withdraw",
+            {"expectedVersion": value["version"]},
+        )
+        self.assertEqual(withdrawn["status"], "WITHDRAWN")
+        self.assertEqual(self.queued_actions(), ["CREATE"])
 
     def test_confirmed_both_sides_before_cutoff(self):
         value, operation = self.confirming()
@@ -172,6 +199,9 @@ class M2FlowTest(unittest.TestCase):
             finished = store.get(db, value["applicationId"])
             self.assertEqual(finished["status"], "EXPIRED")
             self.assertIsNone(finished["approvedAt"])
+        self.assertEqual(
+            self.queued_actions(), ["CREATE", "FIRST_REVIEW", "FINAL_REVIEW"]
+        )
 
     def test_durable_candidate_cannot_publish_after_waiting_for_final_write(self):
         value, operation = self.confirming()

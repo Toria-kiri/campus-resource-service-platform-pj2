@@ -2,6 +2,7 @@
 
 import os
 import secrets
+import time
 from threading import Event
 
 import httpx
@@ -9,6 +10,25 @@ import httpx
 from tests.course_demo import M1, D, checked, lab
 from tests.demo_clock import DemoClock
 from tests.test_m2_http import bearer, eventually, write
+
+
+def wait_for_receipt(client, location, token):
+    """Poll only the original receipt. Slow CI may span several recovery cycles."""
+    deadline = time.monotonic() + 30
+    last = None
+    while (remaining := deadline - time.monotonic()) > 0:
+        try:
+            last = checked(
+                client.get(location, headers=bearer(token), timeout=min(5, remaining))
+            )
+        except httpx.ReadTimeout:
+            pass
+        else:
+            if last["status"] == "SUCCEEDED":
+                return last
+            assert last["status"] in {"QUEUED", "IN_FLIGHT", "RESULT_UNKNOWN"}, last
+        time.sleep(0.25)
+    raise AssertionError(f"未收到计划操作终态回执，最后结果 {last}")
 
 
 def test_p1_planned_work_reschedules_and_confirms_lost_start(tmp_path, monkeypatch):
@@ -128,12 +148,7 @@ def test_p1_planned_work_reschedules_and_confirms_lost_start(tmp_path, monkeypat
             assert checked(rescheduled, 202)["status"] == "RESULT_UNKNOWN"
             assert read()["resourceSync"][0]["plan"]["endAt"] == at("11")
             reschedule_replies.set()
-            eventually(
-                lambda: m3.get(
-                    rescheduled.headers["Location"], headers=bearer(tokens["repair"])
-                ),
-                "SUCCEEDED",
-            )
+            wait_for_receipt(m3, rescheduled.headers["Location"], tokens["repair"])
         assert len(reschedule_requests) >= 2 and len(set(reschedule_requests)) == 1
         order = read()
         assert order["version"] > old_version
@@ -220,11 +235,8 @@ def test_p1_planned_work_reschedules_and_confirms_lost_start(tmp_path, monkeypat
         jump("15")
         assert not available()
         allow.set()
-        receipt = eventually(
-            lambda: m3.get(
-                launched.headers["Location"], headers=bearer(tokens["technician"])
-            ),
-            "SUCCEEDED",
+        receipt = wait_for_receipt(
+            m3, launched.headers["Location"], tokens["technician"]
         )
         assert receipt["resultId"] == order["workOrderId"]
         order = read()

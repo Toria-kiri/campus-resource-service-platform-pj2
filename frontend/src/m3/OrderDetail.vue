@@ -213,6 +213,10 @@ onUnmounted(() => controller?.abort())
       </dl>
       <h3>故障描述</h3>
       <p class="multiline">{{ order.description }}</p>
+      <template v-if="order.terminationReason && ['CANCELLED', 'REJECTED'].includes(order.status)">
+        <h3>{{ order.status === 'CANCELLED' ? '取消原因' : '驳回原因' }}</h3>
+        <p class="multiline">{{ order.terminationReason }}</p>
+      </template>
       <template v-if="history.length">
         <hr />
         <h3>处理记录</h3>

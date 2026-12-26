@@ -225,6 +225,18 @@ class Store:
         with closing(self.connect()) as db:
             return correction.evidence(db, order)
 
+    def termination_reason(self, order):
+        operation = {"REJECTED": "M307", "CANCELLED": "M308"}.get(order["status"])
+        if not operation:
+            return None
+        with closing(self.connect()) as db:
+            row = db.execute(
+                """SELECT json_extract(command, '$.reason') FROM m3_dispatch_events
+                   WHERE order_id=? AND version=? AND operation=?""",
+                (order["workOrderId"], order["version"], operation),
+            ).fetchone()
+        return row[0] if row else None
+
     def detail(self, order_id):
         with closing(self.connect()) as db:
             row = db.execute(

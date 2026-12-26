@@ -71,6 +71,7 @@ def identities(d, path, password, clock=None):
         "dispatcher": ["M3_DISPATCH"],
         "technician": ["M3_WORK"],
         "reviewer": ["M3_ACCEPT"],
+        "auditor": ["D_AUDIT_READ"],
     }.items():
         if name == "learner":
             account = write(

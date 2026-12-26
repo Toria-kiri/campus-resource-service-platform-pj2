@@ -5,6 +5,8 @@ import { request, writeOrder } from '../src/m3/api.ts'
 import { call } from '../src/m2/api.ts'
 
 test('账号权限决定入口，学生、审批员和教室管理员互不代替', () => {
+  assert.equal(canOpen('#/audit',['D_AUDIT_READ']),true)
+  assert.equal(canOpen('#/audit',['M2_AUDIT_READ','M3_DISPATCH']),false)
   for (const role of ['M2_APPLY','M2_APPROVE_L1','M2_APPROVE_L2'])
     assert.equal(canOpen('#/room-approval',[role]),true)
   for (const route of ['#/report','#/room-approval'])
