@@ -13,28 +13,13 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from backend.modules.d import audit
+from backend.modules.d import role_catalog as catalog
 from backend.runtime.delegation import proof_key, signature
 from database.migrate import D_MIGRATIONS, check_known_versions, connect_existing
 
 PASSWORD_ROUNDS = 600_000
 SESSION_SECONDS = 8 * 60 * 60
-STUDENT_ACTIONS = {"M1_RESERVE", "M1_CHECK_IN"}
-PERMISSIONS = {
-    "M1_REPORT_READ": "按授权教室查询个人预约记录",
-    "M1_VIOLATION_READ": "核实有关违约的预约详情",
-    "ROOM_CODE_DISPLAY": "展示每日教室签到码",
-    "ROOM_MANAGE": "启停及配置教室",
-    "M2_APPLY": "申请整间教室",
-    "M2_APPROVE_L1": "一级审批",
-    "M2_APPROVE_L2": "二级审批",
-    "D_AUDIT_READ": "按授权教室只读查询公共审计",
-    "M2_AUDIT_READ": "只读审核整室申请历史",
-    "M3_REPORT": "提交报修",
-    "M3_DISPATCH": "调度工单",
-    "M3_WORK": "维修工单",
-    "M3_ACCEPT": "验收维修",
-    "M3_RESOURCE_CONTROL": "管控维修资源限制",
-}
+STUDENT_ACTIONS = catalog.STUDENT
 
 
 class IdentityError(Exception):
@@ -223,6 +208,7 @@ class Access:
     identity_admin: bool
     personal_rooms: frozenset[str]
     permission_rooms: dict[str, set[str]]
+    global_permissions: frozenset[str] = frozenset()
 
     def allows(self, permission, room_id):
         if permission in STUDENT_ACTIONS:
@@ -233,7 +219,10 @@ class Access:
         rooms = self.personal_rooms.union(*self.permission_rooms.values())
         return {
             "userId": self.user_id,
-            "permissions": sorted(k for k, v in self.permission_rooms.items() if v),
+            "permissions": sorted(
+                self.global_permissions
+                | {k for k, v in self.permission_rooms.items() if v}
+            ),
             "roomScopes": sorted(rooms),
             "identityAdmin": self.identity_admin,
             "permissionRooms": {
@@ -256,36 +245,102 @@ def assignment_scopes(row):
     return scopes
 
 
-def access_for(db, row):
-    allowed_rooms = public_rooms(db)
-    user_id = row["user_id"]
-    student_rooms = allowed_rooms if row["student_number"] is not None else frozenset()
-    scopes = {}
+def room_sets(db):
+    rows = db.execute(
+        "SELECT room_id,supports_personal,supports_whole_room FROM d_rooms WHERE archived=0"
+    ).fetchall()
+    return {
+        "all": {r[0] for r in rows},
+        "personal": {r[0] for r in rows if r[1]},
+        "whole": {r[0] for r in rows if r[2]},
+    }
+
+
+def applicable(rooms, action):
+    if action.startswith("M2_"):
+        return rooms["whole"]
+    if action.startswith("M1_") or action == "ROOM_CODE_DISPLAY":
+        return rooms["personal"]
+    return rooms["all"]
+
+
+def effective_access(db, row):
+    """D01/D02 and D54 use the same snapshot, retaining each independent source."""
+    rooms = room_sets(db)
+    uid = row["user_id"]
+    sources = []
+
+    def add(code, kind, source, selected):
+        room_ids = (
+            []
+            if code in catalog.GLOBAL or code in catalog.SYSTEM
+            else sorted(applicable(rooms, code).intersection(selected))
+        )
+        if room_ids or code in catalog.GLOBAL or code in catalog.SYSTEM:
+            sources.append(
+                dict(
+                    permission=code,
+                    sourceType=kind,
+                    sourceId=source,
+                    scopeType=catalog.scope_type(code),
+                    roomIds=room_ids,
+                )
+            )
+
+    add("ROOM_POLICY_READ", "SYSTEM", "public", rooms["all"])
+    if row["student_number"] is not None:
+        for code in sorted(catalog.STUDENT):
+            add(code, "STUDENT", uid, rooms["personal"])
+    if row["identity_admin"]:
+        for code in sorted(catalog.SYSTEM):
+            add(code, "SYSTEM", uid, rooms["all"])
     assigned = db.execute(
         "SELECT role_ids,role_scopes FROM d_identity_assignments WHERE user_id=?",
-        (user_id,),
+        (uid,),
     ).fetchone()
-    if assigned:
-        for entry in assignment_scopes(assigned):
-            role = db.execute(
-                "SELECT permissions FROM d_identity_roles WHERE role_id=? AND enabled=1",
-                (entry["roleId"],),
-            ).fetchone()
-            if not role:
-                continue
-            rooms = allowed_rooms
-            if entry["scope"] != "ALL":
-                rooms = allowed_rooms.intersection(entry["roomIds"])
-            for permission in json.loads(role["permissions"]):
-                scopes.setdefault(permission, set()).update(rooms)
-    for grant in db.execute(
-        "SELECT permissions,room_ids FROM d_identity_grants WHERE user_id=?", (user_id,)
-    ):
-        for permission in json.loads(grant["permissions"]):
-            scopes.setdefault(permission, set()).update(
-                allowed_rooms.intersection(json.loads(grant["room_ids"]))
-            )
-    return Access(user_id, bool(row["identity_admin"]), student_rooms, scopes)
+    for item in assignment_scopes(assigned) if assigned else ():
+        role = db.execute(
+            "SELECT permissions FROM d_identity_roles WHERE role_id=? AND enabled=1 AND protected=0",
+            (item["roleId"],),
+        ).fetchone()
+        if role:
+            selected = rooms["all"] if item["scope"] == "ALL" else item["roomIds"]
+            for code in json.loads(role["permissions"]):
+                if code in catalog.ASSIGNABLE:
+                    add(code, "ROLE", item["roleId"], selected)
+    grants = [
+        grant_value(r)
+        for r in db.execute(
+            "SELECT * FROM d_identity_grants WHERE user_id=? ORDER BY grant_id", (uid,)
+        )
+    ]
+    for grant in grants:
+        for code in grant["permissions"]:
+            if code in catalog.LEGACY:
+                add(code, "GRANT", grant["grantId"], grant["roomIds"])
+    return dict(subjectId=uid, sources=sources, grants=grants)
+
+
+def access_for(db, row):
+    scopes = {}
+    personal = set()
+    global_permissions = set()
+    for entry in effective_access(db, row)["sources"]:
+        code = entry["permission"]
+        if entry["sourceType"] == "STUDENT":
+            personal.update(entry["roomIds"])
+        elif entry["sourceType"] != "SYSTEM":
+            if code in catalog.GLOBAL:
+                global_permissions.add(code)
+            else:
+                scopes.setdefault(code, set()).update(entry["roomIds"])
+    return Access(
+        row["user_id"],
+        bool(row["identity_admin"]),
+        frozenset(personal),
+        scopes,
+        frozenset(global_permissions),
+    )
 
 
 def access(path, token):
@@ -305,7 +360,7 @@ def delegated_access(
         or len(selector) != 64
         or len(proof) != 64
         or not action.startswith(module + "_")
-        or (action not in PERMISSIONS and action not in STUDENT_ACTIONS)
+        or (action not in catalog.ASSIGNABLE and action not in STUDENT_ACTIONS)
     ):
         raise forbidden()
     row = db.execute(
@@ -455,8 +510,8 @@ def require_account(db, user_id):
     return row
 
 
-def checked_permissions(values):
-    if len(set(values)) != len(values) or not set(values) <= PERMISSIONS.keys():
+def checked_permissions(values, allowed=catalog.ASSIGNABLE):
+    if len(set(values)) != len(values) or not set(values) <= allowed:
         raise IdentityError(
             422, "INVALID_PERMISSION", "权限须来自当前权限目录且不得重复"
         )
@@ -508,35 +563,81 @@ def modify(path, token, key, action, target, fields, change):
 
 
 def role_value(row):
-    return {
-        "roleId": row["role_id"],
-        "name": row["name"],
-        "permissions": json.loads(row["permissions"]),
-        "version": row["version"],
-    }
+    return dict(
+        roleId=row["role_id"],
+        name=row["name"],
+        permissions=json.loads(row["permissions"]),
+        version=row["version"],
+        enabled=bool(row["enabled"]),
+        protected=bool(row["protected"]),
+        description=row["description"],
+    )
+
+
+def require_role(db, role_id):
+    row = db.execute(
+        "SELECT * FROM d_identity_roles WHERE role_id=?", (role_id,)
+    ).fetchone()
+    if not row:
+        raise IdentityError(404, "ROLE_NOT_FOUND", "角色不存在")
+    return role_value(row)
 
 
 def change_role(db, role_id, data):
-    checked_permissions(data["permissions"])
     previous = db.execute(
         "SELECT * FROM d_identity_roles WHERE role_id=?", (role_id,)
     ).fetchone()
     if previous and previous["protected"]:
         raise forbidden()
     expect(previous, data["expectedVersion"])
-    version = data["expectedVersion"] + 1
+    before = role_value(previous) if previous else None
+    codes = data["permissions"]
+    checked_permissions(codes)
+    for code in codes:
+        missing = set(catalog.REQUIRES.get(code, [])) - set(codes)
+        if missing:
+            raise IdentityError(
+                422,
+                "MISSING_PERMISSION",
+                "请先补选：" + "、".join(catalog.LABELS[c] for c in sorted(missing)),
+            )
+    if db.execute(
+        """SELECT 1 FROM d_identity_accounts a
+        JOIN d_identity_assignments s ON s.user_id=a.user_id, json_each(s.role_ids) j
+        WHERE a.identity_admin=1 AND j.value=?""",
+        (role_id,),
+    ).fetchone():
+        raise forbidden()
+    enabled = data.get("enabled", previous["enabled"] if previous else True)
+    description = data.get("description", previous["description"] if previous else "")
+    if (
+        "ROOM_POLICY_EDIT" in codes
+        and db.execute(
+            """
+        SELECT 1 FROM d_identity_assignments a, json_each(a.role_scopes) j
+        WHERE json_extract(j.value,'$.roleId')=? AND json_extract(j.value,'$.scope')='SELECTED'
+    """,
+            (role_id,),
+        ).fetchone()
+    ):
+        raise IdentityError(
+            409, "CONFLICT", "成员仍有限定教室，不能把全局规则修改权加到此角色"
+        )
     db.execute(
-        """INSERT INTO d_identity_roles(role_id,name,permissions,version) VALUES (?,?,?,?)
-        ON CONFLICT(role_id) DO UPDATE SET name=excluded.name,
-        permissions=excluded.permissions,version=excluded.version""",
-        (role_id, data["name"], encode(data["permissions"]), version),
+        """INSERT INTO d_identity_roles(role_id,name,permissions,version,enabled,description)
+        VALUES (?,?,?,?,?,?) ON CONFLICT(role_id) DO UPDATE SET name=excluded.name,
+        permissions=excluded.permissions,version=excluded.version,
+        description=excluded.description,enabled=excluded.enabled""",
+        (
+            role_id,
+            data["name"],
+            encode(codes),
+            data["expectedVersion"] + 1,
+            enabled,
+            description,
+        ),
     )
-    return (role_value(previous) if previous else None), {
-        "roleId": role_id,
-        "name": data["name"],
-        "permissions": data["permissions"],
-        "version": version,
-    }
+    return before, require_role(db, role_id)
 
 
 def assignment(db, user_id):
@@ -567,20 +668,45 @@ def change_assignment(db, user_id, data):
         scopes = data["roleScopes"]
         if scopes is None or [item["roleId"] for item in scopes] != role_ids:
             raise IdentityError(422, "INVALID_ROLE", "范围与角色列表必须一一对应")
-    rooms = public_rooms(db)
+    rooms = room_sets(db)
+    old = {item["roleId"]: item for item in before["roleScopes"]}
     for item in scopes:
         selected = item["roomIds"]
         if (
             bool(selected) != (item["scope"] == "SELECTED")
             or len(set(selected)) != len(selected)
-            or not set(selected) <= rooms
+            or not set(selected) <= rooms["all"]
         ):
             raise IdentityError(422, "INVALID_ROOM_SCOPE", "教室范围无效或重复")
         role_id = item["roleId"]
-        if not db.execute(
-            "SELECT 1 FROM d_identity_roles WHERE role_id=?", (role_id,)
-        ).fetchone():
+        role = db.execute(
+            "SELECT * FROM d_identity_roles WHERE role_id=?", (role_id,)
+        ).fetchone()
+        if not role:
             raise IdentityError(422, "INVALID_ROLE", "角色不存在")
+        if role["protected"]:
+            raise forbidden()
+        codes = json.loads(role["permissions"])
+        checked_permissions(codes)
+        if item == old.get(role_id):
+            continue
+        if selected and "ROOM_POLICY_EDIT" in codes:
+            raise IdentityError(
+                422, "INVALID_ROOM_SCOPE", "预约时长修改影响全校，必须选择全部范围"
+            )
+        if selected and any(
+            not any(
+                room in applicable(rooms, c) for c in codes if c not in catalog.GLOBAL
+            )
+            for room in selected
+        ):
+            raise IdentityError(422, "INVALID_ROOM_SCOPE", "所选教室不适用于该角色")
+    # A prior D45/D53 preview is stale if its membership or scope has changed.
+    new = {item["roleId"]: item for item in scopes}
+    db.executemany(
+        "UPDATE d_identity_roles SET version=version+1 WHERE role_id=?",
+        [(rid,) for rid in old.keys() | new.keys() if old.get(rid) != new.get(rid)],
+    )
     version = before["version"] + 1
     db.execute(
         """INSERT INTO d_identity_assignments(user_id,role_ids,role_scopes,version) VALUES (?,?,?,?)
@@ -609,7 +735,7 @@ def grant_value(row):
 def change_grant(db, grant_id, data):
     subject = data["subjectId"]
     require_account(db, subject)
-    checked_permissions(data["permissions"])
+    checked_permissions(data["permissions"], catalog.LEGACY.keys())
     rooms = data["roomIds"]
     if len(set(rooms)) != len(rooms) or not set(rooms) <= public_rooms(db):
         raise IdentityError(422, "INVALID_ROOM_SCOPE", "教室范围无效或重复")

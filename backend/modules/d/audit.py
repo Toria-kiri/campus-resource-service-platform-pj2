@@ -9,7 +9,7 @@ from uuid import uuid4
 # Summarize only fields managed by these operations, never the original request,
 # credentials, mailbox, room details or coordination response.
 ADMIN_FIELDS = {
-    "role": ("permissions", "name", "version"),
+    "role": ("permissions", "name", "version", "enabled"),
     "grant": ("permissions", "roomIds", "version"),
     "assignment": ("roleIds", "roleScopes", "version"),
     "email": ("version",),

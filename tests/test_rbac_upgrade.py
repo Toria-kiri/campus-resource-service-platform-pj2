@@ -59,7 +59,7 @@ def test_assignment_upgrade(tmp_path, roles):
             dict(roleId=rid, scope="ALL", roomIds=[]) for rid in roles
         ]
         assert db.execute(
-            "SELECT enabled,protected,version FROM d_identity_roles"
+            "SELECT enabled,protected,version FROM d_identity_roles WHERE role_id='review'"
         ).fetchone() == (1, 0, 4)
         assert db.execute(
             "SELECT room_ids,version FROM d_identity_grants"

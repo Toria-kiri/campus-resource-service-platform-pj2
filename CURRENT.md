@@ -119,6 +119,6 @@ D-DATA 本轮已准备 D03～D05 SQLite 查询、分页和插座筛选，正式�
 
 **不能通过先改 CURRENT.md、AGENTS.md 或 CHANGELOG.md，把一个人的意见变成全组决定。**审批记录、PR和合并事实不能由 AI 编造；只改变日期或版本号也不算批准。
 
-## RBAC-01 分支准备项（待审核合入）
+## 统一权限管理（RBAC-01 已合入 #80）
 
-项目开发者已在本次对话确认相关方同意执行。D 身份权限仍归 M2。角色范围按账号和角色分别保存，旧角色保留全部范围，单项授权分步过渡。见 [D-01](docs/requirements/D-requirements.md)、[接口约定](contracts/conventions.md)与[六阶段清单](docs/tasks/D-ID-RBAC.md)。当前仅第一阶段，合入 main 后按实际交付生效。
+项目开发者已在本次对话确认相关方同意执行。D 身份权限仍归 M2。角色范围按账号和角色分别保存，旧角色保留全部范围，单项授权分步过渡。见 [D-01](docs/requirements/D-requirements.md)、[接口约定](contracts/conventions.md)与[六阶段清单](docs/tasks/D-ID-RBAC.md)。RBAC-02 分支按既有约定实现角色目录、启停、账号和成员查询及权限来源，待评审。后续业务接入与管理页面仍未交付。
