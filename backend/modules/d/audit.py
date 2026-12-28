@@ -11,7 +11,7 @@ from uuid import uuid4
 ADMIN_FIELDS = {
     "role": ("permissions", "name", "version"),
     "grant": ("permissions", "roomIds", "version"),
-    "assignment": ("roleIds", "version"),
+    "assignment": ("roleIds", "roleScopes", "version"),
     "email": ("version",),
     "reservation-policy": ("maxHours", "version"),
     "opening-window": ("openingWindows", "version"),
@@ -56,6 +56,13 @@ def summary(value):
         # Role IDs are arbitrary administrator input. Use stable pseudonyms for
         # opaque or private values, never pass through a raw object.
         if value and isinstance(value[0], dict):
+            if "roleId" in value[0]:
+                return ", ".join(
+                    safe_id(item["roleId"])
+                    + "="
+                    + ("ALL" if item["scope"] == "ALL" else "/".join(item["roomIds"]))
+                    for item in value
+                )
             return ", ".join(f"{w['start']}-{w['end']}" for w in value)
         return ", ".join(safe_id(item) for item in sorted(value))
     return value

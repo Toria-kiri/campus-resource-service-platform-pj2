@@ -749,3 +749,7 @@ uv run --locked pytest
 ## 2026-12-04 公共层分工与任务
 
 M1主要实现D空间座位/启停/配置/统一资源/动态码；M2身份角色权限和邮箱；M3邮件通知及审计。公共功能只实现一份，经HTTP调用，不直接引用内部代码或表。[D规格](docs/requirements/D-requirements.md)、[ADR-0005](docs/adr/0005-public-layer-and-business-baseline.md)、[开发任务](docs/tasks/development-plan.md)、[验收](docs/acceptance/acceptance-2026-12-04.md)。main已有M3业务；INIT-003新增D基础库及初始化工具，不代表管理查询、身份、资源占用或邮件已完成。组内审核和AI人工验收仍需真实记录。
+
+## RBAC-01 开发库升级
+
+核实 .env.development 指向本人的隔离开发库，停止旧 D 并备份数据库后，在根目录执行 `uv run --locked python -m database.migrate --env-file .env.development`。d_010 升级到 d_011 首次新增 1 个版本，重复运行新增 0 个。失败时检查缺失或重复角色及迁移记录，修复来源数据后重试。禁止重建旧库或改写已共享脚本。旧程序会拒绝新版本，恢复时使用匹配的代码与升级前备份，或用追加迁移向前修复。见[升级、权限映射和验证](docs/tasks/D-ID-RBAC.md)。
