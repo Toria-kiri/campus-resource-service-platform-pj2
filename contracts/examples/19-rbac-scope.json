@@ -1,0 +1,185 @@
+{
+  "steps": [
+    {
+      "operationId": "D48",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/users/zhang/roles",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "scope-0"
+        },
+        "body": {
+          "subjectId": "zhang",
+          "roleIds": [
+            "first-review"
+          ],
+          "roleScopes": [
+            {
+              "roleId": "first-review",
+              "scope": "SELECTED",
+              "roomIds": [
+                "202",
+                "203"
+              ]
+            }
+          ],
+          "expectedVersion": 0,
+          "reason": "202 教室审批交接"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "subjectId": "zhang",
+          "roleIds": [
+            "first-review"
+          ],
+          "roleScopes": [
+            {
+              "roleId": "first-review",
+              "scope": "SELECTED",
+              "roomIds": [
+                "202",
+                "203"
+              ]
+            }
+          ],
+          "version": 1
+        }
+      },
+      "requestSchemaExpectedValid": true
+    },
+    {
+      "operationId": "D48",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/users/zhang/roles",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "scope-1"
+        },
+        "body": {
+          "subjectId": "zhang",
+          "roleIds": [
+            "first-review"
+          ],
+          "roleScopes": [
+            {
+              "roleId": "first-review",
+              "scope": "SELECTED",
+              "roomIds": [
+                "203"
+              ]
+            }
+          ],
+          "expectedVersion": 1,
+          "reason": "202 教室审批交接"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "subjectId": "zhang",
+          "roleIds": [
+            "first-review"
+          ],
+          "roleScopes": [
+            {
+              "roleId": "first-review",
+              "scope": "SELECTED",
+              "roomIds": [
+                "203"
+              ]
+            }
+          ],
+          "version": 2
+        }
+      },
+      "requestSchemaExpectedValid": true
+    },
+    {
+      "operationId": "D48",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/users/wang/roles",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "scope-2"
+        },
+        "body": {
+          "subjectId": "wang",
+          "roleIds": [
+            "first-review"
+          ],
+          "roleScopes": [
+            {
+              "roleId": "first-review",
+              "scope": "SELECTED",
+              "roomIds": [
+                "202"
+              ]
+            }
+          ],
+          "expectedVersion": 0,
+          "reason": "202 教室审批交接"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "subjectId": "wang",
+          "roleIds": [
+            "first-review"
+          ],
+          "roleScopes": [
+            {
+              "roleId": "first-review",
+              "scope": "SELECTED",
+              "roomIds": [
+                "202"
+              ]
+            }
+          ],
+          "version": 1
+        }
+      },
+      "requestSchemaExpectedValid": true
+    },
+    {
+      "operationId": "D48",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v1/d/users/wang/roles",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "scope-3"
+        },
+        "body": {
+          "subjectId": "wang",
+          "roleIds": [
+            "first-review"
+          ],
+          "roleScopes": [
+            {
+              "roleId": "first-review",
+              "scope": "SELECTED",
+              "roomIds": []
+            }
+          ],
+          "expectedVersion": 1,
+          "reason": "202 教室审批交接"
+        }
+      },
+      "response": {
+        "status": 422,
+        "body": {
+          "code": "INVALID_ROOM_SCOPE",
+          "message": "指定教室不能为空",
+          "requestId": "demo-4"
+        }
+      },
+      "requestSchemaExpectedValid": false
+    }
+  ]
+}

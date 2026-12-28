@@ -70,7 +70,15 @@ class Grant(Permissions):
     roomIds: list[NonEmpty]
 
 
+class RoleScope(Input):
+    roleId: NonEmpty
+    scope: Literal["ALL", "SELECTED"]
+    roomIds: list[RoomId]
+
+
 class Assignment(Change):
+    roleScopes: list[RoleScope] | None = None
+
     subjectId: NonEmpty
     roleIds: list[NonEmpty]
 
@@ -269,7 +277,7 @@ def put_assignment(request: Request, userId: NonEmpty, body: Assignment, key: Ke
         key,
         "assignment",
         userId,
-        body.model_dump(),
+        body.model_dump(exclude_unset=True),
         identity.change_assignment,
     )
 

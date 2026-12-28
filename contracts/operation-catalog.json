@@ -18,7 +18,7 @@
     "phase": "P0",
     "implementationOwner": "M2",
     "query": [],
-    "notes": "查询当前可信身份、权限和资源范围。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "notes": "按权限返回可管理教室及身份管理标记，汇总范围仅供展示。",
     "async_": false
   },
   {
@@ -42,7 +42,7 @@
     "phase": "P0",
     "implementationOwner": "M2",
     "query": [],
-    "notes": "核实受委托用户的操作资格。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "notes": "按当前用户、调用服务、动作和教室核实有效权限，停用角色不生效。",
     "async_": false
   },
   {
@@ -546,7 +546,7 @@
     "phase": "P0",
     "implementationOwner": "M2",
     "query": [],
-    "notes": "身份权限管理员为用户分配受限单项权限；角色定义与角色分配使用D44～D48，不设院系预约限制。",
+    "notes": "历史授权可查询、缩减和撤销。旧调用方迁移完成前保留兼容，切换后禁止新增或扩权。",
     "async_": false
   },
   {
@@ -833,7 +833,7 @@
     "phase": "P0",
     "implementationOwner": "M2",
     "query": [],
-    "notes": "查询系统权限目录。执行身份、权限和输入校验；保留重要操作记录。",
+    "notes": "读取可分配性、前提、范围类型及角色关联。",
     "async_": false
   },
   {
@@ -854,9 +854,10 @@
     "implementationOwner": "M2",
     "query": [
       "page",
-      "size"
+      "size",
+      "keyword"
     ],
-    "notes": "查询角色列表。执行身份、权限和输入校验；保留重要操作记录。",
+    "notes": "分页查询角色、状态、保护标记及成员数。",
     "async_": false
   },
   {
@@ -876,7 +877,7 @@
     "phase": "P0",
     "implementationOwner": "M2",
     "query": [],
-    "notes": "新增或修改角色权限。执行身份、权限和输入校验；保留重要操作记录。",
+    "notes": "维护名称、说明、权限及启停状态。禁止修改受保护角色，旧格式编辑保留未提供字段。",
     "async_": false
   },
   {
@@ -896,7 +897,7 @@
     "phase": "P0",
     "implementationOwner": "M2",
     "query": [],
-    "notes": "查询用户角色分配。执行身份、权限和输入校验；保留重要操作记录。",
+    "notes": "查询用户角色和每个角色的范围，未分配过返回404。",
     "async_": false
   },
   {
@@ -916,7 +917,7 @@
     "phase": "P0",
     "implementationOwner": "M2",
     "query": [],
-    "notes": "分配用户角色。执行身份、权限和输入校验；保留重要操作记录。",
+    "notes": "按账号版本整体替换角色及范围。已有指定范围时旧格式返回409。撤销全部显式提交两个空数组。",
     "async_": false
   },
   {
@@ -982,6 +983,99 @@
     "implementationOwner": "M1",
     "query": [],
     "notes": "D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D52",
+    "method": "get",
+    "path": "/api/v1/d/users",
+    "title": "搜索授权对象",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": null,
+    "result": "AccountSummaryPage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [
+      "page",
+      "size",
+      "keyword",
+      "roleId",
+      "roomId"
+    ],
+    "notes": "搜索授权对象。仅身份权限管理员可读，不返回凭据、邮箱或密码。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D53",
+    "method": "get",
+    "path": "/api/v1/d/roles/{roleId}/members",
+    "title": "查询角色成员及影响范围",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": null,
+    "result": "RoleMemberPage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [
+      "page",
+      "size"
+    ],
+    "notes": "查询角色成员及影响范围。仅身份权限管理员可读，不返回凭据、邮箱或密码。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D54",
+    "method": "get",
+    "path": "/api/v1/d/users/{userId}/effective-access",
+    "title": "查询有效权限来源和历史授权",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": null,
+    "result": "EffectiveAccess",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "查询有效权限来源和历史授权。仅身份权限管理员可读，不返回凭据、邮箱或密码。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D55",
+    "method": "get",
+    "path": "/api/v1/d/role-scope-rooms",
+    "title": "查询可选授权教室",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": null,
+    "result": "ScopeRoomPage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [
+      "page",
+      "size",
+      "roleId"
+    ],
+    "notes": "查询可选授权教室。仅身份权限管理员可读，不返回凭据、邮箱或密码。",
     "async_": false
   },
   {

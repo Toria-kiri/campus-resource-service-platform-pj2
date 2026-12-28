@@ -235,7 +235,25 @@ class Access:
             "userId": self.user_id,
             "permissions": sorted(k for k, v in self.permission_rooms.items() if v),
             "roomScopes": sorted(rooms),
+            "identityAdmin": self.identity_admin,
+            "permissionRooms": {
+                action: sorted(scope) for action, scope in self.permission_rooms.items()
+            },
         }
+
+
+def assignment_scopes(row):
+    role_ids = json.loads(row["role_ids"])
+    scopes = json.loads(row["role_scopes"])
+    if any(
+        item["scope"] not in {"ALL", "SELECTED"}
+        or bool(item["roomIds"]) != (item["scope"] == "SELECTED")
+        for item in scopes
+    ):
+        raise sqlite3.DatabaseError("invalid role scope")
+    if [item["roleId"] for item in scopes] != role_ids:
+        raise sqlite3.DatabaseError("role scope mismatch")
+    return scopes
 
 
 def access_for(db, row):
@@ -244,16 +262,22 @@ def access_for(db, row):
     student_rooms = allowed_rooms if row["student_number"] is not None else frozenset()
     scopes = {}
     assigned = db.execute(
-        "SELECT role_ids FROM d_identity_assignments WHERE user_id=?",
+        "SELECT role_ids,role_scopes FROM d_identity_assignments WHERE user_id=?",
         (user_id,),
     ).fetchone()
     if assigned:
-        for role_id in json.loads(assigned["role_ids"]):
+        for entry in assignment_scopes(assigned):
             role = db.execute(
-                "SELECT permissions FROM d_identity_roles WHERE role_id=?", (role_id,)
+                "SELECT permissions FROM d_identity_roles WHERE role_id=? AND enabled=1",
+                (entry["roleId"],),
             ).fetchone()
+            if not role:
+                continue
+            rooms = allowed_rooms
+            if entry["scope"] != "ALL":
+                rooms = allowed_rooms.intersection(entry["roomIds"])
             for permission in json.loads(role["permissions"]):
-                scopes.setdefault(permission, set()).update(allowed_rooms)
+                scopes.setdefault(permission, set()).update(rooms)
     for grant in db.execute(
         "SELECT permissions,room_ids FROM d_identity_grants WHERE user_id=?", (user_id,)
     ):
@@ -497,6 +521,8 @@ def change_role(db, role_id, data):
     previous = db.execute(
         "SELECT * FROM d_identity_roles WHERE role_id=?", (role_id,)
     ).fetchone()
+    if previous and previous["protected"]:
+        raise forbidden()
     expect(previous, data["expectedVersion"])
     version = data["expectedVersion"] + 1
     db.execute(
@@ -516,12 +542,13 @@ def change_role(db, role_id, data):
 def assignment(db, user_id):
     require_account(db, user_id)
     row = db.execute(
-        "SELECT role_ids,version FROM d_identity_assignments WHERE user_id=?",
+        "SELECT role_ids,role_scopes,version FROM d_identity_assignments WHERE user_id=?",
         (user_id,),
     ).fetchone()
     return {
         "subjectId": user_id,
         "roleIds": json.loads(row["role_ids"]) if row else [],
+        "roleScopes": assignment_scopes(row) if row else [],
         "version": row["version"] if row else 0,
     }
 
@@ -532,18 +559,41 @@ def change_assignment(db, user_id, data):
     before = assignment(db, user_id)
     expect(before, data["expectedVersion"])
     role_ids = data["roleIds"]
-    for role_id in role_ids:
+    if "roleScopes" not in data:
+        if any(item["scope"] != "ALL" for item in before["roleScopes"]):
+            raise conflict()
+        scopes = [dict(roleId=rid, scope="ALL", roomIds=[]) for rid in role_ids]
+    else:
+        scopes = data["roleScopes"]
+        if scopes is None or [item["roleId"] for item in scopes] != role_ids:
+            raise IdentityError(422, "INVALID_ROLE", "范围与角色列表必须一一对应")
+    rooms = public_rooms(db)
+    for item in scopes:
+        selected = item["roomIds"]
+        if (
+            bool(selected) != (item["scope"] == "SELECTED")
+            or len(set(selected)) != len(selected)
+            or not set(selected) <= rooms
+        ):
+            raise IdentityError(422, "INVALID_ROOM_SCOPE", "教室范围无效或重复")
+        role_id = item["roleId"]
         if not db.execute(
             "SELECT 1 FROM d_identity_roles WHERE role_id=?", (role_id,)
         ).fetchone():
             raise IdentityError(422, "INVALID_ROLE", "角色不存在")
     version = before["version"] + 1
     db.execute(
-        """INSERT INTO d_identity_assignments(user_id,role_ids,version) VALUES (?,?,?)
-        ON CONFLICT(user_id) DO UPDATE SET role_ids=excluded.role_ids,version=excluded.version""",
-        (user_id, encode(role_ids), version),
+        """INSERT INTO d_identity_assignments(user_id,role_ids,role_scopes,version) VALUES (?,?,?,?)
+        ON CONFLICT(user_id) DO UPDATE SET role_ids=excluded.role_ids,
+        role_scopes=excluded.role_scopes,version=excluded.version""",
+        (user_id, encode(role_ids), encode(scopes), version),
     )
-    return before, {"subjectId": user_id, "roleIds": role_ids, "version": version}
+    return before, {
+        "subjectId": user_id,
+        "roleIds": role_ids,
+        "roleScopes": scopes,
+        "version": version,
+    }
 
 
 def grant_value(row):

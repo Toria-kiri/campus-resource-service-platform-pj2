@@ -53,7 +53,23 @@ for module in ("d", "m1", "m2", "m3"):
                 p["name"] == "X-CSRF-Token" for p in operation["parameters"]
             ), oid
             business_decision = (
-                "M2_OWNER_REQUESTED_PENDING_JOINT_REVIEW"
+                "RBAC_01_BRANCH"
+                if oid
+                in {
+                    "D01",
+                    "D02",
+                    "D28",
+                    "D44",
+                    "D45",
+                    "D46",
+                    "D47",
+                    "D48",
+                    "D52",
+                    "D53",
+                    "D54",
+                    "D55",
+                }
+                else "M2_OWNER_REQUESTED_PENDING_JOINT_REVIEW"
                 if oid == "D49"
                 else "M3_T49_PENDING_JOINT_REVIEW"
                 if oid in {"M319", "M320"}
@@ -66,7 +82,26 @@ for module in ("d", "m1", "m2", "m3"):
             if module != "d":
                 assert operation["x-implementation-owner"] == module.upper()
             else:
-                identity_ids = {1, 2, 28, 29, 32, 33, 34, 39, 44, 45, 46, 47, 48, 49}
+                identity_ids = {
+                    1,
+                    2,
+                    28,
+                    29,
+                    32,
+                    33,
+                    34,
+                    39,
+                    44,
+                    45,
+                    46,
+                    47,
+                    48,
+                    49,
+                    52,
+                    53,
+                    54,
+                    55,
+                }
                 number = int(oid[1:])
                 owner = (
                     "M2"
@@ -324,7 +359,9 @@ for path in (CONTRACTS / "openapi").glob("*.json"):
 links = 0
 markdown_files = [ROOT / "README.md", ROOT / "AGENTS.md"]
 for folder in ("contracts", "docs", "backend", "frontend", "database", "tests"):
-    markdown_files.extend((ROOT / folder).rglob("*.md"))
+    markdown_files.extend(
+        p for p in (ROOT / folder).rglob("*.md") if "node_modules" not in p.parts
+    )
 for path in markdown_files:
     # Historical change reports contain quoted patches with links relative to
     # their original files. They are code examples, not live document links.
