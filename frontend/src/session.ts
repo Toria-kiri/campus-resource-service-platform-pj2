@@ -4,7 +4,7 @@ import { accessFor, client, RequestError, type Access, type Request } from './m1
 import type { Context } from './m3/dispatch.ts'
 
 type Identity = {account:string; token:string; userId:string}
-export type Session = Identity & {context:Context; access:Access; request:Request}
+export type Session = Identity & {context:Context & {identityAdmin?:boolean}; access:Access; request:Request}
 export const session = shallowRef<Session>()
 export const notice = shallowRef('')
 const storageKey = 'campus.login'
@@ -50,7 +50,8 @@ export async function checkRejectedLogin(token: string) {
   throw new RequestError(503, '暂时无法核实登录状态，请稍后重试。')
 }
 
-export function canOpen(path:string, permissions:string[]) {
+export function canOpen(path:string, permissions:string[], identityAdmin=false) {
+  if (path === '#/permissions') return identityAdmin === true
   if (path === '#/audit') return permissions.includes('D_AUDIT_READ')
   if (path === '#/room-approval')
     return ['M2_APPLY','M2_APPROVE_L1','M2_APPROVE_L2','M2_AUDIT_READ'].some(p=>permissions.includes(p))

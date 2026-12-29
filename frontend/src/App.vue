@@ -7,6 +7,7 @@ import ReportForm from './m3/ReportForm.vue'
 import OrdersList from './m3/OrdersList.vue'
 import DispatchBoard from './m3/DispatchBoard.vue'
 import AuditLog from './AuditLog.vue'
+import PermissionAdmin from './rbac/PermissionAdmin.vue'
 import AccountLogin from './AccountLogin.vue'
 import { session, restore, logout, canOpen, pendingLogin } from './session'
 import OrderDetail from './m3/OrderDetail.vue'
@@ -19,6 +20,7 @@ const isHistory = computed(() => seatRoute(route.value))
 const isBooking = computed(() => route.value === '#/availability')
 const isRoomApproval = computed(() => route.value === '#/room-approval')
 const isAudit = computed(() => route.value === '#/audit')
+const isPermissions = computed(() => route.value === '#/permissions')
 const isList = computed(() => route.value === '#/my')
 const desk = computed(() => {
   const section = route.value.split('/')[1]
@@ -32,7 +34,7 @@ const desk = computed(() => {
 const query = computed(() => hash.value.split('?')[1] || '')
 const context = computed(() => session.value?.context)
 const checking = ref(true), failed = ref(false)
-const denied = computed(() => !canOpen(route.value,context.value?.permissions ?? []))
+const denied = computed(() => !canOpen(route.value,context.value?.permissions ?? [],context.value?.identityAdmin))
 async function recover() {
   checking.value = true
   failed.value = false
@@ -46,7 +48,7 @@ function leave() {
   failed.value = false
   void logout()
 }
-const isM3 = computed(() => !isHistory.value && !isBooking.value && !isRoomApproval.value && !isAudit.value)
+const isM3 = computed(() => !isHistory.value && !isBooking.value && !isRoomApproval.value && !isAudit.value && !isPermissions.value)
 const workspace = computed(() => repairWorkspace(context.value))
 const lookupId = ref('')
 const hasAccess = computed(() => desk.value && workspace.value.desks[desk.value])
@@ -87,8 +89,8 @@ onUnmounted(() => {
   <a href="#main" class="skip" @click.prevent="($refs.main as HTMLElement).focus()">跳至正文</a>
   <header class="mast seat-header">
     <div class="bar">
-      <a class="brand" :href="isHistory ? '#/seats' : '#/report'" :aria-label="isHistory ? '校园服务，座位预约' : '校园服务，教室报修'">
-        <span class="seal" aria-hidden="true">{{ isHistory ? '学' : '修' }}</span>
+      <a class="brand" :href="isPermissions || isHistory ? '#/seats' : '#/report'" :aria-label="isPermissions || isHistory ? '校园服务，座位预约' : '校园服务，教室报修'">
+        <span class="seal" aria-hidden="true">{{ isPermissions || isHistory ? '学' : '修' }}</span>
         校园服务
       </a>
       <nav aria-label="校园服务导航">
@@ -112,6 +114,8 @@ onUnmounted(() => {
     <template v-else>
     <div class="account">
       <strong>{{session.account}}</strong>
+      <a v-if="context?.identityAdmin === true" href="#/permissions"
+        :aria-current="isPermissions ? 'page' : undefined">权限管理</a>
       <a v-if="context?.permissions.includes('D_AUDIT_READ')" href="#/audit"
         :aria-current="isAudit ? 'page' : undefined">公共审计</a>
       <button class="text-btn" @click="leave">切换账号</button>
@@ -131,6 +135,7 @@ onUnmounted(() => {
       </nav>
     </template>
     <p v-if="denied || (desk && !hasAccess)" class="error" role="alert">没有访问权限</p>
+      <PermissionAdmin v-else-if="isPermissions" :key="session.userId" :request="session.request" />
       <AuditLog v-else-if="isAudit" :key="session.userId" :request="session.request"
         :rooms="session.context.roomScopes" />
       <template v-else-if="desk">

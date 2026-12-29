@@ -1,6 +1,6 @@
 # D-ID-RBAC 统一权限管理与六次开发计划
 
-关联 D-01、D-ID、A09、A13。项目开发者已选定十项设计，第一阶段已通过 PR #80 合入 main，第二阶段已通过 PR #81 合入 main，第三阶段在分支验证，第四至第六阶段待开发。D 公共变更仍需按阶段人工评审。以审核合入 main 的版本为共同依据。这里的权限编号只用于讨论和验收，不占用接口编号。
+关联 D-01、D-ID、A09、A13。项目开发者已选定十项设计，第一阶段已通过 PR #80 合入 main，第二阶段已通过 PR #81 合入 main，第三阶段已通过 PR #82 合入 main，第四阶段在分支验证，第五、六阶段待开发。D 公共变更仍需按阶段人工评审。以审核合入 main 的版本为共同依据。这里的权限编号只用于讨论和验收，不占用接口编号。
 
 [现有身份实现](D-ID.md) · [开发计划](development-plan.md) · [D 需求](../requirements/D-requirements.md) · [接口约定](../../contracts/conventions.md) · [公共分工](../adr/0005-public-layer-and-business-baseline.md)
 
@@ -247,7 +247,7 @@ Set-RbacValue "users/$uid/roles" $assignment
 
 ## RBAC-03 实施记录
 
-基于 main e0a6673，分支 feat/RBAC-03-action-checks。开发者确认相关负责人同意 D56 管理摘要、M106 只读详情、M2 撤权后仍可按原条件撤销本人申请和 D49 分级待办查看。D 身份权限由 M2 负责，D56 由 M1 负责，D20 由 M3 负责。合入前仍需非作者和受影响模块共同审核。
+基于 main e0a6673，分支 feat/RBAC-03-action-checks。开发者确认相关负责人同意 D56 管理摘要、M106 只读详情、M2 撤权后仍可按原条件撤销本人申请和 D49 分级待办查看。D 身份权限由 M2 负责，D56 由 M1 负责，D20 由 M3 负责。已通过 PR #82 合入 main（0c33863）。
 
 - D 复用原角色与权限来源。全局时长、开放时间、启用、停用、进度独立检查。D04 仍允许在原访问范围查看教室基本资料。D56 仅返回教室编号、协调编号和进度。D30 不向管理员开放。D07、限制服务、D20、D29、D49 同步核实相应细项或旧授权。
 - M1 把教室查询、座位查询、详情分开。查看不意味着可以代学生取消。本人取消和提前结束在写入前复查授权。
@@ -285,3 +285,45 @@ uv run --locked pytest -v tests/test_rbac_actions.py --basetemp "tmp/rbac03-$([g
 ```
 
 [专项测试](../../tests/test_rbac_actions.py)中 first 和 reviewer 分别模拟张老师和王老师。检查一级交接、另一人二审、成功后撤销本人申请。其余三项检查 M1 预约和 D56 两份回执齐全后变为 COMPLETED、M3 维修及安全恢复、教室开放时间与全局时长分离。
+
+## RBAC-04 实施记录
+
+基于远端 main 0c33863（#82），分支 feat/RBAC-04-permission-management，待人工审核。复用统一登录和 D01 管理员标记。仅最高管理员显示入口，D 仍独立检查每次读写。[页面](../../frontend/src/rbac/PermissionAdmin.vue)调用 D44～D48、D52～D55 和 D28。D52 分页查账号，D47 补每人各角色的范围，首次未分配按版本 0 处理。D55 返回适用教室，D54 解释当前已保存的权限来源。历史授权仅可缩减或撤销。没有新增接口、迁移、依赖或业务规则。
+
+- 账号列表每页 6 人，角色和成员每页 8 项。角色和教室选项读完所有页，目录按中文名称、编号和模块筛选。新角色由页面生成唯一编号。更改角色会影响所有成员。停用保留成员和分配范围。
+- [前端自动测试](../../frontend/tests/rbac.test.ts)覆盖入口保护、前提、角色范围、来源、旧授权、分页、重复点击及重试。frontend 下 `npm test` 85 项通过，`npm run build` 通过。根目录 `uv run --locked ruff check .`、`uv run --locked ruff format --check .` 及 `uv run --locked pytest -q tests/test_rbac_management.py tests/test_rbac_upgrade.py tests/test_rbac_actions.py` 通过，后端 15 项，使用独立临时目录。未改后端，未重跑全库。
+- 本地 Edge 无头浏览器通过 Vite 连接真实 D 和临时 SQLite。桌面检查受保护角色、新建、补选前提、禁止选 101、空范围报错、授予 202、编辑和启停。两个窗口先后保存同一账号，后一次 409，保留原因。390×844 检查范围增减、移除、撤销历史直接授权、从成员入口给王老师分配 202、按 203 筛选为空、目录搜索及页面宽度。普通工作人员直访被拒，仍保留登录。浏览器工具临时运行，不加入项目依赖。
+- 本阶段只核对管理页面的交接。业务导航自动刷新、完整影响预览与确认、变更记录在 RBAC-05，完整跨业务演示在 RBAC-06。刷新数据将重新读取服务器状态，请先记下需保留的修改。D28 旧客户端兼容能力未变。
+
+### RBAC-04 手动验收
+
+在仓库根目录打开两个 PowerShell 终端。终端一创建独立测试库，分别输入临时密码。请勿使用共享环境或真实个人资料。
+
+```powershell
+$env:CAMPUS_ENV = 'test'
+$env:D_DB_PATH = "tmp/rbac04-$([guid]::NewGuid())/d.sqlite3"
+$env:D_HOST = '127.0.0.1'
+$env:D_PORT = '18074'
+uv run --locked python -m database.migrate
+uv run --locked python -m database.seed_demo
+uv run --locked python -m backend.modules.d.provision --account operator --name "最高管理员" --email operator@example.test --identity-admin
+uv run --locked python -m backend.modules.d.provision --account zhang --name "张老师" --email zhang@example.test
+uv run --locked python -m backend.modules.d.provision --account wang --name "王老师" --email wang@example.test
+uv run --locked python -m backend.runtime d
+```
+
+终端二使用 Node.js 22.13 或更高版本，首次使用先安装锁定依赖。
+
+```powershell
+Set-Location frontend
+npm ci
+$env:CAMPUS_D_URL = 'http://127.0.0.1:18074'
+npm run dev -- --host 127.0.0.1 --port 15174 --strictPort
+```
+
+1. 打开 http://127.0.0.1:15174/#/permissions ，用 operator 登录。默认进入账号管理。查看本人不能给自己加角色。角色管理中学生、最高管理员只能查看。
+2. 新建「课程审批」，只勾选「一级通过」，按提示补选「查看一级待办」。填原因并保存。搜索该角色，编辑加上「一级驳回」。
+3. 在账号管理查 zhang，点管理，选择课程审批并点添加角色。101 不适用，指定教室留空不能保存。只选 202，填原因保存。展开有效权限中的查看一级待办，确认来源为课程审批且范围只有 202。
+4. 在角色管理停用该角色，成员仍有张老师，账号的有效权限中该来源消失。重新启用后恢复。成员中点调整或移除，移除张老师的该角色并保存。回到成员，添加 wang，只选 202 并保存。按角色和 202 筛选应只有王老师，换 203 应为空。
+5. 两个窗口分别登录 operator 并打开同一账号。一个先保存，另一个用旧版本提交应提示刷新核对，不覆盖前一次保存。切换到 zhang 直访同一路径，显示「没有访问权限」，账号仍在。手机宽度用返回列表切换账号。
+6. 查看历史授权需已有旧授权的隔离数据。新测试库默认没有，页面不提供新增直接授权。上述步骤只运行 D 和前端，不用于演示其他业务服务。验收后两个终端分别按 Ctrl+C 停止。
