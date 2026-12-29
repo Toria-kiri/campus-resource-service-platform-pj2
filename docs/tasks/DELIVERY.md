@@ -1,5 +1,7 @@
 # 课程演示和真实联调
 
+[202 教室审批交接演示](D-ID-RBAC.md#rbac-06-手动验收)使用独立入口 `uv run --locked python -m tests.rbac_demo`，请先关闭占用相同端口的常规演示。
+
 ## M3 课堂演示
 
 [现场讲稿和操作卡](M3-DEMO.md)包含预计完工的填报、更新和过期验证。执行 `uv run --locked python -m tests.course_browser --m3-only` 可单独验证 M3，不必先演示签到和违约。PR #78 已合入。下文按日期保留早期联调记录，当前结果以 [M3 验收表](M3-ACCEPTANCE.md) 为准。
