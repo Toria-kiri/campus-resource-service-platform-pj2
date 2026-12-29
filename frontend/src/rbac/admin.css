@@ -1,0 +1,184 @@
+.rbac {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  --ink: #245941;
+  --line: #d9e1d9;
+}
+.rbac :is(h1, h2, h3, p) {
+  margin: 6px 0;
+}
+.rbac h1 {
+  font:
+    600 32px/1.5 'Songti SC',
+    serif;
+  letter-spacing: 0.06em;
+}
+.rbac h2 {
+  font-size: 20px;
+}
+.rbac h3 {
+  font-size: 15px;
+  color: var(--ink);
+  margin: 14px 0 6px;
+}
+.rbac small {
+  color: #55695f;
+  font-size: 13px;
+}
+.rbac button {
+  color: var(--ink);
+  background: white;
+  border: 1px solid #c5d3ca;
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 5px 12px;
+  font-weight: 500;
+}
+.rbac button:enabled:hover {
+  background: #e6f0e9;
+  color: #143f2d;
+}
+.rbac button.rb-primary,
+.rbac button[aria-pressed='true'] {
+  color: white;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.rb-head,
+.rb-filters,
+.rb-tabs,
+.rb-floor {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rb-head {
+  justify-content: space-between;
+  margin: 6px 0;
+}
+.rb-tabs {
+  margin: 12px 0 18px;
+}
+.rb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  gap: 18px;
+  align-items: start;
+}
+.rb-card,
+.rb-placeholder {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 18px 20px;
+  border-radius: 12px;
+  min-width: 0;
+}
+.rb-placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 250px;
+  color: #53675e;
+  background: transparent;
+  border-style: dashed;
+}
+.rb-card:focus {
+  outline: none;
+}
+.rbac .rb-filters {
+  margin: 12px 0;
+}
+.rbac .rb-filters :is(select, input) {
+  flex: 1 1 40%;
+  min-width: 110px;
+  margin: 0;
+}
+.rbac .rb-filters input {
+  flex-basis: 60%;
+}
+.rb-item,
+.rbac details {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.rb-item.chosen {
+  border-left: 4px solid var(--ink);
+  padding-left: 10px;
+  background: #f5faf5;
+}
+.rb-tag,
+.rb-note {
+  background: #e9f1e9;
+  color: #295840;
+  padding: 4px 10px;
+  font-size: 13px;
+  border-radius: 5px;
+}
+.rbac .rb-note {
+  padding: 12px;
+  margin-block: 12px;
+}
+.rbac fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+}
+.rbac label {
+  display: block;
+  margin: 8px 0;
+  cursor: pointer;
+}
+.rbac input {
+  accent-color: var(--ink);
+}
+.rbac :is(input[type='checkbox'], input[type='radio']) {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin: 0 5px 2px 0;
+}
+.rb-scroll {
+  overflow: auto;
+  max-height: 38vh;
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.rb-floor {
+  gap: 8px 18px;
+}
+.rbac summary {
+  cursor: pointer;
+}
+.rbac [role='alert'] {
+  color: #923924;
+  background: #fff1ea;
+  padding: 12px;
+}
+@media (max-width: 760px) {
+  .rb-grid {
+    display: block;
+  }
+  .rb-placeholder,
+  .rb-grid.opened > div:first-child {
+    display: none;
+  }
+  .rb-card {
+    padding: 12px;
+  }
+  .rbac button {
+    min-height: 44px;
+    padding: 5px 9px;
+  }
+  .rbac label {
+    padding: 5px 0;
+  }
+  .rbac input,
+  .rbac select {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .rb-floor {
+    gap: 8px;
+  }
+}

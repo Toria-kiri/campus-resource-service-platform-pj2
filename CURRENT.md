@@ -121,4 +121,4 @@ D-DATA 本轮已准备 D03～D05 SQLite 查询、分页和插座筛选，正式�
 
 ## 统一权限管理（RBAC-01 已合入 #80）
 
-项目开发者已在本次对话确认相关方同意执行。D 身份权限仍归 M2。角色范围按账号和角色分别保存，旧角色保留全部范围，单项授权分步过渡。见 [D-01](docs/requirements/D-requirements.md)、[接口约定](contracts/conventions.md)与[六阶段清单](docs/tasks/D-ID-RBAC.md)。RBAC-02 已通过 #81 合入。RBAC-03 分支按动作和教室核对业务权限，增加 D56 只读进度、M106 只读详情和 D49 分级查看，保留撤权后撤销本人申请。见[调用与兼容](contracts/conventions.md#rbac-03-业务检查)。待共同审核，管理页面和导航仍待后续阶段。
+项目开发者已在本次对话确认相关方同意执行。D 身份权限仍归 M2。角色范围按账号和角色分别保存，旧角色保留全部范围，单项授权分步过渡。见 [D-01](docs/requirements/D-requirements.md)、[接口约定](contracts/conventions.md)与[六阶段清单](docs/tasks/D-ID-RBAC.md)。RBAC-02 已通过 #81 合入。RBAC-03 已通过 #82 合入，按动作和教室核对业务权限，增加 D56 只读进度、M106 只读详情和 D49 分级查看，保留撤权后撤销本人申请。见[调用与兼容](contracts/conventions.md#rbac-03-业务检查)。RBAC-04 分支提供最高管理员的账号、角色、成员、有效权限及目录页面，待人工审核。自动刷新、影响确认和变更记录留待 RBAC-05。
