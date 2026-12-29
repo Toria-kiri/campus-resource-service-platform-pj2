@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from . import identity
+from . import identity, role_catalog, role_queries
 from .queries import offset, page_value
 
 router = APIRouter()
@@ -62,6 +62,8 @@ class Permissions(Change):
 
 
 class Role(Permissions):
+    enabled: bool = True
+    description: str = ""
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
@@ -221,27 +223,57 @@ def logout(request: Request, key: Key):
 def permissions(request: Request):
     with identity.transaction(db_path(request)) as db:
         identity.require_admin(db, bearer(request))
-    return {
-        "items": [
-            {"permission": key, "description": text}
-            for key, text in sorted(identity.PERMISSIONS.items())
-        ]
-    }
+        return {"items": role_catalog.catalog(role_queries.roles(db))}
+
+
+Page = Annotated[int, Query(ge=1)]
+Size = Annotated[int, Query(ge=1, le=100)]
 
 
 @router.get("/api/v1/d/roles", operation_id="D45")
 def roles(
-    request: Request,
-    page: Annotated[int, Query(ge=1)] = 1,
-    size: Annotated[int, Query(ge=1, le=100)] = 20,
+    request: Request, page: Page = 1, size: Size = 20, keyword: NonEmpty | None = None
 ):
     with identity.transaction(db_path(request)) as db:
         identity.require_admin(db, bearer(request))
-        rows = db.execute(
-            "SELECT * FROM d_identity_roles ORDER BY role_id LIMIT ? OFFSET ?",
-            (size + 1, offset(page, size)),
-        ).fetchall()
-        return page_value([identity.role_value(row) for row in rows], page, size)
+        return page_value(role_queries.roles(db, keyword or "", page, size), page, size)
+
+
+@router.get("/api/v1/d/users", operation_id="D52")
+def users(
+    request: Request,
+    page: Page = 1,
+    size: Size = 20,
+    keyword: NonEmpty | None = None,
+    roleId: NonEmpty | None = None,
+    roomId: NonEmpty | None = None,
+):
+    with identity.transaction(db_path(request)) as db:
+        identity.require_admin(db, bearer(request))
+        return role_queries.users(db, page, size, keyword or "", roleId, roomId)
+
+
+@router.get("/api/v1/d/roles/{roleId}/members", operation_id="D53")
+def members(request: Request, roleId: NonEmpty, page: Page = 1, size: Size = 20):
+    with identity.transaction(db_path(request)) as db:
+        identity.require_admin(db, bearer(request))
+        return role_queries.users(db, page, size, "", roleId, None, members=True)
+
+
+@router.get("/api/v1/d/users/{userId}/effective-access", operation_id="D54")
+def effective_access(request: Request, userId: NonEmpty):
+    with identity.transaction(db_path(request)) as db:
+        identity.require_admin(db, bearer(request))
+        return identity.effective_access(db, identity.require_account(db, userId))
+
+
+@router.get("/api/v1/d/role-scope-rooms", operation_id="D55")
+def scope_rooms(
+    request: Request, page: Page = 1, size: Size = 20, roleId: NonEmpty | None = None
+):
+    with identity.transaction(db_path(request)) as db:
+        identity.require_admin(db, bearer(request))
+        return role_queries.scope_rooms(db, roleId, page, size)
 
 
 @router.get("/api/v1/d/users/{userId}/roles", operation_id="D47")
@@ -264,7 +296,7 @@ def put_role(request: Request, roleId: NonEmpty, body: Role, key: Key):
         key,
         "role",
         roleId,
-        body.model_dump(),
+        body.model_dump(exclude_unset=True),
         identity.change_role,
     )
 

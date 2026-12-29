@@ -1,6 +1,6 @@
 # D-ID-RBAC 统一权限管理与六次开发计划
 
-关联 D-01、D-ID、A09、A13。项目开发者已选定十项设计，第一阶段已完成本地验证，后五阶段待开发。公共契约、数据库结构和跨模块规则待相关负责人评审。以审核合入 main 的版本为共同依据。这里的权限编号只用于讨论和验收，不占用接口编号。
+关联 D-01、D-ID、A09、A13。项目开发者已选定十项设计，第一阶段已通过 PR #80 合入 main，第二阶段在分支验证，第三至第六阶段待开发。D 公共变更仍需按阶段人工评审。以审核合入 main 的版本为共同依据。这里的权限编号只用于讨论和验收，不占用接口编号。
 
 [现有身份实现](D-ID.md) · [开发计划](development-plan.md) · [D 需求](../requirements/D-requirements.md) · [接口约定](../../contracts/conventions.md) · [公共分工](../adr/0005-public-layer-and-business-baseline.md)
 
@@ -118,7 +118,7 @@ E10 维护通知邮箱沿用 D39 现有管理要求，独立列入目录，不�
 
 ## RBAC-01 实施记录
 
-基于 main 68fb7ae。开发者在对话中答复“已确认，直接执行”。本记录只说明分支开发依据，最终审核及合并待记录。沿用 D 的 HTTP 边界、数据所有权和 SQLite 迁移方式，未引入新的部署或架构决策。
+基于 main 68fb7ae。开发者在对话中答复“已确认，直接执行”。该阶段已通过 PR #80 合入 main（94ebeb4）。沿用 D 的 HTTP 边界、数据所有权和 SQLite 迁移方式，未引入新的部署或架构决策。
 
 ### 权限和调用方映射
 
@@ -152,3 +152,95 @@ E10 维护通知邮箱沿用 D39 现有管理要求，独立列入目录，不�
 - 在仓库根目录运行 `uv run --locked pytest -q tests/test_rbac_upgrade.py tests/test_foundation.py backend/modules/d/tests/test_identity.py tests/test_d_audit_http.py`。Windows 默认临时目录不可用时追加 `--basetemp "tmp/rbac-$([guid]::NewGuid())"`。运行 `uv run --locked --with jsonschema --with openapi-spec-validator python contracts/tools/validate_contracts.py` 检查契约和示例。
 - [真实网络测试](../../tests/test_rbac_upgrade.py)按 202 一级审批和 203 管理分别授权，检查 D47、D01、D02，模拟旧页面覆盖与重复保存，再撤销一级审批，用原登录复查。王老师原登录可接手 202 的 D 权限检查且无权审批 203。真实 M2 待办和页面交接由 RBAC-06 验收。
 - 本地 `uv run --locked pytest -q --tb=short` 使用独立临时目录，收集时 251 项全部通过，1 条 TestClient 弃用提示。随后扩展空分配、重复角色及王老师交接，单独复跑 tests/test_rbac_upgrade.py 共 5 项通过。Ruff 检查及 187 个文件的格式检查通过。契约校验覆盖 4 份 OpenAPI、95 项操作及 78 组示例。仅后端及文档变更，前端和 GitHub CI 待后续验证。
+
+## RBAC-02 实施记录
+
+基于 origin/main 94ebeb4，分支 feat/RBAC-02-role-management，待人工评审。沿用 RBAC-01 的正式路径、字段、数据所有权和部署方式，无新公共接口或表结构。M2 负责 D 身份服务，M1、M2、M3 复核范围和旧权限兼容，M3 同时核对启停审计。
+
+- [第 12 版迁移](../../database/migrations/d_012_role_templates.sql)只加 17 个模板。旧编号冲突给新模板另取编号，同名给新模板加「预置」，不覆盖旧角色、成员、会话或授权。升级库按 D45 的实际编号操作。学生和最高管理员的成员由账号身份确定，D53 显示只读模板版本，D47/D48 仅管理显式分配。禁止自授权，也禁止编辑最高管理员历史持有的业务角色以间接提权。
+- [D44 目录](../../backend/modules/d/role_catalog.py)列出分组、适用范围、依赖和关联角色。65 项设计中修20拆成申请、复核两项，另保留旧动作组。D46 校验前提，不自动代选。D45 搜索角色，D52 先按姓名或账号及同一份角色范围过滤再分页，D53 查成员，D55 过滤适用教室，报修保留停用教室。见[管理查询](../../backend/modules/d/role_queries.py)和[HTTP 入口](../../backend/modules/d/identity_api.py)。
+- [D01、D02、D54](../../backend/modules/d/identity.py)共用授权计算。每项动作分别合并有效来源，D54 另列历史单项及其版本。D40 公开读取由系统提供，D39 仍仅身份管理员操作。全局时长修改不能按指定教室分配。停用只移除该角色贡献，不清成员。成员添加、移除、调整范围时同步更新对应角色版本，D46 保存前重读 D45，409 时重新核实成员。D48 仍使用账号分配版本。两次保存之间没有跨账号锁定。
+- D28 只接受原有动作，保留旧调用方兼容，包括原来的新增和调整。新授权使用角色。细项不会反向授予整个旧动作组。M1/M2/M3 和 D 业务入口逐项接入属于 RBAC-03。页面、影响预览确认、变更记录查询和完整交接分属 RBAC-04～06。本阶段只验证 D 的权限结果。
+- [真实网络测试](../../tests/test_rbac_management.py)含模板与旧编号冲突、管理员保护、多来源撤销、停用后原登录、重复提交、分页、范围、错误版本及审计失败回滚。运行 `uv run --locked pytest -v tests/test_rbac_management.py tests/test_rbac_upgrade.py --basetemp "tmp/rbac02-$([guid]::NewGuid())"`。仅使用隔离 SQLite 和本机 HTTP。
+
+### 本地验证结果
+
+- 首轮回归发现 D29 缺少分页函数引用，导致维修人目录和 6 项 M3 派单联调失败。恢复引用后执行 `uv run --locked pytest -q --tb=short --basetemp "tmp/rbac02-final-$([guid]::NewGuid())"`，259 项全部通过（含新增的 6 项），耗时 519.83 秒。仅有一条 Starlette TestClient 弃用提示。
+- `uv run --locked ruff check .` 和 `uv run --locked ruff format --check .` 通过，190 个文件格式正确。按 RBAC-01 的契约命令验证 4 份 OpenAPI、95 个操作、78 组示例。另用真实 D 和隔离库，比对 D44～D48、D52～D55 的 9 份成功响应与公共字段定义，均通过。
+- 本机单独启动 D，用随机密码自动准备账号并执行下方 PowerShell 请求，未手工输入密码。迁移先 12 后 0，停用后原登录仅保留 203 教室管理，恢复后可见 202 一级审批。普通账号查询用户返回 403，旧版本保存返回 409。未修改前端，未运行浏览器和前端构建。GitHub CI 和人工评审待 PR。
+
+### Windows PowerShell 手动验收
+
+在仓库根目录打开两个新终端。下面使用随机命名的独立库和本机 18002 端口。确认端口空闲，任一步失败先停下检查。只用合成账号，在提示时输入临时密码。已有开发库请使用根 README 的升级步骤，勿在共享库执行此例。
+
+终端一，创建隔离数据并启动 D。首次迁移应新增 12 版，第二次 0 版。
+
+```powershell
+$env:CAMPUS_ENV = 'test'
+$env:D_DB_PATH = "tmp/rbac02-$([guid]::NewGuid())/d.sqlite3"
+$env:D_HOST = '127.0.0.1'
+$env:D_PORT = '18002'
+uv run --locked python -m database.migrate
+uv run --locked python -m database.migrate
+uv run --locked python -m database.seed_demo
+uv run --locked python -m backend.modules.d.provision --account operator --name "身份管理员" --email operator@example.test --identity-admin
+uv run --locked python -m backend.modules.d.provision --account zhang --name "张老师" --email zhang@example.test
+uv run --locked python -m backend.runtime d
+```
+
+终端二，登录并查目录。用刚才输入的两个密码，别把登录响应或请求头贴到 PR。
+
+```powershell
+$base = 'http://127.0.0.1:18002/api/v1/d'
+function Get-RbacHeaders($account) {
+    $credential = Get-Credential -UserName $account -Message "输入 $account 的临时密码"
+    $body = @{account=$account;password=$credential.GetNetworkCredential().Password} | ConvertTo-Json
+    $login = Invoke-RestMethod "$base/sessions" -Method Post -ContentType 'application/json' -Headers @{'Idempotency-Key'=[guid]::NewGuid().ToString()} -Body ([Text.Encoding]::UTF8.GetBytes($body))
+    return @{Authorization="Bearer $($login.accessToken)"}
+}
+$admin = Get-RbacHeaders operator
+$teacher = Get-RbacHeaders zhang
+(Invoke-RestMethod "$base/roles?size=100" -Headers $admin).items | Format-Table roleId,name,enabled,protected,memberCount
+(Invoke-RestMethod "$base/permissions" -Headers $admin).items | Where-Object permission -like 'M2_REVIEW_L1*'
+(Invoke-RestMethod "$base/role-scope-rooms?roleId=preset.review-l1" -Headers $admin).items.roomId
+$uid = (Invoke-RestMethod "$base/users?keyword=zhang" -Headers $admin).items[0].userId
+```
+
+应看到 17 个角色，学生和最高管理员受保护。一级审批仅有 202、203、301、302、303 可选。接下来只对新建的张老师账号授权。
+
+```powershell
+function Set-RbacValue($path, $payload) {
+    $json = $payload | ConvertTo-Json -Depth 8
+    $headers = $admin + @{'Idempotency-Key'=[guid]::NewGuid().ToString()}
+    Invoke-RestMethod "$base/$path" -Headers $headers -Method Put -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+}
+$assignment = @{
+    subjectId=$uid; expectedVersion=0; reason='课程验收'
+    roleIds=@('preset.review-l1','preset.rooms')
+    roleScopes=@(
+        @{roleId='preset.review-l1';scope='SELECTED';roomIds=@('202')}
+        @{roleId='preset.rooms';scope='SELECTED';roomIds=@('203')}
+    )
+}
+Set-RbacValue "users/$uid/roles" $assignment
+(Invoke-RestMethod "$base/roles/preset.review-l1/members" -Headers $admin).items | ConvertTo-Json -Depth 6
+(Invoke-RestMethod "$base/users/$uid/effective-access" -Headers $admin).sources | Format-Table permission,sourceId,roomIds
+function Set-ReviewEnabled([bool]$enabled) {
+    $role = (Invoke-RestMethod "$base/roles?keyword=preset.review-l1" -Headers $admin).items[0]
+    Set-RbacValue "roles/$($role.roleId)" @{
+        expectedVersion=$role.version; name=$role.name; permissions=$role.permissions
+        enabled=$enabled; reason='核对角色状态'
+    }
+}
+Set-ReviewEnabled $false
+(Invoke-RestMethod "$base/context" -Headers $teacher).permissionRooms
+Set-ReviewEnabled $true
+(Invoke-RestMethod "$base/context" -Headers $teacher).permissionRooms
+```
+
+成功请求均为 200。停用后张老师只保留 203 管理动作。启用后原登录重新看到 202 一级审批动作，203 没有审批权。最后可分别运行以下两行，预期出现 403 和 409。若首次授权就出现 409，请先核实是否复用了旧库，不要盲目改版本覆盖。401 时重新登录。结束后在终端一按 Ctrl+C 停止服务并关闭两个终端。
+
+```powershell
+Invoke-RestMethod "$base/users" -Headers $teacher
+Set-RbacValue "users/$uid/roles" $assignment
+```
