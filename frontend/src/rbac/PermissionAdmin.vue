@@ -13,11 +13,12 @@ import {
   type Permission,
   type Account,
 } from './access'
+import Changes from './Changes.vue'
 import Accounts from './Accounts.vue'
 import Roles from './Roles.vue'
 import './admin.css'
 const props = defineProps<{ request: Request }>()
-const tabs = ['账号管理', '角色管理', '权限目录']
+const tabs = ['账号管理', '角色管理', '权限目录', '变更记录']
 const tab = ref(0),
   busy = ref(false),
   error = ref(''),
@@ -103,6 +104,7 @@ onMounted(() => load())
       @editing="success = ''"
       @manage="(account, role) => open(0, account, role)"
     />
+    <Changes v-else-if="tab === 3" :request="request" />
     <div v-else class="rb-card">
       <div class="rb-filters">
         <input aria-label="搜索权限" v-model="keyword" placeholder="搜索权限名称或编号" /><select

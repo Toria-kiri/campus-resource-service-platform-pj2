@@ -1,13 +1,17 @@
 <script setup lang="ts">
+import {allowedIn,type Permissions} from '../permissions'
 import { businessNow } from '../businessTime'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { RequestError, type Request } from './workspace'
 import { prepare, readSettings, root, saveChange, validDisplay,
   type Change, type DisplayCode, type Edit, type Policy, type Receipt, type Room } from './admin'
 
-const props = defineProps<{request:Request; display:boolean}>()
+const props = defineProps<{request:Request; display:boolean;context:Permissions}>()
 const rooms = ref<Room[]>([]), policy = ref<Policy>(), id = ref('')
 const room = computed(() => rooms.value.find(item => item.roomId === id.value))
+const can=(action:string)=>allowedIn(props.context,id.value,action,'ROOM_MANAGE')
+const globalEdit=computed(()=>props.context.permissions.includes('ROOM_POLICY_EDIT')||
+  (rooms.value.length===9&&rooms.value.every(r=>allowedIn(props.context,r.roomId,'ROOM_MANAGE'))))
 const start = ref(''), end = ref(''), hours = ref(0)
 const busy = ref(false), error = ref(''), message = ref('')
 const dialog = ref<HTMLDialogElement>(), edit = shallowRef<Edit>(), reason = ref('')
@@ -52,11 +56,20 @@ async function load() {
   rooms.value = []
   policy.value = undefined
   try {
+    if(!props.display && props.context.permissions.includes('ROOM_POLICY_EDIT') &&
+      !props.context.permissions.some(p=>['ROOM_MANAGE','ROOM_CONFIG_READ','ROOM_ENABLE','ROOM_DISABLE','ROOM_WINDOW_EDIT','ROOM_STOP_READ'].includes(p))){
+      const value=await props.request<Policy>(root+'/reservation-policy',undefined,undefined,signal())
+      policy.value=value
+      hours.value=value.maxHours
+      return
+    }
     const data = await readSettings(props.request,props.display,signal())
-    rooms.value = data.rooms
+    rooms.value = data.rooms.filter(r=>props.display
+      ? allowedIn(props.context,r.roomId,'ROOM_CODE_DISPLAY')
+      : allowedIn(props.context,r.roomId,'ROOM_MANAGE','ROOM_CONFIG_READ','ROOM_ENABLE','ROOM_DISABLE','ROOM_WINDOW_EDIT','ROOM_STOP_READ'))
     policy.value = data.policy
     hours.value = data.policy?.maxHours ?? 0
-    select(room.value ? id.value : data.rooms[0].roomId)
+    if(rooms.value.length)select(room.value ? id.value : rooms.value[0].roomId)
   } catch (e) {
     error.value += ' ' + (e instanceof RequestError ? e.message : '未能读取当前配置，请刷新重试。')
   }
@@ -173,12 +186,12 @@ async function execute() {
         <section class="panel">
           <div class="bar">
             <h3>{{id}} 教室 · {{room.disabled?'已停用':'已启用'}}</h3>
-            <button :class="room.disabled?'primary':'danger'" :disabled="locked" @click="confirm({kind:'status',room})">
+            <button v-if="can(room.disabled?'ROOM_ENABLE':'ROOM_DISABLE')" :class="room.disabled?'primary':'danger'" :disabled="locked" @click="confirm({kind:'status',room})">
               {{room.disabled?'启用教室':'停用教室'}}
             </button>
           </div>
           <p>{{room.disabled?'启用不会恢复旧预约，也不会解除维修限制。':'停用立即阻止新预约，并发起已有预约的取消处理。'}}</p>
-          <form @submit.prevent="confirm({kind:'opening',room,start,end})">
+          <form v-if="can('ROOM_WINDOW_EDIT')" @submit.prevent="confirm({kind:'opening',room,start,end})">
             <h3>每日开放时间</h3>
             <p>北京时间 · 当天结束。缩短时间若影响已有占用，系统将拒绝保存。</p>
             <div class="fields">
@@ -188,16 +201,17 @@ async function execute() {
             </div>
           </form>
         </section>
-        <form v-if="policy" class="panel" @submit.prevent="confirm({kind:'hours',policy,hours})">
+
+      </div>
+    </div>
+        <form v-if="policy && globalEdit" class="panel" @submit.prevent="confirm({kind:'hours',policy,hours})">
           <h3>全校个人预约上限</h3>
-          <p>需拥有全部教室的管理权限。只影响之后的新预约，已预约的时长不变。</p>
+          <p>此项设置影响全校。只影响之后的新预约，已预约的时长不变。</p>
           <div class="fields">
             <label>每次最多（小时）<input v-model.number="hours" type="number" required min="1" step="1"></label>
             <button class="primary" :disabled="locked || hours===policy.maxHours">保存上限</button>
           </div>
         </form>
-      </div>
-    </div>
     <dialog ref="dialog" aria-labelledby="change-title">
       <form v-if="edit" @submit.prevent="send">
         <h3 id="change-title">确认配置变更</h3>

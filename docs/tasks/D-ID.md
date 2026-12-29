@@ -28,4 +28,4 @@ uv run --locked python -m backend.runtime d --env-file .env.development
 - 已用隔离 SQLite 验证由 D 基础版本升级、迁移重跑、演示资料、密码登录与重放、角色、按教室授权与撤销、跨服务／跨教室委托拒绝和退出。该检查使用现有 Python 3.8 的兼容加载器直接执行领域代码，不代表 Python 3.12 上的 HTTP 或 CI 已通过。
 - 新增 [D 身份路由验收](../../backend/modules/d/tests/test_identity.py) 和更新的基础迁移及 D 查询回归。标准 Python 3.12、FastAPI/pytest、Ruff 本机未运行，因项目工具链不在本机且下载未获授权。D20/D21、D29 的 M3 正式调用及跨模块正式网络验收待完成。
 
-RBAC-01、02 已分别合入 #80、#81。RBAC-03 已合入 #82，RBAC-04 分支提供[权限管理页面](D-ID-RBAC.md#rbac-04-手动验收)，见[后端验收](D-ID-RBAC.md#rbac-03-实施记录)。RBAC-02 的角色模板、成员与来源查询、启停和手动验收见[统一权限管理设计与六次开发任务](D-ID-RBAC.md)，包括角色编辑、按角色分配教室范围和 202 审批交接验收。
+RBAC-01、02 已分别合入 #80、#81。RBAC-03 已合入 #82，RBAC-05 的 D57/D58 及审计联动见[阶段验证](D-ID-RBAC.md#rbac-05-实施记录)。RBAC-04 已合入 #83，提供[权限管理页面](D-ID-RBAC.md#rbac-04-手动验收)，见[后端验收](D-ID-RBAC.md#rbac-03-实施记录)。RBAC-02 的角色模板、成员与来源查询、启停和手动验收见[统一权限管理设计与六次开发任务](D-ID-RBAC.md)，包括角色编辑、按角色分配教室范围和 202 审批交接验收。

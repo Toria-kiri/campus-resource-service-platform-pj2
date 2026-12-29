@@ -10,7 +10,7 @@ import {
 } from './booking'
 
 type Page<T> = { items: T[]; hasMore: boolean }
-type Context = { permissions: string[] }
+import {allowedIn,type Permissions as Context} from '../permissions'
 type Operation = { requestId: string; status: string; error?: { message: string } }
 type Application = {
   applicationId: string
@@ -73,8 +73,13 @@ const busy = ref(false)
 const message = ref('')
 const error = ref('')
 const actionKeys = new Map<string, string>()
-const mayApply = computed(() => props.context.permissions.includes('M2_APPLY'))
-const reviewerStages = computed(() => [1, 2].filter(i => props.context.permissions.includes('M2_APPROVE_L' + i)))
+const permits=(code:string,room:string)=>allowedIn(props.context,room,code)
+const mayApply = computed(() => props.context.permissions.some(p=>p==='M2_APPLY'||p==='M2_ROOM_READ'))
+function decisionAllowed(action:string){
+ const a=selected.value
+ return a && (permits('M2_APPROVE_L'+a.currentStage,a.roomId)||permits('M2_REVIEW_L'+a.currentStage+'_'+action,a.roomId))
+}
+const reviewerStages = computed(() => [1, 2].filter(i => props.context.permissions.includes('M2_APPROVE_L' + i)||props.context.permissions.includes('M2_REVIEW_L'+i+'_READ')))
 const buildings = computed(() => [...new Set(roomList.value.map(r => r.building))].sort())
 const visibleRooms = computed(() => roomList.value.filter(r => !building.value || r.building === building.value))
 const room = computed(() => visibleRooms.value.find(r => r.roomId === booking.roomId))
@@ -278,7 +283,7 @@ async function refreshOperation() {
         <label>预计人数 <input v-model.number="booking.count" type="number" min="1" :max="room?.effectiveCapacity" required></label>
         <p v-if="room && (bookingError || participantError)" class="m2-guidance">{{ bookingError || participantError }}</p>
         <button type="button" :disabled="busy || !!bookingError" @click="run(preview)">查询可用时段</button>
-        <button :disabled="busy || !!bookingError || !!participantError">提交申请</button>
+        <button v-if="permits('M2_SUBMIT',booking.roomId)||permits('M2_APPLY',booking.roomId)" :disabled="busy || !!bookingError || !!participantError">提交申请</button>
       </form>
       <template v-if="section === 'apply' && snapshot">
         <p>这是查询时的可用性，终审还会重新核实。</p>
@@ -325,10 +330,10 @@ async function refreshOperation() {
         </ul>
         <button v-if="pending" :disabled="busy" @click="run(refreshOperation)">查询操作进度</button>
         <button v-if="section === 'mine' && canWithdraw" :disabled="busy" @click="run(() => decide('withdraw'))">撤销申请</button>
-        <div v-if="mayDecide">
+        <div v-if="mayDecide && (decisionAllowed('APPROVE')||decisionAllowed('REJECT'))">
           <label>审批意见 <textarea v-model.trim="comment" maxlength="200"></textarea></label>
-          <button :disabled="busy" @click="run(() => decide('APPROVE'))">通过</button>
-          <button :disabled="busy || 2 > [...comment].length" @click="run(() => decide('REJECT'))">驳回</button>
+          <button :disabled="busy" v-if="decisionAllowed('APPROVE')" @click="run(() => decide('APPROVE'))">通过</button>
+          <button :disabled="busy || 2 > [...comment].length" v-if="decisionAllowed('REJECT')" @click="run(() => decide('REJECT'))">驳回</button>
         </div>
       </section>
   </section>

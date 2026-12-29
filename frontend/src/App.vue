@@ -9,7 +9,7 @@ import DispatchBoard from './m3/DispatchBoard.vue'
 import AuditLog from './AuditLog.vue'
 import PermissionAdmin from './rbac/PermissionAdmin.vue'
 import AccountLogin from './AccountLogin.vue'
-import { session, restore, logout, canOpen, pendingLogin } from './session'
+import { session, restore, logout, refreshAccess, refreshError, canOpen, pendingLogin } from './session'
 import OrderDetail from './m3/OrderDetail.vue'
 import RoomApproval from './m2/RoomApproval.vue'
 
@@ -72,17 +72,23 @@ const detail = computed(() => {
     return ''
   }
 })
+const accessVersion=ref(0)
+watch(session,()=>accessVersion.value++)
+function syncPermissions(){void refreshAccess()}
 function navigate() {
+  syncPermissions()
   hash.value = location.hash || '#/seats'
   if (desk.value || detail.value !== submittedId.value) submittedId.value = ''
   window.scrollTo(0, 0)
 }
 onMounted(() => {
   window.addEventListener('hashchange', navigate)
+  window.addEventListener('focus',syncPermissions)
   void recover()
 })
 onUnmounted(() => {
   window.removeEventListener('hashchange', navigate)
+  window.removeEventListener('focus',syncPermissions)
 })
 </script>
 <template>
@@ -112,6 +118,7 @@ onUnmounted(() => {
     </section>
     <AccountLogin v-else-if="!session" @retry="failed=true"/>
     <template v-else>
+    <p v-if="refreshError" role="alert">{{refreshError}} <button @click="syncPermissions">重试</button></p>
     <div class="account">
       <strong>{{session.account}}</strong>
       <a v-if="context?.identityAdmin === true" href="#/permissions"
@@ -125,6 +132,7 @@ onUnmounted(() => {
       报修已提交。
       <button class="text-btn" @click="submittedId = ''">关闭</button>
     </p>
+    <template :key="accessVersion" v-if="session">
     <template v-if="isM3">
       <div v-if="!denied && (!desk || hasAccess)" class="repair-heading">
         <h1>{{ repairTitle }}</h1>
@@ -137,11 +145,11 @@ onUnmounted(() => {
     <p v-if="denied || (desk && !hasAccess)" class="error" role="alert">没有访问权限</p>
       <PermissionAdmin v-else-if="isPermissions" :key="session.userId" :request="session.request" />
       <AuditLog v-else-if="isAudit" :key="session.userId" :request="session.request"
-        :rooms="session.context.roomScopes" />
+        :rooms="session.context.permissionRooms?.D_AUDIT_READ ?? session.context.roomScopes" />
       <template v-else-if="desk">
         <template v-if="context && hasAccess">
           <OrderDetail
-            v-if="detail"
+            :access="context" v-if="detail"
             :key="desk + detail"
             :id="detail"
             :dispatch-rooms="desk === 'dispatch' ? context.roomScopes : undefined"
@@ -168,12 +176,13 @@ onUnmounted(() => {
           <DispatchBoard v-else :query="query" :rooms="context.roomScopes" />
         </template>
       </template>
-      <OrderDetail v-else-if="detail" :key="detail" :id="detail" :can-report="workspace.report"
+      <OrderDetail v-else-if="detail" :key="detail" :id="detail" :access="session.context"
         :back-href="orderHref('#/my', query)" />
       <OrdersList v-else-if="isList" :query="query" />
     <SeatWorkspace v-else-if="isHistory" :session="session" :route="route" />
     <RoomApproval v-else-if="isRoomApproval" :token="session.token" :context="session.context"/>
     <ReportForm v-else @submitted="submittedId = $event" />
+    </template>
     </template>
   </main>
 </template>

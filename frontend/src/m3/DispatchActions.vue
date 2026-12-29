@@ -3,9 +3,13 @@ import { computed, ref } from 'vue'
 import { orderPath, writeOrder, type Order } from './api'
 import { campusTimestamp } from './impact'
 import { availableActions } from './dispatch'
-const props = defineProps<{ order: Order }>()
+const props = defineProps<{ can:(...codes:string[])=>boolean; order: Order }>()
 const emit = defineEmits<{ saved: [order: Order, message: string]; pending: [value: boolean] }>()
-const actions = computed(() => availableActions(props.order))
+const actions = computed(() => availableActions(props.order).filter(action =>
+  props.can('M3_DISPATCH', {
+    assessment:'M3_ASSESS', reject:'M3_REJECT', 'stop-corrections':'M3_CORRECTION_REQUEST',
+    assignments: props.order.status==='SUBMITTED'?'M3_ASSIGN':'M3_REASSIGN',
+  }[action])))
 const mode = ref(actions.value.includes('assignments') ? 'assignments' : actions.value[0])
 const valid = ref('true'),
   urgency = ref(props.order.urgency),

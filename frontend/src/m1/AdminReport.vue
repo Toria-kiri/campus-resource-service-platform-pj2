@@ -4,11 +4,13 @@ import { campusDate } from '../booking/availability'
 import ResourcePeriods from '../booking/ResourcePeriods.vue'
 import { labels } from './history'
 import { loadReport, shiftDay, type Filters } from './report'
+import {allowedIn,type Permissions} from '../permissions'
 import type { Request } from './workspace'
 
-const props = defineProps<{request:Request}>()
+const props = defineProps<{request:Request;context:Permissions}>()
+const rooms = props.context.roomScopes.filter(room=>allowedIn(props.context,room,'M1_REPORT_READ','M1_SEAT_REPORT','M1_ROOM_REPORT'))
 const today = campusDate()
-const filters = reactive<Filters>({room:'101',seat:'',from:today,to:today,status:''})
+const filters = reactive<Filters>({room:rooms[0]??'',seat:'',from:today,to:today,status:''})
 const day = ref(today), busy = ref(false), error = ref('')
 const result = shallowRef<Awaited<ReturnType<typeof loadReport>>>()
 const controller = new AbortController()
@@ -42,8 +44,8 @@ async function search(page=1, target=filters.from) {
     <h2>教室预约与资源状态</h2>
     <fieldset :disabled="busy">
       <form class="panel query" @input="clear" @submit.prevent="search()">
-        <label>教室编号<input v-model.trim="filters.room" required inputmode="numeric" placeholder="例如 101"></label>
-        <label>座位号<input v-model.trim="filters.seat" inputmode="numeric" placeholder="全部座位"></label>
+        <label>教室编号<select v-model="filters.room" required @change="filters.seat='';clear()"><option v-for="room in rooms" :key="room">{{room}}</option></select></label>
+        <label v-if="allowedIn(context,filters.room,'M1_SEAT_REPORT','M1_REPORT_READ')">座位号<input :required="!allowedIn(context,filters.room,'M1_ROOM_REPORT','M1_REPORT_READ')" v-model.trim="filters.seat" inputmode="numeric"  :placeholder="allowedIn(context,filters.room,'M1_ROOM_REPORT','M1_REPORT_READ')?'全部座位':'请输入座位号'"></label>
         <label>开始日期<input type="date" v-model="filters.from" required></label>
         <label>结束日期<input type="date" v-model="filters.to" required></label>
         <label>预约状态<select v-model="filters.status">

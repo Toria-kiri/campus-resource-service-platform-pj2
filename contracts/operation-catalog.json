@@ -1101,6 +1101,54 @@
     "async_": false
   },
   {
+    "module": "D",
+    "id": "D57",
+    "method": "get",
+    "path": "/api/v1/d/permission-changes",
+    "title": "查询权限变更记录",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": null,
+    "result": "PermissionChangePage",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [
+      "page",
+      "size",
+      "keyword",
+      "subjectId",
+      "action",
+      "dateFrom",
+      "dateTo"
+    ],
+    "notes": "仅最高管理员可查已保存的权限变更。按北京时间、操作、目标账号过滤后分页。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D58",
+    "method": "post",
+    "path": "/api/v1/d/permission-preview",
+    "title": "预览权限变更",
+    "requirements": [
+      "D-01"
+    ],
+    "permission": "身份权限管理员",
+    "body": "PreviewRequest",
+    "result": "PermissionPreview",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M2",
+    "query": [],
+    "notes": "仅最高管理员试算。返回变更前后、成员和有效权限差异，不写入持久记录。",
+    "async_": false
+  },
+  {
     "module": "M1",
     "id": "M101",
     "method": "get",

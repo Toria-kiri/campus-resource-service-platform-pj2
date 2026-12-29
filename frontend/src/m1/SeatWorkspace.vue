@@ -40,9 +40,9 @@ watch(active, page => {
         :locked="locked" :revision="revision" @book="action?.confirm({kind:'M104',seat:$event})" />
       <BookingAvailability v-else-if="active.mode === 'availability'" :request="session.request"
         :personal="session.access.personal" :whole-room="session.access.wholeRoom"/>
-      <RoomAdmin v-else-if="active.mode==='settings' || active.mode==='display'"
+      <RoomAdmin :context="session.context" v-else-if="active.mode==='settings' || active.mode==='display'"
         :key="active.mode" :display="active.mode==='display'" :request="session.request" />
-      <AdminReport v-else-if="active.mode==='report'" :request="session.request" />
+      <AdminReport :context="session.context" v-else-if="active.mode==='report'" :request="session.request" />
       <SeatHistory v-else :key="active.mode" :mode="active.mode" :request="session.request"
         :locked="locked" :revision="revision" @confirm="action?.confirm($event)" @recover="action?.recover($event)"/>
   </section>

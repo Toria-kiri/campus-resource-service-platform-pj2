@@ -53,7 +53,9 @@ for module in ("d", "m1", "m2", "m3"):
                 p["name"] == "X-CSRF-Token" for p in operation["parameters"]
             ), oid
             business_decision = (
-                "RBAC_03_BRANCH"
+                "RBAC_05_BRANCH"
+                if oid in {"D57", "D58"}
+                else "RBAC_03_BRANCH"
                 if oid == "D56"
                 else "RBAC_01_BRANCH"
                 if oid
@@ -103,6 +105,8 @@ for module in ("d", "m1", "m2", "m3"):
                     53,
                     54,
                     55,
+                    57,
+                    58,
                 }
                 number = int(oid[1:])
                 owner = (

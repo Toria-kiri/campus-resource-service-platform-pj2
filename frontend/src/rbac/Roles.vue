@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReviewDialog from './ReviewDialog.vue'
 import { computed, ref, nextTick } from 'vue'
 import {
   root,
@@ -8,7 +9,6 @@ import {
   scopes,
   range,
   missing,
-  writer,
   message,
   type Role,
   type Account,
@@ -53,7 +53,7 @@ const choices = computed(() =>
   ),
 )
 const needed = computed(() => missing(props.actions, draft.value?.permissions ?? []))
-const write = writer(props.request)
+const dialog = ref<InstanceType<typeof ReviewDialog>>()
 let revision = 0
 async function edit(role?: Role, view = 'edit') {
   revision++
@@ -101,14 +101,15 @@ async function save() {
   emit('saving', true)
   error.value = ''
   try {
-    await write('roles/' + id(r.roleId), {
+    const body = {
       expectedVersion: r.version,
       name: r.name.trim(),
       description: r.description.trim(),
       enabled: r.enabled,
       permissions: r.permissions,
       reason: reason.value.trim(),
-    })
+    }
+    if (!(await dialog.value?.review('roles/' + id(r.roleId), r.roleId, body, r.name))) return
     emit('saved', '已保存角色「' + r.name + '」。')
   } catch (e) {
     error.value = message(e)
@@ -127,6 +128,7 @@ function addRequired() {
 }
 </script>
 <template>
+  <ReviewDialog ref="dialog" :request="request" :label="label" />
   <div class="rb-grid" :class="{ opened: draft }">
     <div class="rb-card">
       <div class="rb-filters">

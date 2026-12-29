@@ -1,3 +1,4 @@
+import { allowedIn } from '../src/permissions.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { canOpen } from '../src/session.ts'
@@ -97,4 +98,16 @@ test('重复点击不重复写入，失败重试复用请求号，修改草稿�
   assert.equal(keys.length, 3)
   assert.equal(keys[0], keys[1])
   assert.notEqual(keys[1], keys[2])
+})
+
+test('同一账号的不同操作不能共享教室范围', () => {
+  const context = {
+    permissions: ['M2_REVIEW_L1_APPROVE', 'ROOM_DISABLE'],
+    roomScopes: ['202', '203'],
+    permissionRooms: { M2_REVIEW_L1_APPROVE: ['202'], ROOM_DISABLE: ['203'] },
+  }
+  assert.ok(allowedIn(context, '202', 'M2_REVIEW_L1_APPROVE'))
+  assert.ok(!allowedIn(context, '203', 'M2_REVIEW_L1_APPROVE'))
+  assert.ok(allowedIn(context, '203', 'ROOM_DISABLE'))
+  assert.ok(!allowedIn(context, '202', 'ROOM_DISABLE'))
 })

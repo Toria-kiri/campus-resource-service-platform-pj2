@@ -15,11 +15,7 @@ export const queues = {
   failed: '同步失败',
 } as const
 export type Queue = keyof typeof queues
-export interface Context {
-  userId: string
-  permissions: string[]
-  roomScopes: string[]
-}
+export type Context = import('../permissions.ts').Permissions & { userId: string }
 export function syncFailure(source: Resource) {
   const op = source.operation
   if (op?.status === 'FAILED') {

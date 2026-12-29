@@ -3,7 +3,7 @@ import { ref, watchEffect } from 'vue'
 import { orderPath, pendingStage, writeOrder, type Order } from './api'
 import { useOperationProgress, type Operation } from './operationProgress'
 import { repairCommand, type RepairAction } from './work'
-const props = defineProps<{ order: Order; userId: string }>()
+const props = defineProps<{ can:(...codes:string[])=>boolean; order: Order; userId: string }>()
 const emit = defineEmits<{ saved: [order: Order, message: string]; pending: [value: boolean] }>()
 const { operation, progressText, check, error } = useOperationProgress(
   props.order.workOrderId,
@@ -76,11 +76,11 @@ async function submit(action: RepairAction) {
       当前环境仅开放计划申请和撤回。
     </p>
     <fieldset :disabled="busy || !!operation || (order.status === 'ASSIGNED' && order.impact === 'PLANNED_STOP' && !order.plannedWorkEnabled)">
-      <button v-if="order.status === 'ASSIGNED'" class="primary" @click="submit('start')">
+      <button v-if="order.status === 'ASSIGNED'" class="primary" :disabled="!can('M3_START','M3_WORK')" @click="submit('start')">
         开始维修
       </button>
       <template v-else>
-        <form @submit.prevent="submit('progress')">
+        <form v-if="can('M3_PROGRESS','M3_WORK')" @submit.prevent="submit('progress')">
           <label>
             维修进度
             <textarea v-model="content" rows="3" required></textarea>
@@ -97,7 +97,7 @@ async function submit(action: RepairAction) {
           <div class="actions"><button class="primary">追加进度</button></div>
         </form>
         <hr />
-        <form @submit.prevent="submit('finish')">
+        <form v-if="can('M3_FINISH','M3_WORK')" @submit.prevent="submit('finish')">
           <label>
             处理结果
             <small>5～1000 字</small>

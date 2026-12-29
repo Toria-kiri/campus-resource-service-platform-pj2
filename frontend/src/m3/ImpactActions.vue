@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { orderPath, writeOrder, type Order } from './api'
 import { impactChoices, impactCommand, impactLabels, type ImpactForm } from './impact'
 import { useOperationProgress, type Operation } from './operationProgress'
-const props = defineProps<{ order: Order }>()
+const props = defineProps<{ can:(...codes:string[])=>boolean; order: Order }>()
 const emit = defineEmits<{ saved: [order: Order, message: string]; pending: [value: boolean] }>()
 const form = reactive<ImpactForm>({
   impact: '',
@@ -14,7 +14,8 @@ const form = reactive<ImpactForm>({
   end: '',
   discovered: '',
 })
-const choices = computed(() => impactChoices(props.order))
+const choices = computed(() => impactChoices(props.order).filter(kind =>
+  props.can('M3_RESOURCE_CONTROL',kind==='PLANNED_STOP'?'M3_PLAN':'M3_STOP')))
 const busy = ref(false)
 const { operation, progressText, error, check, signal } = useOperationProgress(
   props.order.workOrderId,

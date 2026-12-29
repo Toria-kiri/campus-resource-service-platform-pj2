@@ -1,4 +1,4 @@
-import { checkRejectedLogin } from '../session.ts'
+import { checkRejectedLogin, refreshAccess } from '../session.ts'
 export class RequestError extends Error {
   readonly status: number
 
@@ -27,6 +27,7 @@ async function request<T>(
     await checkRejectedLogin(token)
     throw new RequestError('登录已失效，请重新登录。', 401)
   }
+  if (response.status === 403) await refreshAccess(token)
   if (response.status === 403) throw new RequestError('没有访问权限',403)
   const data = await response.json().catch(() => undefined)
   if (!response.ok || !data) {

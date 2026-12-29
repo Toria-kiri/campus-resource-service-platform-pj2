@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {allowedIn} from '../permissions'
 import { computed, ref } from 'vue'
 import { orderPath, writeOrder, type Order } from './api'
 import { useOperationProgress, type Operation } from './operationProgress'
@@ -7,14 +8,15 @@ import { acceptanceBody, correcting, hasStop, passed, releasePending } from './r
 
 const props = defineProps<{ order: Order; context: Context }>()
 const emit = defineEmits<{ saved: [order: Order, message: string]; pending: [value: boolean] }>()
-const decision = ref<'PASS' | 'RETURN'>('PASS'),
+const can=(...actions:string[])=>allowedIn(props.context,props.order.roomId,...actions)
+const decision = ref<'PASS' | 'RETURN'>(can('M3_ACCEPT','M3_ACCEPT_PASS')?'PASS':'RETURN'),
   reason = ref(''),
   confirmSafety = ref(false)
 const busy = ref(false)
 const correction = computed(() => correcting(props.order))
 const review = ref<'verify' | 'decline' | ''>('')
-const technical = computed(() => props.context.permissions.includes('M3_ACCEPT'))
-const safety = computed(() => props.context.permissions.includes('M3_RESOURCE_CONTROL'))
+const technical = computed(() => can('M3_ACCEPT','M3_ACCEPT_PASS','M3_ACCEPT_RETURN'))
+const safety = computed(() => can('M3_RESOURCE_CONTROL','M3_RESTORE'))
 const approved = computed(() => passed(props.order))
 const stopped = computed(() => hasStop(props.order))
 const { operation, progressText, error, check, signal } = useOperationProgress(
@@ -87,7 +89,7 @@ async function submit(recovery = false) {
     </template>
     <template v-else-if="correction && order.stopCorrection?.state === 'REQUESTED'">
       <p class="hint">请现场核实原停用判断和安全条件。核实通过不会直接开放资源。</p>
-      <form v-if="technical" @submit.prevent="submit()">
+      <form v-if="can('M3_ACCEPT','M3_CORRECTION_REVIEW')" @submit.prevent="submit()">
         <fieldset :disabled="busy">
           <label>
             核实结论
@@ -123,8 +125,8 @@ async function submit(recovery = false) {
         <label>
           验收决定
           <select v-model="decision">
-            <option value="PASS">通过</option>
-            <option value="RETURN">退回返修</option>
+            <option v-if="can('M3_ACCEPT','M3_ACCEPT_PASS')" value="PASS">通过</option>
+            <option v-if="can('M3_ACCEPT','M3_ACCEPT_RETURN')" value="RETURN">退回返修</option>
           </select>
         </label>
         <label>

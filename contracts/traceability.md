@@ -6,7 +6,7 @@
 
 | 需求 | 含义 | 接口operationId | 验收依据 |
 | --- | --- | --- | --- |
-| D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48, D49, D52, D53, D54, D55 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48, D49, D52, D53, D54, D55, D57, D58 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-02 | 见对应模块规格 | D03, D04, D05, D42, D43, D56 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-03 | [D18/D19 邮件](../docs/tasks/D-MAIL-AUDIT.md)、[D20/D21 审计](../docs/tasks/D20-D21-audit.md) | D18, D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-R03 | 见对应模块规格 | D10, D11, D12, D42, D56 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |

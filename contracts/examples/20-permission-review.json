@@ -1,0 +1,58 @@
+{
+  "steps": [
+    {
+      "operationId": "D57",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/permission-changes",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "items": [],
+          "page": 1,
+          "size": 20,
+          "hasMore": false
+        }
+      }
+    },
+    {
+      "operationId": "D58",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/d/permission-preview",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>",
+          "Idempotency-Key": "preview-example"
+        },
+        "body": {
+          "targetId": "demo",
+          "change": {
+            "expectedVersion": 0,
+            "name": "示例角色",
+            "permissions": [
+              "M2_REVIEW_L1_READ"
+            ],
+            "reason": "演示"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "before": [],
+          "after": [
+            "示例角色",
+            "启用",
+            "查看一级待办"
+          ],
+          "members": [],
+          "previewHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    }
+  ]
+}
