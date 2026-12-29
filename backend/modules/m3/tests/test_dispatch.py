@@ -69,8 +69,8 @@ def dispatch(env):
     d.scopes.update(
         {
             "dispatch": (["M3_DISPATCH"], ["101"]),
-            "worker": (["M3_WORK"], []),
-            "next": (["M3_WORK"], []),
+            "worker": (["M3_WORK"], ["101"]),
+            "next": (["M3_WORK"], ["101"]),
             "accept": (["M3_ACCEPT"], ["101"]),
             "outside": (["M3_DISPATCH"], ["102"]),
         }

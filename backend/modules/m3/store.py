@@ -141,8 +141,11 @@ class Store:
 
     def tasks(self, context, view, filters, overdue, page, size):
         if view == "WORK":
-            conditions = ["json_extract(document,'$.workerId')=?"]
-            args = [context.userId]
+            conditions = [
+                "json_extract(document,'$.workerId')=?",
+                "room IN (SELECT value FROM json_each(?))",
+            ]
+            args = [context.userId, json.dumps(context.roomScopes)]
         else:
             conditions = ["room IN (SELECT value FROM json_each(?))"]
             args = [json.dumps(context.roomScopes)]

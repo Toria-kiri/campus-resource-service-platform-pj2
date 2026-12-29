@@ -277,8 +277,15 @@ def release(path, d, op):
 
 
 def change(path, session, rid, key, body, action):
-    d, actor, _ = session
+    d, actor, token = session
     fingerprint = str(body.expectedVersion)
+    # No network wait while holding the SQLite write lock. Recheck below.
+    with transaction(path) as db:
+        old = previous(db, actor, rid, key, action, fingerprint)
+        if old:
+            return response(db, old)
+        room = owned(db, actor, rid)["room"]
+    d.delegation(token, actor, room, "M1_CANCEL" if action == "M107" else "M1_END")
     with transaction(path, True) as db:
         old = previous(db, actor, rid, key, action, fingerprint)
         if old:

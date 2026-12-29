@@ -74,12 +74,9 @@ def require_m3(request, source=None):
         raise identity.forbidden()
 
 
-def permission(db, delegation, room, action="M3_RESOURCE_CONTROL"):
-    actor = identity.delegated_access(
-        db, "M3", delegation.actorId, action, room, delegation.authorizationRef
-    )
-    if not actor.allows(action, room):
-        raise identity.forbidden()
+def permission(db, delegation, room, action):
+    legacy = "M3_WORK" if action == "M3_START" else "M3_RESOURCE_CONTROL"
+    identity.require_resource_action(db, "M3", delegation, room, action, legacy)
 
 
 def missing():
@@ -152,7 +149,9 @@ def check_plan_conflicts(db, room, seat, start, end=None):
 
 
 def establish(db, b):
-    permission(db, b.delegation, b.roomId)
+    permission(
+        db, b.delegation, b.roomId, "M3_PLAN" if b.kind == "PLANNED_STOP" else "M3_STOP"
+    )
     unique_source(db, b.source.resourceKey)
     if (b.scope == "SEAT") != bool(b.seatId) or (
         b.scope == "ROOM" and "seatId" in b.model_fields_set
@@ -250,7 +249,17 @@ def release(request: Request, restrictionId: str, body: Release, key: Key):
             row = get(db, restrictionId)
             if restriction(row)["source"] != body.source.model_dump():
                 raise identity.forbidden()
-            permission(db, body.delegation, row["room_id"])
+            withdrawing = row[
+                "kind"
+            ] == "PLANNED_STOP" and body.releasedAt < datetime.fromisoformat(
+                row["starts_at"]
+            )
+            permission(
+                db,
+                body.delegation,
+                row["room_id"],
+                "M3_PLAN" if withdrawing else "M3_RESTORE",
+            )
             if row["revision"] != body.expectedRevision or row["released_at"]:
                 problem(409, "VERSION_CONFLICT", "限制版本已变化")
             if row["kind"] == "PLANNED_STOP":
@@ -281,7 +290,7 @@ def start_plan(request: Request, restrictionId: str, body: PlanStart, key: Key):
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
 
         def apply():
-            primary = unopened_plan(db, restrictionId, body, "M3_WORK")
+            primary = unopened_plan(db, restrictionId, body, "M3_START")
             rows = [primary]
             ids = {restrictionId}
             for target in body.otherPlans:
@@ -299,7 +308,7 @@ def start_plan(request: Request, restrictionId: str, body: PlanStart, key: Key):
                         expectedRevision=target.expectedRevision,
                         delegation=body.delegation,
                     ),
-                    "M3_WORK",
+                    "M3_START",
                 )
                 if row["room_id"] != primary["room_id"]:
                     raise identity.forbidden()
@@ -338,7 +347,7 @@ def reschedule_plan(request: Request, restrictionId: str, body: Reschedule, key:
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
 
         def apply():
-            row = unopened_plan(db, restrictionId, body, "M3_RESOURCE_CONTROL")
+            row = unopened_plan(db, restrictionId, body, "M3_PLAN")
             clock = now()
             if (
                 datetime.fromisoformat(row["starts_at"])
@@ -388,7 +397,7 @@ def publish(request: Request, body: Notice, key: Key):
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
 
         def apply():
-            permission(db, body.delegation, body.roomId)
+            permission(db, body.delegation, body.roomId, "M3_STOP")
             unique_source(db, body.source.resourceKey)
             nid = str(uuid4())
             db.execute(

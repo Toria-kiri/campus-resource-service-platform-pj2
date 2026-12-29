@@ -35,34 +35,35 @@
 | D35 | M1 | 具有教室码展示权限的管理员，全校范围 | 管理员读取当日教室码。详见共同规范及回答审查记录。 | 无JSON体 → DisplayCode |
 | D39 | M2 | D身份管理员，仅授权用户范围 | 授权管理员维护通知邮箱。详见共同规范及回答审查记录。 | EmailChange → EmailRecord |
 | D40 | M1 | 已登录用户只读 | 读取M1个人预约时长配置。执行身份、权限和输入校验；保留重要操作记录。 | 无JSON体 → ReservationPolicy |
-| D41 | M1 | 管理员配置权限 | 管理员调整新预约最大时长。执行身份、权限和输入校验；保留重要操作记录。 | ReservationPolicyChange → ReservationPolicy |
-| D42 | M1 | 管理员配置权限 | 停用先持久阻断新占用并发起M1/M2取消，个人不记违约且邮件通知。返回RoomStatusResult区分资源已停用与取消协调进度；启用仅解除管理员来源。 | RoomStatusChange → RoomStatusResult |
-| D43 | M1 | 管理员配置权限 | 管理员修改教室开放时间。执行身份、权限和输入校验；保留重要操作记录。 | RoomOpeningChange → Room |
+| D41 | M1 | 全局 ROOM_POLICY_EDIT 或覆盖全部教室的原 ROOM_MANAGE | 管理员调整新预约最大时长。执行身份、权限和输入校验；保留重要操作记录。 | ReservationPolicyChange → ReservationPolicy |
+| D42 | M1 | 按教室分别核验 ROOM_ENABLE 或 ROOM_DISABLE，兼容原 ROOM_MANAGE | 停用先持久阻断新占用并发起M1/M2取消，个人不记违约且邮件通知。返回RoomStatusResult区分资源已停用与取消协调进度；启用仅解除管理员来源。 | RoomStatusChange → RoomStatusResult |
+| D43 | M1 | 本教室 ROOM_WINDOW_EDIT 或原 ROOM_MANAGE | 管理员修改教室开放时间。执行身份、权限和输入校验；保留重要操作记录。 | RoomOpeningChange → Room |
 | D44 | M2 | 身份权限管理员 | 读取可分配性、前提、范围类型及角色关联。 | 无JSON体 → PermissionPage |
 | D45 | M2 | 身份权限管理员 | 分页查询角色、状态、保护标记及成员数。 | 无JSON体 → RolePage |
 | D46 | M2 | 身份权限管理员，不得越权授予 | 维护名称、说明、权限及启停状态。禁止修改受保护角色，旧格式编辑保留未提供字段。 | RoleChange → Role |
 | D47 | M2 | 身份权限管理员 | 查询用户角色和每个角色的范围，未分配过返回404。 | 无JSON体 → UserRoles |
 | D48 | M2 | 身份权限管理员，不得越权授予 | 按账号版本整体替换角色及范围。已有指定范围时旧格式返回409。撤销全部显式提交两个空数组。 | RoleAssignment → UserRoles |
-| D49 | M2 | 受信 M2 服务及对应教室、审批级别的委托 | M2 核对真实申请和可见性；D 重新核实当前权限、教室及所绑定的申请人，只返回学号。 | ApplicantStudentNumberBatch → ApplicantStudentNumberResults |
-| D50 | M1 | 信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口 | D 原子检查同工单全部选定来源的批准窗口、版本与后续预约。存在冲突时保留原计划与预约；成功后持续阻断至安全恢复。 | PlanStart → PlanStartResult |
-| D51 | M1 | 信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口 | D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。 | PlanReschedule → Restriction |
+| D49 | M2 | 受信 M2 服务及对应教室对应级别的待办查看或原审批权限 | M2 核对真实申请和可见性；D 重新核实当前权限、教室及所绑定的申请人，只返回学号。 | ApplicantStudentNumberBatch → ApplicantStudentNumberResults |
+| D50 | M1 | 信任 M3 服务、对应教室 M3_START 或原 M3_WORK 委托、限制同源同版本且处于批准窗口 | D 原子检查同工单全部选定来源的批准窗口、版本与后续预约。存在冲突时保留原计划与预约；成功后持续阻断至安全恢复。 | PlanStart → PlanStartResult |
+| D51 | M1 | 信任 M3 服务、对应教室 M3_PLAN 或原 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口 | D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。 | PlanReschedule → Restriction |
 | D52 | M2 | 身份权限管理员 | 搜索授权对象，仅返回必要字段。 | 无JSON体 → AccountSummaryPage |
 | D53 | M2 | 身份权限管理员 | 查询角色成员及影响范围，仅返回必要字段。 | 无JSON体 → RoleMemberPage |
 | D54 | M2 | 身份权限管理员 | 查询有效权限来源和历史授权，仅返回必要字段。 | 无JSON体 → EffectiveAccess |
 | D55 | M2 | 身份权限管理员 | 查询可选授权教室，仅返回必要字段。 | 无JSON体 → ScopeRoomPage |
+| D56 | M1 | 本教室 ROOM_STOP_READ 或原 ROOM_MANAGE | 只返回本教室管理员停用的协调状态。两模块均完成才返回 COMPLETED，不包含回执和邮件结果。 | 无JSON体 → StopProgress |
 | M101 | M1 | 登录及对应用途权限 | 代理D查询，固定用途 PERSONAL。 | 无JSON体 → RoomPage |
 | M102 | M1 | 有权访问对应教室 | 查询座位与插座。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → SeatPage |
 | M103 | M1 | 有权访问教室；不含他人身份 | 查看脱敏座位时间轴。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Availability |
 | M104 | M1 | 个人预约权限；学生身份从认证取 | 整点、单次默认1小时至配置上限（初值4小时），无每日累计额度；M1合法且D占用与业务记录都确认才成功。 | ReservationCreate → Reservation |
 | M105 | M1 | 登录及本人归属 | 本人当前和历史预约。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → ReservationPage |
-| M106 | M1 | 本人；或具有违约核实权限的管理员，仅核实相关预约 | 查询本人预约详情。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Reservation |
+| M106 | M1 | 本人、授权教室 M1_REPORT_DETAIL 或仅违约关联记录 M1_VIOLATION_READ | 本人保留原有操作，管理员只读，不可见时返回 404。 | 无JSON体 → Reservation |
 | M107 | M1 | 本人RESERVED且now<start-15min | 开始前超过15分钟取消。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | VersionCommand → Reservation |
 | M108 | M1 | 本人；start-15min<=now<start+15min | 仅采集编码，身份/时间从后端确定；错误/失效/跨教室码拒绝且不写日志。 | CheckIn → Reservation |
 | M109 | M1 | 本人已签到且start<=now<end | 签到后提前结束。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | VersionCommand → Reservation |
 | M110 | M1 | 本人 | 查询当月资格及清理进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Eligibility |
 | M111 | M1 | 本人 | 本人违约及更正依据。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → ViolationPage |
 | M112 | M1 | 本人及原请求范围 | 查询本人操作进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Operation |
-| M113 | M1 | 授权教室管理范围 | 按教室、可选座位、日期及状态分页查询授权个人预约记录；配合D06查看所有有效占用/限制。不统计人数或现场人数。 | 无JSON体 → ReservationPage |
+| M113 | M1 | 按教室 M1_ROOM_REPORT 或按座位 M1_SEAT_REPORT，兼容原 M1_REPORT_READ | 按教室、可选座位、日期及状态分页查询授权个人预约记录；配合D06查看所有有效占用/限制。不统计人数或现场人数。 | 无JSON体 → ReservationPage |
 | M114 | M1 | 仅D服务且指定本模块接收 | 受理D停用/解除协调事件。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | RestrictionEvent → EventReceipt |
 | M115 | M1 | 仅D服务；接收持久化不等于业务取消完成 | 查询事件处理完成回执。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → EventReceipt |
 | M116 | M1 | M1违约核实管理员，全校业务范围 | 后续人工核实/更正能力，首版不实现；可信维修历史自动更正仍由M114处理。 | 无JSON体 → ViolationPage |
@@ -72,7 +73,7 @@
 | M203 | M2 | M2申请资格 | 首次受理时按Asia/Shanghai日期：使用日期为受理日期后第3～7天（含），不比较提交时分；同日1–8小时、半小时起止；不建立占用。持久保存submittedAt/submittedDate/useDate/finalizeBefore。 | ApplicationCreate → Application |
 | M204 | M2 | 本人 | 查询本人申请历史。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → ApplicationPage |
 | M205 | M2 | 本人或对应审批范围 | 查看申请及审批历史。学号仅对符合该申请待办或本人已处理条件的现有审批人可见。 | 无JSON体 → ApprovalApplication |
-| M206 | M2 | 本人待审或已批准但未开始 | 合法阶段撤销申请。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | VersionCommand → Application |
+| M206 | M2 | 本人待审或已批准但未开始，撤权后仍可合法撤销 | 合法阶段撤销申请。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | VersionCommand → Application |
 | M207 | M2 | 对应审批权限及教室范围 | 查询本级待办和本人已处理。过滤与分页完成后，批量向 D 查询当前页可见申请的学号。 | 无JSON体 → ApprovalApplicationPage |
 | M208 | M2 | 当前级；禁止自审/同人两级；now<deadline | 日期窗只首次创建校验；本级截止=min(进入本级+24小时,使用日前一天22:00)。终审D确认与M2批准落库都须严格早于finalizeBefore；确认中跨截止先核实/安全清理再过期，迟到成功不补批，既有APPROVED查询除外。 | Decision → Application |
 | M209 | M2 | 原操作者或申请归属及审批范围 | 查询本人或有权审批的操作。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Operation |
@@ -86,19 +87,19 @@
 | M306 | M3 | 调度范围 | 评估有效性及紧急度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | Assessment → WorkOrder |
 | M307 | M3 | 调度；未派单且无资源在途/限制 | 驳回无效报修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | ReasonCommand → WorkOrder |
 | M308 | M3 | 本人；未派单且无资源在途/限制 | 本人合法取消报修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | ReasonCommand → WorkOrder |
-| M309 | M3 | 调度；人员资格和教室范围有效 | 派单或改派。可填写未来的预计完工时间，改派未填清除旧预估。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | Assignment → WorkOrder |
+| M309 | M3 | 按教室分别核验首次派单和改派，人员资格有效 | 派单或改派。可填写未来的预计完工时间，改派未填清除旧预估。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | Assignment → WorkOrder |
 | M310 | M3 | 当前维修人；需停用须已确认阻断；计划开工仅 P1 草稿开关启用 | P0 开始当前普通或紧急维修。P1 计划开工须获 D 确认，响应未知可通过 M318 查询，D 确认后工单才进入维修中。 | VersionCommand → WorkOrder |
 | M311 | M3 | 当前维修人 | 追加本人维修进度。可更新预计完工时间，省略保留，null 撤回。不重置时限。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | ProgressCommand → WorkOrder |
 | M312 | M3 | 当前维修人且维修中 | 提交本轮完工。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | FinishCommand → WorkOrder |
-| M313 | M3 | 独立授权验收人，不得参与本轮维修 | 独立技术验收或退回返修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | Acceptance → WorkOrder |
-| M314 | M3 | 资源管控权限 | 授权确认提示/计划/紧急影响。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | ResourceImpact → WorkOrder |
+| M313 | M3 | 按教室分别核验验收通过或退回，独立验收，确认安全恢复另需恢复权 | 独立技术验收或退回返修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | Acceptance → WorkOrder |
+| M314 | M3 | 按教室核验普通提示或紧急停用 M3_STOP，计划停用 M3_PLAN，兼容原资源管控 | 授权确认提示/计划/紧急影响。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | ResourceImpact → WorkOrder |
 | M315 | M3 | 资源管控，已通过技术验收或派单前独立更正核实 | 安全确认后请求 D 同源解除。派单前更正须经 M320 通过，全部来源清理后仍为 SUBMITTED，按 M307/M308 单独终结。 | Recovery → WorkOrder |
 | M316 | M3 | 报修本人且工单已完成 | 本人完成后一次评价。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | EvaluationCreate → WorkOrder |
 | M317 | M3 | 资源管控；已生效/开工不可走此接口 | 撤回未生效且未开工计划。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | PlanWithdraw → WorkOrder |
 | M318 | M3 | 原操作者或有权查看本工单 | 查询本模块操作进度。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Operation |
 | M319 | M3 | 调度 M3_DISPATCH，未派单且有已确认的停用来源，无在途操作 | 记录更正原因并等待独立核实。暂停评估、派单和撤回，保留停用。 | ReasonCommand → WorkOrder |
 | M320 | M3 | 验收 M3_ACCEPT，待核实且非报修人、申请人或当前停用确认人 | 记录核实依据。通过后仍须 M315 安全确认，拒绝则保留停用并恢复调度。新增隐患使旧核实失效。 | CorrectionReview → WorkOrder |
-| M321 | M3 | 本教室 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用 | 按版本改期同一来源，D 确认前保留原窗口。响应未知可通过 M318 查询。 | PlanRescheduleCommand → WorkOrder |
+| M321 | M3 | 本教室 M3_PLAN 或原 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用 | 按版本改期同一来源，D 确认前保留原窗口。响应未知可通过 M318 查询。 | PlanRescheduleCommand → WorkOrder |
 
 ## 编号和阶段历史
 
@@ -106,4 +107,4 @@ D22～D27保留原登记/注销等编号历史，最终交付前补契约，不�
 
 ## 新操作的具体边界
 
-D41只改变之后新建的最大时长，旧预约不改。D42同版本重复操作返回原结果；停用先阻断，取消处理进度另由D30核实；启用不清除维修或恢复预约。D43跨日/倒置区间拒绝，缩短命中存量的保护策略仍须实施评审，不能自行取消。D46 expectedVersion=0仅新建，已有角色必须匹配版本；权限代码来自D44，不能越权授予。D48路径userId须等于body.subjectId，同版本检查角色存在与可授予权限，返回完整UserRoles；改权限之后写操作核实最新资格。角色定义和用户角色分配均记录操作者、旧值、新值和原因。
+D41只改变之后新建的最大时长，旧预约不改。D42同版本重复操作返回原结果；停用先阻断，服务通过 D30 核实回执，管理员通过 D56 查看进度；启用不清除维修或恢复预约。D43跨日/倒置区间拒绝，缩短命中存量的保护策略仍须实施评审，不能自行取消。D46 expectedVersion=0仅新建，已有角色必须匹配版本；权限代码来自D44，不能越权授予。D48路径userId须等于body.subjectId，同版本检查角色存在与可授予权限，返回完整UserRoles；改权限之后写操作核实最新资格。角色定义和用户角色分配均记录操作者、旧值、新值和原因。

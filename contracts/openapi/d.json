@@ -4690,7 +4690,7 @@
           "D-R07",
           "M1-R27"
         ],
-        "x-permission": "管理员配置权限",
+        "x-permission": "全局 ROOM_POLICY_EDIT 或覆盖全部教室的原 ROOM_MANAGE",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -4807,7 +4807,7 @@
         "x-state-authority": "D资源/身份/通知事实",
         "x-callers": "USER",
         "x-preconditions": [
-          "管理员配置权限"
+          "全局 ROOM_POLICY_EDIT 或覆盖全部教室的原 ROOM_MANAGE"
         ],
         "x-state-effects": [
           "只修改本操作所属事实；失败不假成功，参见逐操作说明。"
@@ -4834,7 +4834,7 @@
           "D-R03",
           "M1-R28"
         ],
-        "x-permission": "管理员配置权限",
+        "x-permission": "按教室分别核验 ROOM_ENABLE 或 ROOM_DISABLE，兼容原 ROOM_MANAGE",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -4959,7 +4959,7 @@
         "x-state-authority": "D资源/身份/通知事实",
         "x-callers": "USER",
         "x-preconditions": [
-          "管理员配置权限"
+          "按教室分别核验 ROOM_ENABLE 或 ROOM_DISABLE，兼容原 ROOM_MANAGE"
         ],
         "x-state-effects": [
           "停用先持久阻断新占用并发起M1/M2取消，个人不记违约且邮件通知。返回RoomStatusResult区分资源已停用与取消协调进度；启用仅解除管理员来源。"
@@ -4985,7 +4985,7 @@
           "D-02",
           "M1-R28"
         ],
-        "x-permission": "管理员配置权限",
+        "x-permission": "本教室 ROOM_WINDOW_EDIT 或原 ROOM_MANAGE",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -5110,7 +5110,7 @@
         "x-state-authority": "D资源/身份/通知事实",
         "x-callers": "USER",
         "x-preconditions": [
-          "管理员配置权限"
+          "本教室 ROOM_WINDOW_EDIT 或原 ROOM_MANAGE"
         ],
         "x-state-effects": [
           "只修改本操作所属事实；失败不假成功，参见逐操作说明。"
@@ -5842,7 +5842,7 @@
           "D-01",
           "M2-F05"
         ],
-        "x-permission": "受信 M2 服务及具备对应教室和级别审批权限的在会话用户",
+        "x-permission": "受信 M2 服务及对应教室对应级别的待办查看或原审批权限",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -5960,7 +5960,7 @@
         "x-state-authority": "D资源/身份/通知事实",
         "x-callers": "SERVICE",
         "x-preconditions": [
-          "受信 M2 服务及具备对应教室和级别审批权限的在会话用户",
+          "受信 M2 服务及对应教室对应级别的待办查看或原审批权限",
           "M2 已按申请事实校验当前待办或本人已处理；学号授权引用绑定申请人 ID，不能使用 D02 的通用引用。"
         ],
         "x-state-effects": [
@@ -5988,7 +5988,7 @@
           "M3-R22",
           "D-R03"
         ],
-        "x-permission": "信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口",
+        "x-permission": "信任 M3 服务、对应教室 M3_START 或原 M3_WORK 委托、限制同源同版本且处于批准窗口",
         "x-phase": "P1",
         "x-review-blockers": [],
         "parameters": [
@@ -6133,7 +6133,7 @@
         "x-state-authority": "D资源/身份/通知事实",
         "x-callers": "SERVICE",
         "x-preconditions": [
-          "信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口"
+          "信任 M3 服务、对应教室 M3_START 或原 M3_WORK 委托、限制同源同版本且处于批准窗口"
         ],
         "x-state-effects": [
           "D 原子检查同工单全部选定来源的批准窗口、版本与后续预约。存在冲突时保留原计划与预约；成功后持续阻断至安全恢复。"
@@ -6160,7 +6160,7 @@
           "M3-R22",
           "D-R03"
         ],
-        "x-permission": "信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口",
+        "x-permission": "信任 M3 服务、对应教室 M3_PLAN 或原 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口",
         "x-phase": "P1",
         "x-review-blockers": [],
         "parameters": [
@@ -6305,7 +6305,7 @@
         "x-state-authority": "D资源/身份/通知事实",
         "x-callers": "SERVICE",
         "x-preconditions": [
-          "信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口"
+          "信任 M3 服务、对应教室 M3_PLAN 或原 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口"
         ],
         "x-state-effects": [
           "D 写事务检查新窗口并更新同一来源版本；有冲突保留旧窗口。拒绝和成功均可按原请求号查询。"
@@ -6919,6 +6919,148 @@
         ],
         "x-implementation-owner": "M2",
         "x-business-decision": "RBAC_01_BRANCH"
+      }
+    },
+    "/api/v1/d/rooms/{roomId}/stop-progress/{coordinationId}": {
+      "get": {
+        "operationId": "D56",
+        "summary": "查询管理员停用教室的处理进度",
+        "description": "只返回本教室管理员停用的协调状态。两模块均完成才返回 COMPLETED，不包含回执和邮件结果。",
+        "tags": [
+          "D"
+        ],
+        "security": [
+          {
+            "UserBearer": []
+          }
+        ],
+        "x-requirements": [
+          "D-02",
+          "D-R03",
+          "M1-R28"
+        ],
+        "x-permission": "本教室 ROOM_STOP_READ 或原 ROOM_MANAGE",
+        "x-phase": "P0",
+        "x-review-blockers": [],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/RoomId"
+            }
+          },
+          {
+            "name": "coordinationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "./common.json#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本次动作已确认成功；仅表示该接口负责的事实，资源成功不替代业务成功。",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/StopProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "业务输入非法/时间规则不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证缺失或无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在或不应泄露存在性；不证明未知创建永不成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源/状态/版本/幂等内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构、类型或格式校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "未受理且确认未发送的依赖不可用，或查询依赖不可用；不能用于已持久受理的未知写入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.json#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-design-status": "DRAFT_PENDING_JOINT_REVIEW",
+        "x-provider": "D",
+        "x-state-authority": "D资源/身份/通知事实",
+        "x-callers": "USER",
+        "x-preconditions": [
+          "本教室 ROOM_STOP_READ 或原 ROOM_MANAGE"
+        ],
+        "x-state-effects": [
+          "只读，按授权过滤。"
+        ],
+        "x-implementation-owner": "M1",
+        "x-business-decision": "RBAC_03_BRANCH"
       }
     }
   },

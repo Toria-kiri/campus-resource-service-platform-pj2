@@ -136,10 +136,7 @@ def submit(
     previous = store.previous(context.userId, key, fingerprint)
     if previous:
         return previous
-    if (
-        "M3_REPORT" not in context.permissions
-        or report.roomId not in context.roomScopes
-    ):
+    if not context.permits("M3_REPORT", report.roomId):
         raise forbidden()
     d.check_location(report.roomId, report.seatId)
     event = audit.event("M302", report.roomId, uuid4().hex)
@@ -183,7 +180,14 @@ def detail(workOrderId: Id, d: D, store: Orders):
     if order.get("stopCorrection") and any(
         permission in context.permissions
         and d.allowed(context.userId, order["roomId"], permission)
-        for permission in ("M3_ACCEPT", "M3_RESOURCE_CONTROL", "M3_DISPATCH")
+        for permission in (
+            "M3_ACCEPT",
+            "M3_RESOURCE_CONTROL",
+            "M3_DISPATCH",
+            "M3_CORRECTION_REQUEST",
+            "M3_CORRECTION_REVIEW",
+            "M3_RESTORE",
+        )
     ):
         order["stopCorrection"].update(store.correction_notes(order))
     if plan_work.enabled():
@@ -191,21 +195,52 @@ def detail(workOrderId: Id, d: D, store: Orders):
     return order
 
 
-def visible_detail(context, record, snapshot=None, *, directory=None):
+MANAGEMENT_READ = {
+    "M3_DISPATCH",
+    "M3_ACCEPT",
+    "M3_RESOURCE_CONTROL",
+    "M3_DISPATCH_READ",
+    "M3_ACCEPT_READ",
+    "M3_STOP",
+    "M3_RESTORE",
+    "M3_PLAN",
+    "M3_CORRECTION_REQUEST",
+    "M3_CORRECTION_REVIEW",
+}
+
+
+def visible_detail(
+    context, record, snapshot=None, *, directory=None, operation_code=None
+):
     if record is None:
         raise not_found()
     reporter, current = record
     result = current if snapshot is None else snapshot
     if reporter == context.userId:
         return result
-    managing = {"M3_DISPATCH", "M3_ACCEPT", "M3_RESOURCE_CONTROL"}
     room = current["roomId"]
-    if room in context.roomScopes:
-        for permission in sorted(managing.intersection(context.permissions)):
-            if directory is None or directory.allowed(context.userId, room, permission):
-                return result
-    if current.get("workerId") == context.userId and "M3_WORK" in context.permissions:
-        return {key: value for key, value in result.items() if key != "evaluation"}
+    worker_actions = {"M3_START", "M3_PROGRESS", "M3_FINISH"}
+    managing = MANAGEMENT_READ | (
+        {operation_code}
+        if operation_code and operation_code not in worker_actions
+        else set()
+    )
+    for permission in sorted(managing.intersection(context.permissions)):
+        if context.permits(permission, room) and (
+            directory is None or directory.allowed(context.userId, room, permission)
+        ):
+            return result
+    if current.get("workerId") == context.userId:
+        worker_codes = ["M3_WORK_READ", "M3_WORK"]
+        if operation_code in worker_actions:
+            worker_codes.append(operation_code)
+        for permission in worker_codes:
+            if context.permits(permission, room) and (
+                directory is None or directory.allowed(context.userId, room, permission)
+            ):
+                return {
+                    key: value for key, value in result.items() if key != "evaluation"
+                }
     raise not_found()
 
 
@@ -230,15 +265,18 @@ def tasks(
 ):
     context = d.context()
     permissions = {
-        "DISPATCH": "M3_DISPATCH",
-        "WORK": "M3_WORK",
-        "ACCEPTANCE": "M3_ACCEPT",
+        "DISPATCH": ("M3_DISPATCH_READ", "M3_DISPATCH"),
+        "WORK": ("M3_WORK_READ", "M3_WORK"),
+        "ACCEPTANCE": ("M3_ACCEPT_READ", "M3_ACCEPT"),
     }
-    if view is None:
-        view = next(
-            (v for v, p in permissions.items() if p in context.permissions), None
-        )
-    if not view or permissions[view] not in context.permissions:
+    views = [
+        v
+        for v, codes in permissions.items()
+        if set(codes).intersection(context.permissions)
+    ]
+    if view is None and views:
+        view = views[0]
+    if view not in views:
         raise forbidden()
     filters = {
         "roomId": roomId,
@@ -247,14 +285,16 @@ def tasks(
         "impact": impact,
         "suspectedSafetyIssue": suspectedSafetyIssue,
     }
-    if view != "WORK":
-        rooms = [
-            room
-            for room in context.roomScopes
-            if (roomId is None or room == roomId)
-            and d.allowed(context.userId, room, permissions[view])
-        ]
-        context = context.model_copy(update={"roomScopes": rooms})
+    rooms = [
+        room
+        for room in context.roomScopes
+        if (roomId is None or room == roomId)
+        and any(
+            context.permits(p, room) and d.allowed(context.userId, room, p)
+            for p in permissions[view]
+        )
+    ]
+    context = context.model_copy(update={"roomScopes": rooms})
     return store.tasks(context, view, filters, overdue, page, size)
 
 
@@ -263,10 +303,38 @@ ORDER = BASE + "/work-orders/{workOrderId}"
 ORDER_RESPONSE = {"response_model": WorkOrder, "response_model_exclude_unset": True}
 
 
+def operation_actions(operation, order, command):
+    if operation == "M309":
+        return (
+            "M3_ASSIGN" if order["status"] == "SUBMITTED" else "M3_REASSIGN",
+            "M3_DISPATCH",
+        )
+    if operation == "M313":
+        return ("M3_ACCEPT_" + command.decision, "M3_ACCEPT")
+    return {
+        "M306": ("M3_ASSESS", "M3_DISPATCH"),
+        "M307": ("M3_REJECT", "M3_DISPATCH"),
+        "M308": ("M3_CANCEL_OWN", None),
+        "M310": ("M3_START", "M3_WORK"),
+        "M311": ("M3_PROGRESS", "M3_WORK"),
+        "M312": ("M3_FINISH", "M3_WORK"),
+        "M315": ("M3_RESTORE", "M3_RESOURCE_CONTROL"),
+        "M316": ("M3_EVALUATE_OWN", None),
+        "M317": ("M3_PLAN", "M3_RESOURCE_CONTROL"),
+        "M319": ("M3_CORRECTION_REQUEST", "M3_DISPATCH"),
+        "M320": ("M3_CORRECTION_REVIEW", "M3_ACCEPT"),
+        "M321": ("M3_PLAN", "M3_RESOURCE_CONTROL"),
+    }[operation]
+
+
 def order_action(d, store, order_id, key, operation, command, restriction_id=None):
     context = d.context()
     record = store.detail(order_id)
-    order = visible_detail(context, record)
+    if not record:
+        raise not_found()
+    code, legacy = operation_actions(operation, record[1], command)
+    operation_code = code if legacy is not None else None
+    order = visible_detail(context, record, operation_code=operation_code)
     room = order["roomId"]
     fingerprint = payload_hash(
         command,
@@ -298,29 +366,17 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
             command,
             restriction_id,
             plan,
-            visible_detail,
+            partial(visible_detail, operation_code=operation_code),
         )
     if previous is None:
-        if operation in {"M308", "M316"}:
-            permission = "M3_REPORT"
-            if record[0] != context.userId:
-                raise forbidden()
-        elif operation in {"M310", "M311", "M312"}:
-            permission = "M3_WORK"
-            if (
-                order.get("workerId") != context.userId
-                or permission not in context.permissions
-            ):
-                raise forbidden()
-        else:
-            permission = {
-                "M313": "M3_ACCEPT",
-                "M320": "M3_ACCEPT",
-                "M315": "M3_RESOURCE_CONTROL",
-                "M317": "M3_RESOURCE_CONTROL",
-            }.get(operation, "M3_DISPATCH")
-            if permission not in context.permissions or room not in context.roomScopes:
-                raise forbidden()
+        if operation in {"M308", "M316"} and record[0] != context.userId:
+            raise forbidden()
+        if (
+            operation in {"M310", "M311", "M312"}
+            and order.get("workerId") != context.userId
+        ):
+            raise forbidden()
+        permission = context.action(room, code, legacy)
         event = audit.event(operation, room, order_id)
         reference = d.authorize(context.userId, room, permission, event)
         if isinstance(command, Assignment):
@@ -338,9 +394,11 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
                 if emergency_keys:
                     d.check_emergency_blocks(order, emergency_keys)
         if operation == "M313" and command.confirmSafetyRecovery:
-            if "M3_RESOURCE_CONTROL" not in context.permissions:
-                raise forbidden()
-            reference = d.authorize(context.userId, room, "M3_RESOURCE_CONTROL")
+            reference = d.authorize(
+                context.userId,
+                room,
+                context.action(room, "M3_RESTORE", "M3_RESOURCE_CONTROL"),
+            )
         previous = store.apply(
             order_id,
             operation,
@@ -367,7 +425,7 @@ def order_action(d, store, order_id, key, operation, command, restriction_id=Non
                     status, status_code=202, headers={"Location": status["statusUrl"]}
                 )
             previous = store.previous(context.userId, key, fingerprint)
-    result = visible_detail(context, record, previous)
+    result = visible_detail(context, record, previous, operation_code=operation_code)
     if operation in {"M307", "M308"}:
         result["terminationReason"] = command.reason
     return result
@@ -560,15 +618,10 @@ def resource_impact(
     fingerprint = payload_hash(command, action="M314", order_id=workOrderId)
     accepted = None
     if store.previous(context.userId, key, fingerprint) is None:
-        if (
-            "M3_RESOURCE_CONTROL" not in context.permissions
-            or order["roomId"] not in context.roomScopes
-        ):
-            raise forbidden()
+        code = "M3_PLAN" if command.impact == "PLANNED_STOP" else "M3_STOP"
+        permission = context.action(order["roomId"], code, "M3_RESOURCE_CONTROL")
         event = audit.event("M314", order["roomId"], workOrderId)
-        reference = d.authorize(
-            context.userId, order["roomId"], "M3_RESOURCE_CONTROL", event
-        )
+        reference = d.authorize(context.userId, order["roomId"], permission, event)
         if command.seatId:
             d.check_location(order["roomId"], command.seatId)
         accepted = begin_impact(

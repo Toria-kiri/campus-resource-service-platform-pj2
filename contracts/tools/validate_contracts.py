@@ -53,7 +53,9 @@ for module in ("d", "m1", "m2", "m3"):
                 p["name"] == "X-CSRF-Token" for p in operation["parameters"]
             ), oid
             business_decision = (
-                "RBAC_01_BRANCH"
+                "RBAC_03_BRANCH"
+                if oid == "D56"
+                else "RBAC_01_BRANCH"
                 if oid
                 in {
                     "D01",

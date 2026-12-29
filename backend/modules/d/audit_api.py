@@ -44,6 +44,33 @@ M3_ACTIONS = {
 }
 
 
+# Entries with multiple alternatives share an existing audit operation ID.
+FINE_ACTIONS = {
+    "CREATE": {"M2_SUBMIT"},
+    "WITHDRAW": {"M2_WITHDRAW"},
+    "FIRST_REVIEW": {"M2_REVIEW_L1_APPROVE"},
+    "REJECT_L1": {"M2_REVIEW_L1_REJECT"},
+    "FINAL_REVIEW": {"M2_REVIEW_L2_APPROVE"},
+    "APPROVED": {"M2_REVIEW_L2_APPROVE"},
+    "REJECT_L2": {"M2_REVIEW_L2_REJECT"},
+    "M306": {"M3_ASSESS"},
+    "M307": {"M3_REJECT"},
+    "M308": {"M3_CANCEL_OWN"},
+    "M309": {"M3_ASSIGN", "M3_REASSIGN"},
+    "M310": {"M3_START"},
+    "M311": {"M3_PROGRESS"},
+    "M312": {"M3_FINISH"},
+    "M313": {"M3_ACCEPT_PASS", "M3_ACCEPT_RETURN"},
+    "M314": {"M3_STOP", "M3_PLAN"},
+    "M315": {"M3_RESTORE"},
+    "M316": {"M3_EVALUATE_OWN"},
+    "M317": {"M3_PLAN"},
+    "M319": {"M3_CORRECTION_REQUEST"},
+    "M320": {"M3_CORRECTION_REVIEW"},
+    "M321": {"M3_PLAN"},
+}
+
+
 class Change(Input):
     field: Literal["status", "phase", "version", "round", "impact", "urgency"]
     before: str | int | bool | None
@@ -124,7 +151,10 @@ def create(request: Request, body: AuditCreate, key: Key):
         if (
             not proof
             or proof["room_id"] != body.roomId
-            or proof["permission"] != required
+            or (
+                proof["permission"] != required
+                and proof["permission"] not in FINE_ACTIONS.get(body.action, ())
+            )
         ):
             raise identity.forbidden()
         return audit.append(db, proof["actor_id"], event, request_hash, binding)

@@ -4097,7 +4097,9 @@
                   "type": "string",
                   "enum": [
                     "M2_APPROVE_L1",
-                    "M2_APPROVE_L2"
+                    "M2_APPROVE_L2",
+                    "M2_REVIEW_L1_READ",
+                    "M2_REVIEW_L2_READ"
                   ]
                 },
                 "roomId": {
@@ -4729,6 +4731,29 @@
         ],
         "additionalProperties": false,
         "description": ""
+      },
+      "StopProgress": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "coordinationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "coordinationStatus": {
+            "enum": [
+              "PROCESSING",
+              "COMPLETED"
+            ]
+          }
+        },
+        "required": [
+          "roomId",
+          "coordinationId",
+          "coordinationStatus"
+        ],
+        "additionalProperties": false
       }
     }
   },

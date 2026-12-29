@@ -91,8 +91,12 @@ def get_policy(request: Request):
         return {"maxHours": row["max_hours"], "version": row["version"]}
 
 
-def manager(db, request, room_id=None):
+def manager(db, request, room_id=None, action="ROOM_POLICY_EDIT"):
     access = identity.access_for(db, identity.session(db, bearer(request)))
+    if room_id is None and action in access.global_permissions:
+        return access.user_id
+    if room_id is not None and access.allows(action, room_id):
+        return access.user_id
     rooms = identity.public_rooms(db) if room_id is None else {room_id}
     if not rooms or not rooms.issubset(
         access.permission_rooms.get("ROOM_MANAGE", set())
@@ -183,7 +187,7 @@ def put_window(request: Request, roomId: RoomId, body: OpeningChange, key: Key):
     fields = body.model_dump()
     fields["roomId"] = roomId
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
-        actor = manager(db, request, roomId)
+        actor = manager(db, request, roomId, "ROOM_WINDOW_EDIT")
         return _change(db, actor, "opening-window", roomId, key, fields, update_window)
 
 
@@ -222,7 +226,9 @@ def update_status(db, fields):
 @router.put("/rooms/{roomId}/status", operation_id="D42")
 def put_status(request: Request, roomId: RoomId, body: StatusChange, key: Key):
     with identity.transaction(request.app.state.settings.d_database, write=True) as db:
-        actor = manager(db, request, roomId)
+        actor = manager(
+            db, request, roomId, "ROOM_DISABLE" if body.disabled else "ROOM_ENABLE"
+        )
         return _change(
             db,
             actor,
@@ -231,4 +237,29 @@ def put_status(request: Request, roomId: RoomId, body: StatusChange, key: Key):
             key,
             body.model_dump() | {"roomId": roomId},
             update_status,
+        )
+
+
+@router.get("/rooms/{roomId}/stop-progress/{coordinationId}", operation_id="D56")
+def stop_progress(request: Request, roomId: RoomId, coordinationId: str):
+    with identity.transaction(request.app.state.settings.d_database) as db:
+        manager(db, request, roomId, "ROOM_STOP_READ")
+        events = db.execute(
+            """
+            SELECT e.recipient,json_extract(e.receipt,'$.status') AS state
+            FROM d_stop_events e JOIN d_restrictions r USING(restriction_id)
+            WHERE r.room_id=? AND r.source_module='D' AND e.coordination_id=?
+            AND json_extract(e.snapshot,'$.eventType')='ESTABLISHED'
+            """,
+            (roomId, coordinationId),
+        ).fetchall()
+        if not events:
+            raise identity.IdentityError(404, "NOT_FOUND", "未找到该教室的停用进度")
+        completed = {e["recipient"] for e in events if e["state"] == "COMPLETED"}
+        return dict(
+            roomId=roomId,
+            coordinationId=coordinationId,
+            coordinationStatus="COMPLETED"
+            if completed == {"M1", "M2"}
+            else "PROCESSING",
         )

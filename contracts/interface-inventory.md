@@ -50,12 +50,13 @@
 | D53 | D | M2 | USER | `GET /api/v1/d/roles/{roleId}/members` | 查询角色成员及影响范围 | P0 | D-01 |
 | D54 | D | M2 | USER | `GET /api/v1/d/users/{userId}/effective-access` | 查询有效权限来源和历史授权 | P0 | D-01 |
 | D55 | D | M2 | USER | `GET /api/v1/d/role-scope-rooms` | 查询可选授权教室 | P0 | D-01 |
+| D56 | D | M1 | USER | `GET /api/v1/d/rooms/{roomId}/stop-progress/{coordinationId}` | 查询管理员停用教室的处理进度 | P0 | D-02, D-R03, M1-R28 |
 | M101 | M1 | M1 | USER | `GET /api/v1/m1/rooms` | 查询个人预约教室 | P0 | M1-F01, M1-R01 |
 | M102 | M1 | M1 | USER | `GET /api/v1/m1/rooms/{roomId}/seats` | 查询座位与插座 | P0 | M1-F02 |
 | M103 | M1 | M1 | USER | `GET /api/v1/m1/availability` | 查看脱敏座位时间轴 | P0 | M1-F03, S04, M1-R17, M1-R18, M1-F04, M3-F06 |
 | M104 | M1 | M1 | USER | `POST /api/v1/m1/reservations` | 创建个人预约 | P0 | M1-R02, M1-R04, M1-R05, M1-R06, M1-R07, M1-R08, M1-R09, M1-R10, Q15, M1-R14, M1-R15, M1-F04, M1-R25, M1-R27 |
 | M105 | M1 | M1 | USER | `GET /api/v1/m1/reservations/my` | 本人当前和历史预约 | P0 | M1-F05, M1-R03, M1-R16, M1-R25 |
-| M106 | M1 | M1 | USER | `GET /api/v1/m1/reservations/{reservationId}` | 查询本人预约详情 | P0 | M1-F05, M1-R03, M1-R16 |
+| M106 | M1 | M1 | USER | `GET /api/v1/m1/reservations/{reservationId}` | 查询本人或授权只读预约详情 | P0 | M1-F05, M1-R03, M1-R16 |
 | M107 | M1 | M1 | USER | `POST /api/v1/m1/reservations/{reservationId}/cancel` | 开始前超过15分钟取消 | P0 | M1-R11 |
 | M108 | M1 | M1 | USER | `POST /api/v1/m1/reservations/{reservationId}/check-in` | 输入当日教室码签到 | P0 | M1-R12, Q02, M1-R30 |
 | M109 | M1 | M1 | USER | `POST /api/v1/m1/reservations/{reservationId}/finish` | 签到后提前结束 | P0 | M1-R13 |

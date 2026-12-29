@@ -218,7 +218,7 @@ def list_applications(db, *, owner=None, rooms=None, start=None, end=None, state
 @router.get("/api/v1/m2/rooms", operation_id="M201")
 def rooms(user: User, building: str | None = None, page: Page = 1, size: Size = 20):
     directory, person = user
-    if "M2_APPLY" not in person["permissions"]:
+    if not {"M2_ROOM_READ", "M2_APPLY"}.intersection(person["permissions"]):
         raise rules.RuleError(403, "FORBIDDEN", "未获得整室申请权限")
     params = {"purpose": "WHOLE_ROOM", "page": page, "size": size}
     if building is not None:
@@ -229,7 +229,12 @@ def rooms(user: User, building: str | None = None, page: Page = 1, size: Size = 
 @router.get("/api/v1/m2/availability", operation_id="M202")
 def availability(user: User, roomId: RoomId, startAt: str, endAt: str):
     directory, person = user
-    flow.require(directory, person, "M2_APPLY", roomId)
+    flow.require(
+        directory,
+        person,
+        flow.action_for(person, roomId, "M2_ROOM_READ", "M2_APPLY"),
+        roomId,
+    )
     start, end = rules.interval(startAt, endAt)
     return directory.availability(roomId, start.isoformat(), end.isoformat())
 
@@ -279,7 +284,9 @@ def detail(request: Request, user: User, applicationId: NonEmpty):
     stage = review_stage(value, actor, processed=False) or review_stage(
         value, actor, processed=True
     )
-    if stage is not None:
+    if stage is not None and directory.allows(
+        person, flow.review_action(person, value["roomId"], stage), value["roomId"]
+    ):
         add_applicant_student_numbers(directory, person, [(value, stage)], [result])
     return result
 
@@ -318,7 +325,7 @@ def tasks(
             room
             for room in person["roomScopes"]
             if (roomId is None or room == roomId)
-            and directory.allows(person, f"M2_APPROVE_L{level}", room)
+            and directory.allows(person, flow.review_action(person, room, level), room)
         }
         for level in ((stage,) if stage else (1, 2))
     }

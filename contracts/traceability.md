@@ -7,9 +7,9 @@
 | 需求 | 含义 | 接口operationId | 验收依据 |
 | --- | --- | --- | --- |
 | D-01 | 见对应模块规格 | D01, D02, D28, D32, D33, D34, D39, D44, D45, D46, D47, D48, D49, D52, D53, D54, D55 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-02 | 见对应模块规格 | D03, D04, D05, D42, D43 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| D-02 | 见对应模块规格 | D03, D04, D05, D42, D43, D56 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | D-03 | [D18/D19 邮件](../docs/tasks/D-MAIL-AUDIT.md)、[D20/D21 审计](../docs/tasks/D20-D21-audit.md) | D18, D19, D20, D21, D39 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| D-R03 | 见对应模块规格 | D10, D11, D12, D42 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
+| D-R03 | 见对应模块规格 | D10, D11, D12, D42, D56 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
 | D-R07 | 见对应模块规格 | D40, D41 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-06 | 见对应模块规格 | M113 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-F01 | 选择自习教室 | D03, D04, M101 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
@@ -45,7 +45,7 @@
 | M1-R25 | 见对应模块规格 | M104, M105 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-R26 | 见对应模块规格 | M113 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-R27 | 见对应模块规格 | D40, D41, M104 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
-| M1-R28 | 见对应模块规格 | D42, D43, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
+| M1-R28 | 见对应模块规格 | D42, D43, D56, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
 | M1-R29 | 见对应模块规格 | D18, D19, M112 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
 | M1-R30 | 见对应模块规格 | D31, M108, M114 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块规格 |
 | M2-F01 | 选择教室 | D03, M201 | [本次验收](../docs/acceptance/acceptance-2026-12-04.md)及对应模块原R/F/T场景 |
@@ -235,7 +235,7 @@ M301～M304 对应 M3-F01/F02、R01～R05 的报修与查询部分。见 [实现
 
 ### M3 调度、评估与派单
 
-M305～M309 对应 M3-F03/F04/F05 的工作台及 M3-R05/R06/R07/R11 的工单动作。[接口测试](../backend/modules/m3/tests/test_dispatch.py) 覆盖 T09/T10、T19/T20、维修中改派交接、工作台权限与超时筛选、旧库升级和回执写入故障回滚。调度单项测试可预置资源影响；M314 的公开接口流程另见下节。D02/D29 真实联调待验证。
+M305～M309 对应 M3-F03/F04/F05 的工作台及 M3-R05/R06/R07/R11 的工单动作。[接口测试](../backend/modules/m3/tests/test_dispatch.py) 覆盖 T09/T10、T19/T20、维修中改派交接、工作台权限与超时筛选、旧库升级和回执写入故障回滚。调度单项测试可预置资源影响；M314 的公开接口流程另见下节。原阶段未验证 D02/D29。RBAC-03 [真实 HTTP 测试](../tests/test_rbac_actions.py)已覆盖拒绝给只读账号派单、授权后派单和安全恢复。
 
 ### M3 资源影响与操作查询
 

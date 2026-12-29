@@ -390,9 +390,11 @@ def apply_request(
         if not enabled():
             raise conflict("计划施工 P1 未开启")
         room = order["roomId"]
-        permission = "M3_WORK" if operation == "M310" else "M3_RESOURCE_CONTROL"
-        if permission not in context.permissions or room not in context.roomScopes:
-            raise forbidden()
+        permission = (
+            context.action(room, "M3_START", "M3_WORK")
+            if operation == "M310"
+            else context.action(room, "M3_PLAN", "M3_RESOURCE_CONTROL")
+        )
         if operation == "M310" and order.get("workerId") != actor:
             raise forbidden()
         event = audit.event(operation, room, order["workOrderId"])

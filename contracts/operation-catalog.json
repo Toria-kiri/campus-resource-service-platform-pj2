@@ -762,7 +762,7 @@
       "D-R07",
       "M1-R27"
     ],
-    "permission": "管理员配置权限",
+    "permission": "全局 ROOM_POLICY_EDIT 或覆盖全部教室的原 ROOM_MANAGE",
     "body": "ReservationPolicyChange",
     "result": "ReservationPolicy",
     "audience": "USER",
@@ -784,7 +784,7 @@
       "D-R03",
       "M1-R28"
     ],
-    "permission": "管理员配置权限",
+    "permission": "按教室分别核验 ROOM_ENABLE 或 ROOM_DISABLE，兼容原 ROOM_MANAGE",
     "body": "RoomStatusChange",
     "result": "RoomStatusResult",
     "audience": "USER",
@@ -805,7 +805,7 @@
       "D-02",
       "M1-R28"
     ],
-    "permission": "管理员配置权限",
+    "permission": "本教室 ROOM_WINDOW_EDIT 或原 ROOM_MANAGE",
     "body": "RoomOpeningChange",
     "result": "Room",
     "audience": "USER",
@@ -930,7 +930,7 @@
       "D-01",
       "M2-F05"
     ],
-    "permission": "受信 M2 服务及具备对应教室和级别审批权限的在会话用户",
+    "permission": "受信 M2 服务及对应教室对应级别的待办查看或原审批权限",
     "body": "ApplicantStudentNumberBatch",
     "result": "ApplicantStudentNumberResults",
     "audience": "SERVICE",
@@ -952,7 +952,7 @@
       "M3-R22",
       "D-R03"
     ],
-    "permission": "信任 M3 服务、对应教室 M3_WORK 委托、限制同源同版本且处于批准窗口",
+    "permission": "信任 M3 服务、对应教室 M3_START 或原 M3_WORK 委托、限制同源同版本且处于批准窗口",
     "body": "PlanStart",
     "result": "PlanStartResult",
     "audience": "SERVICE",
@@ -974,7 +974,7 @@
       "M3-R22",
       "D-R03"
     ],
-    "permission": "信任 M3 服务、对应教室 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口",
+    "permission": "信任 M3 服务、对应教室 M3_PLAN 或原 M3_RESOURCE_CONTROL 委托、计划未开工且当前不在原生效窗口",
     "body": "PlanReschedule",
     "result": "Restriction",
     "audience": "SERVICE",
@@ -1076,6 +1076,28 @@
       "roleId"
     ],
     "notes": "查询可选授权教室。仅身份权限管理员可读，不返回凭据、邮箱或密码。",
+    "async_": false
+  },
+  {
+    "module": "D",
+    "id": "D56",
+    "method": "get",
+    "path": "/api/v1/d/rooms/{roomId}/stop-progress/{coordinationId}",
+    "title": "查询管理员停用教室的处理进度",
+    "requirements": [
+      "D-02",
+      "D-R03",
+      "M1-R28"
+    ],
+    "permission": "本教室 ROOM_STOP_READ 或原 ROOM_MANAGE",
+    "body": null,
+    "result": "StopProgress",
+    "audience": "USER",
+    "blockers": [],
+    "phase": "P0",
+    "implementationOwner": "M1",
+    "query": [],
+    "notes": "只返回本教室管理员停用的协调状态。两模块均完成才返回 COMPLETED，不包含回执和邮件结果。",
     "async_": false
   },
   {
@@ -1224,13 +1246,13 @@
     "id": "M106",
     "method": "get",
     "path": "/api/v1/m1/reservations/{reservationId}",
-    "title": "查询本人预约详情",
+    "title": "查询本人或授权只读预约详情",
     "requirements": [
       "M1-F05",
       "M1-R03",
       "M1-R16"
     ],
-    "permission": "本人；或具有违约核实权限的管理员，仅核实相关预约",
+    "permission": "本人、授权教室 M1_REPORT_DETAIL 或仅违约关联记录 M1_VIOLATION_READ",
     "body": null,
     "result": "Reservation",
     "audience": "USER",
@@ -1238,7 +1260,7 @@
     "phase": "P0",
     "implementationOwner": "M1",
     "query": [],
-    "notes": "查询本人预约详情。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+    "notes": "本人保留原有操作，管理员只读，不可见时返回 404。",
     "async_": false
   },
   {
@@ -1386,7 +1408,7 @@
       "M1-R26",
       "M1-06"
     ],
-    "permission": "授权教室管理范围",
+    "permission": "按教室 M1_ROOM_REPORT 或按座位 M1_SEAT_REPORT，兼容原 M1_REPORT_READ",
     "body": null,
     "result": "ReservationPage",
     "audience": "USER",
@@ -1640,7 +1662,7 @@
       "M2-R12",
       "M2-R14"
     ],
-    "permission": "本人待审或已批准但未开始",
+    "permission": "本人待审或已批准但未开始，撤权后仍可合法撤销",
     "body": "VersionCommand",
     "result": "Application",
     "audience": "USER",
@@ -1977,7 +1999,7 @@
     "requirements": [
       "M3-R07"
     ],
-    "permission": "调度；人员资格和教室范围有效",
+    "permission": "按教室分别核验首次派单和改派，人员资格有效",
     "body": "Assignment",
     "result": "WorkOrder",
     "audience": "USER",
@@ -2058,7 +2080,7 @@
       "M3-R03",
       "M3-R10"
     ],
-    "permission": "独立授权验收人，不得参与本轮维修",
+    "permission": "按教室分别核验验收通过或退回，独立验收，确认安全恢复另需恢复权",
     "body": "Acceptance",
     "result": "WorkOrder",
     "audience": "USER",
@@ -2081,7 +2103,7 @@
       "M3-R18",
       "M3-R13"
     ],
-    "permission": "资源管控权限",
+    "permission": "按教室核验普通提示或紧急停用 M3_STOP，计划停用 M3_PLAN，兼容原资源管控",
     "body": "ResourceImpact",
     "result": "WorkOrder",
     "audience": "USER",
@@ -2229,7 +2251,7 @@
       "M3-R17",
       "M3-R22"
     ],
-    "permission": "本教室 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用",
+    "permission": "本教室 M3_PLAN 或原 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用",
     "body": "PlanRescheduleCommand",
     "result": "WorkOrder",
     "audience": "USER",
