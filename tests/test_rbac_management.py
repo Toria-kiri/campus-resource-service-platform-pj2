@@ -371,9 +371,141 @@ def test_audit_failure_rolls_back_role_and_assignment_versions(directory):
         db.execute("""CREATE TRIGGER fail_audit BEFORE INSERT ON d_audit_events
             BEGIN SELECT RAISE(ABORT,'injected'); END""")
     put(url, data, 503, key="retry")
+    assert get("/permission-changes")["items"] == []
     assert get("/roles", keyword="preset.rooms")["items"][0]["version"] == 1
     get(url, 404)
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("DROP TRIGGER fail_audit")
     assert put(url, data, key="retry")["version"] == 1
     assert get("/roles", keyword="preset.rooms")["items"][0]["version"] == 2
+
+
+def test_admin_preview_history_and_replay(directory):
+    client, get, put, teacher, ids, path = directory
+    admin = login(client, "admin")
+    uid = ids["zhang"]
+    change = assignment(uid, {"preset.review-l1": ["202"]})
+    url = "/users/" + uid + "/roles"
+
+    def preview(change, token=admin, status=200):
+        res = write(
+            client,
+            D + "/permission-preview",
+            token,
+            uuid4().hex,
+            dict(targetId=uid, change=change),
+        )
+        assert res.status_code == status, res.text
+        return res.json()
+
+    preview(change, teacher, 403)
+    assert (
+        client.get(D + "/permission-changes", headers=bearer(teacher)).status_code
+        == 403
+    )
+    assert client.get(D + "/permission-changes").status_code == 401
+    get("/audit-events", 403)
+    get("/permission-changes", 422, dateFrom="2026-12-03", dateTo="2026-12-01")
+    result = preview(change)
+    assert {"permission": "M2_REVIEW_L1_READ", "roomIds": ["202"]} in result["members"][
+        0
+    ]["added"]
+    assert not get("/permission-changes")["items"]
+    get(url, 404)
+    confirmed = dict(change, previewHash=result["previewHash"])
+    put(url, dict(confirmed, reason="更换原因"), 409)
+    with closing(sqlite3.connect(path)) as db:
+        count = db.execute("SELECT count(*) FROM d_audit_events").fetchone()[0]
+        first = put(url, confirmed, key="save-preview")
+        assert put(url, confirmed, key="save-preview") == first
+        assert (
+            db.execute("SELECT count(*) FROM d_audit_events").fetchone()[0] == count + 1
+        )
+    assert (
+        len(get("/permission-changes", keyword="zhang", action="assignment")["items"])
+        == 1
+    )
+    assert not get("/permission-changes", subjectId=ids["wang"])["items"]
+    later = assignment(uid, {"preset.review-l1": ["203"]}, 1)
+    later["reason"] = "密码 123456"
+    later["previewHash"] = preview(later)["previewHash"]
+    put(url, later)
+    page = get("/permission-changes", size=1)
+    assert page["hasMore"]
+    record = page["items"][0]
+    assert "202" in str(record["before"]) and "203" in str(record["after"])
+    assert "123456" not in str(page) and "@" not in str(page) and uid not in str(page)
+    assert (
+        get("/permission-changes", size=1, page=2)["items"][0]["reason"] == "调整分工"
+    )
+
+
+def test_preview_rechecks_independent_sources_and_role_members(directory):
+    client, get, put, _, ids, _ = directory
+    admin = login(client, "admin")
+    rid = "scoped"
+    uid = ids["zhang"]
+
+    def preview(target, change, status=200):
+        res = write(
+            client,
+            D + "/permission-preview",
+            admin,
+            uuid4().hex,
+            dict(targetId=target, change=change),
+        )
+        assert res.status_code == status, res.text
+        return res.json()
+
+    role = dict(
+        name="测试角色", permissions=["M3_REPORT"], reason="创建", expectedVersion=0
+    )
+    put("/roles/" + rid, role)
+    put("/users/" + uid + "/roles", assignment(uid, {rid: ["202"]}))
+    update = dict(role, expectedVersion=2, enabled=False)
+    proposal = preview(rid, update)
+    assert proposal["members"][0]["removed"] == [
+        dict(permission="M3_REPORT", roomIds=["202"])
+    ]
+    grant = dict(
+        subjectId=uid,
+        permissions=["M3_REPORT"],
+        roomIds=["202"],
+        expectedVersion=0,
+        reason="旧授权",
+    )
+    preview("legacy", grant, 403)
+    put("/grants/legacy", grant)
+    put("/roles/" + rid, dict(update, previewHash=proposal["previewHash"]), 409)
+    actual = preview(rid, update)
+    assert not actual["members"][0]["removed"]
+    assert (
+        dict(permission="M3_REPORT", roomIds=["202"])
+        in actual["members"][0]["retained"]
+    )
+    put("/roles/" + rid, dict(update, previewHash=actual["previewHash"]))
+    revoke = dict(grant, expectedVersion=1, permissions=[], roomIds=[])
+    token = preview("legacy", revoke)["previewHash"]
+    put("/grants/legacy", dict(revoke, previewHash=token))
+    assert not any(
+        s["permission"] == "M3_REPORT"
+        for s in get("/users/" + uid + "/effective-access")["sources"]
+    )
+
+
+def test_history_preserves_name_at_assignment_time(directory):
+    _, get, put, _, ids, _ = directory
+    role = dict(
+        name="原岗位", permissions=["M1_ROOM_REPORT"], reason="创建", expectedVersion=0
+    )
+    put("/roles/sample", role)
+    put(
+        "/users/" + ids["wang"] + "/roles", assignment(ids["wang"], {"sample": ["202"]})
+    )
+    put("/roles/sample", dict(role, name="新岗位", expectedVersion=2))
+    item = get("/permission-changes", keyword="wang")["items"][0]
+    assert item["after"] == ["原岗位 · 202"]
+    day = item["occurredAt"][:10]
+    assert get("/permission-changes", dateFrom=day, dateTo=day, action="assignment")[
+        "items"
+    ] == [item]

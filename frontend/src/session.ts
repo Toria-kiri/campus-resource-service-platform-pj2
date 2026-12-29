@@ -13,6 +13,7 @@ let generation = 0
 
 function remember(value?:Identity) {
   current = value
+  refreshError.value=''
   try {
     if (value) sessionStorage.setItem(storageKey,JSON.stringify(value))
     else sessionStorage.removeItem(storageKey)
@@ -46,6 +47,7 @@ export async function checkRejectedLogin(token: string) {
     expire(token)
     return
   }
+  if((response.ok || response.status===403) && !refreshing)await refreshAccess(token)
   if (response.ok || response.status === 403) throw new RequestError(403, '没有访问权限')
   throw new RequestError(503, '暂时无法核实登录状态，请稍后重试。')
 }
@@ -54,25 +56,45 @@ export function canOpen(path:string, permissions:string[], identityAdmin=false) 
   if (path === '#/permissions') return identityAdmin === true
   if (path === '#/audit') return permissions.includes('D_AUDIT_READ')
   if (path === '#/room-approval')
-    return ['M2_APPLY','M2_APPROVE_L1','M2_APPROVE_L2','M2_AUDIT_READ'].some(p=>permissions.includes(p))
+    return ['M2_ROOM_READ','M2_OWN_READ','M2_SUBMIT','M2_WITHDRAW','M2_REVIEW_L1_READ','M2_REVIEW_L2_READ','M2_APPLY','M2_APPROVE_L1','M2_APPROVE_L2','M2_AUDIT_READ'].some(p=>permissions.includes(p))
   if (path === '#/report')
     return permissions.includes('M3_REPORT')
   return true
 }
 
+export const refreshError=shallowRef('')
+let refreshing: {identity:Identity; pending:Promise<void>} | undefined
+export async function refreshAccess(token=current?.token) {
+  const identity=current
+  if(!identity||identity.token!==token||!session.value)return
+  if(refreshing?.identity===identity)return refreshing.pending
+  const pending=verify(identity).catch(()=>{
+    if(current===identity)refreshError.value='暂时无法刷新权限，请重试。'
+  }).finally(()=>{if(refreshing?.identity===identity)refreshing=undefined})
+  refreshing={identity,pending}
+  return pending
+}
+
 async function verify(identity:Identity) {
   const {token} = identity
-  const request = client(token, path => path === '/api/v1/d/context' ? expire(token) : checkRejectedLogin(token))
-  const context = await request<Context>('/api/v1/d/context')
+  const onExpired = (path:string) => path === '/api/v1/d/context' ? expire(token) : checkRejectedLogin(token)
+  // The personal entitlement probe can legitimately return 403. Don't recurse.
+  const probe = client(token,onExpired)
+  const request = client(token,onExpired,()=>refreshAccess(token))
+  const context = await probe<Context>('/api/v1/d/context')
   if (!context.userId || !Array.isArray(context.permissions) || !Array.isArray(context.roomScopes))
     throw new Error('无法核实账号权限，请重试。')
   if (context.userId !== identity.userId) {
     if (current === identity) expire(token)
     throw new Error('登录账号不一致，请重新登录。')
   }
-  const access = await accessFor(request,context)
+  const access = await accessFor(probe,context)
   if (current !== identity) return
-  setSession(token, () => checkRejectedLogin(token), context.userId)
+  refreshError.value=''
+  const old=session.value
+  if(old?.token===token && JSON.stringify(old.context)===JSON.stringify(context) &&
+    JSON.stringify(old.access)===JSON.stringify(access)) return
+  setSession(token, () => checkRejectedLogin(token), context.userId,()=>refreshAccess(token))
   session.value = {...identity,context,access,request}
   notice.value = ''
 }

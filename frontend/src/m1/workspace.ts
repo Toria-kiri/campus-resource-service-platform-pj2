@@ -46,7 +46,7 @@ export class RequestError extends Error {
 
 export type Request = <T>(url: string, body?: object, key?: string, signal?: AbortSignal, method?: 'PUT') => Promise<T>
 
-export function client(token: string, expired: (path: string) => void | Promise<void>): Request {
+export function client(token: string, expired: (path: string) => void | Promise<void>, denied?:()=>Promise<void>): Request {
   return async <T>(url: string, body?: object, key?: string, signal?: AbortSignal, method?: 'PUT') => {
     if (!/^\/api\/v1\/(d|m1|m2)\//.test(url)) throw new Error('无效的服务地址。')
     const headers = new Headers()
@@ -62,6 +62,7 @@ export function client(token: string, expired: (path: string) => void | Promise<
       throw new RequestError(401, token ? '登录已失效，请重新登录。' : '账号或密码不正确，请重新输入。')
     }
     const data = await response.json().catch(() => null)
+    if (response.status===403) await denied?.()
     if (!response.ok) {
       const message = response.status === 403 ? '没有访问权限'
         : response.status >= 500 ? '服务暂时不可用，请稍后重试。'
@@ -87,9 +88,9 @@ export async function accessFor(request: Request, verified?: {userId:string;perm
     if (!(e instanceof RequestError && e.status === 403)) throw e
   }
   return {
-    manage: context.permissions.includes('ROOM_MANAGE'),
+    manage: context.permissions.some(p=>['ROOM_MANAGE','ROOM_CONFIG_READ','ROOM_ENABLE','ROOM_DISABLE','ROOM_WINDOW_EDIT','ROOM_POLICY_EDIT','ROOM_STOP_READ'].includes(p)),
     display: context.permissions.includes('ROOM_CODE_DISPLAY'),
-    personal, report: context.permissions.includes('M1_REPORT_READ'),
-    wholeRoom: context.permissions.includes('M2_APPLY'),
+    personal, report: context.permissions.some(p=>['M1_REPORT_READ','M1_ROOM_REPORT','M1_SEAT_REPORT'].includes(p)),
+    wholeRoom: context.permissions.some(p=>p==='M2_APPLY'||p==='M2_ROOM_READ'),
   }
 }

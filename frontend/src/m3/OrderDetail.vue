@@ -23,6 +23,7 @@ import ReviewActions from './ReviewActions.vue'
 import EvaluationForm from './EvaluationForm.vue'
 import type { Context } from './dispatch'
 import { correcting, hasStop, passed, releasePending, isMyOrder } from './review'
+import { allowedIn } from '../permissions'
 import WorkActions from './WorkActions.vue'
 import DispatchActions from './DispatchActions.vue'
 import { impacts, syncFailure, failureReviewHref } from './dispatch'
@@ -32,7 +33,7 @@ const props = defineProps<{
   dispatchResourceAccess?: boolean
   resourceMode?: boolean
   reviewContext?: Context
-  canReport?: boolean
+  access: Context
   workerId?: string
   backHref?: string
 }>()
@@ -65,8 +66,9 @@ const history = computed(() => {
   }))
   return [...progress, ...acceptances].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 })
+const can=(...codes:string[])=>allowedIn(props.access,order.value?.roomId??'',...codes)
 const manageResources = computed(
-  () => props.resourceMode && props.reviewContext?.permissions.includes('M3_RESOURCE_CONTROL'),
+  () => props.resourceMode && can('M3_RESOURCE_CONTROL','M3_PLAN','M3_STOP'),
 )
 const selectedKey = ref(''), rescheduleKey = ref('')
 const selectedSource = computed(() =>
@@ -251,7 +253,7 @@ onUnmounted(() => {
         <h3>{{ isDispatch || reviewContext ? '报修人评价' : '我的评价' }}</h3>
         <p>{{ order.evaluation.score }} 分 {{ order.evaluation.comment }}</p>
       </template>
-      <template v-if="!reviewContext && !isWork && !isDispatch && order.status === 'SUBMITTED' && !hasStop(order)">
+      <template v-if="can('M3_CANCEL_OWN') && !reviewContext && !isWork && !isDispatch && order.status === 'SUBMITTED' && !hasStop(order)">
         <hr />
         <button v-if="!confirming" class="text-btn" @click="confirming = true">取消报修</button>
         <form v-else @submit.prevent="cancel">
@@ -273,6 +275,7 @@ onUnmounted(() => {
     </article>
     <aside class="detail-aside">
       <DispatchActions
+        :can="can"
         v-if="isDispatch"
         :key="order.version"
         :order="order"
@@ -280,6 +283,7 @@ onUnmounted(() => {
         @pending="saving = $event"
       />
       <WorkActions
+        :can="can"
         v-if="workerId"
         :order="order"
         :user-id="workerId"
@@ -306,6 +310,7 @@ onUnmounted(() => {
         @close="selectSource('')"
       />
       <ImpactActions
+        :can="can"
         v-else-if="manageResources"
         :order="order"
         @saved="saved"
@@ -319,7 +324,7 @@ onUnmounted(() => {
         @pending="saving = $event"
       />
       <EvaluationForm
-        v-if="canReport && order.status === 'COMPLETED' && !order.evaluation"
+        v-if="can('M3_EVALUATE_OWN') && order.status === 'COMPLETED' && !order.evaluation"
         :order="order"
         @saved="saved"
         @pending="saving = $event"
@@ -329,7 +334,7 @@ onUnmounted(() => {
         <div v-if="order.stopCorrection" class="event">
           <strong>停用更正 · {{ correctionLabels[order.stopCorrection.state] }}</strong>
           <a
-            v-if="manageResources && order.stopCorrection.state === 'VERIFIED'"
+            v-if="can('M3_RESTORE','M3_RESOURCE_CONTROL') && order.stopCorrection.state === 'VERIFIED'"
             :href="'#/acceptance/' + encodeURIComponent(order.workOrderId)"
           >前往确认安全恢复</a>
           <p v-if="order.stopCorrection.requestReason" class="multiline">申请原因：{{ order.stopCorrection.requestReason }}</p>
@@ -363,7 +368,7 @@ onUnmounted(() => {
               :href="failureReviewHref(order, r)"
             >核实并处理工单</a>
           </template>
-          <template v-if="manageResources">
+          <template v-if="manageResources && can('M3_PLAN','M3_RESOURCE_CONTROL')">
             <small class="id">来源编号 {{ r.resourceKey }}</small>
             <button
               v-if="rescheduleKey !== r.resourceKey && (pendingReschedule(r) || canReschedule(order, r))"

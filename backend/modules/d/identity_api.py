@@ -2,6 +2,7 @@
 
 import hmac
 import os
+from datetime import date
 from email.errors import HeaderParseError
 from email.headerregistry import Address
 from typing import Annotated, Literal
@@ -9,7 +10,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from . import identity, role_catalog, role_queries
+from . import access_review, identity, role_catalog, role_queries
 from .queries import offset, page_value
 
 router = APIRouter()
@@ -53,6 +54,9 @@ class Email(Input):
 
 
 class Change(Input):
+    previewHash: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")] | None = (
+        None
+    )
     expectedVersion: int = Field(ge=0)
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -331,7 +335,7 @@ def put_grant(request: Request, grantId: NonEmpty, body: Grant, key: Key):
         key,
         "grant",
         grantId,
-        body.model_dump(),
+        body.model_dump(exclude_unset=True),
         identity.change_grant,
     )
 
@@ -347,3 +351,43 @@ def put_email(request: Request, userId: NonEmpty, body: Email, key: Key):
         body.model_dump(),
         identity.change_email,
     )
+
+
+@router.get("/api/v1/d/permission-changes", operation_id="D57")
+def change_history(
+    request: Request,
+    page: Page = 1,
+    size: Size = 20,
+    action: Literal["role", "assignment", "grant"] | None = None,
+    keyword: str = "",
+    subjectId: NonEmpty | None = None,
+    dateFrom: date | None = None,
+    dateTo: date | None = None,
+):
+    with identity.transaction(db_path(request)) as db:
+        identity.require_admin(db, bearer(request))
+        if dateFrom and dateTo and dateFrom > dateTo:
+            raise identity.IdentityError(
+                422, "INVALID_TIME", "开始日期不能晚于结束日期"
+            )
+        return access_review.changes(
+            db, page, size, action, keyword.strip(), subjectId, dateFrom, dateTo
+        )
+
+
+class Preview(Input):
+    targetId: NonEmpty
+    change: Role | Assignment | Grant
+
+
+@router.post("/api/v1/d/permission-preview", operation_id="D58")
+def preview(request: Request, body: Preview, key: Key):
+    action, change = {
+        Role: ("role", identity.change_role),
+        Assignment: ("assignment", identity.change_assignment),
+        Grant: ("grant", identity.change_grant),
+    }[type(body.change)]
+    fields = body.change.model_dump(exclude_unset=True, exclude={"previewHash"})
+    with identity.transaction(db_path(request), write=True) as db:
+        actor = identity.require_admin(db, bearer(request))
+        return access_review.impact(db, actor, action, body.targetId, fields, change)

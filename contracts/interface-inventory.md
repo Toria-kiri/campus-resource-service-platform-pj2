@@ -51,6 +51,8 @@
 | D54 | D | M2 | USER | `GET /api/v1/d/users/{userId}/effective-access` | 查询有效权限来源和历史授权 | P0 | D-01 |
 | D55 | D | M2 | USER | `GET /api/v1/d/role-scope-rooms` | 查询可选授权教室 | P0 | D-01 |
 | D56 | D | M1 | USER | `GET /api/v1/d/rooms/{roomId}/stop-progress/{coordinationId}` | 查询管理员停用教室的处理进度 | P0 | D-02, D-R03, M1-R28 |
+| D57 | D | M2 | USER | `GET /api/v1/d/permission-changes` | 查询权限变更记录 | P0 | D-01 |
+| D58 | D | M2 | USER | `POST /api/v1/d/permission-preview` | 预览权限变更 | P0 | D-01 |
 | M101 | M1 | M1 | USER | `GET /api/v1/m1/rooms` | 查询个人预约教室 | P0 | M1-F01, M1-R01 |
 | M102 | M1 | M1 | USER | `GET /api/v1/m1/rooms/{roomId}/seats` | 查询座位与插座 | P0 | M1-F02 |
 | M103 | M1 | M1 | USER | `GET /api/v1/m1/availability` | 查看脱敏座位时间轴 | P0 | M1-F03, S04, M1-R17, M1-R18, M1-F04, M3-F06 |

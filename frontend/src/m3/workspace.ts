@@ -3,12 +3,12 @@ import type { Context } from './dispatch'
 export function repairWorkspace(context?: Context) {
   const has = (permission: string) => context?.permissions.includes(permission) ?? false
   const report = has('M3_REPORT')
-  const accept = has('M3_ACCEPT')
-  const resource = has('M3_RESOURCE_CONTROL')
+  const accept = (has('M3_ACCEPT')||has('M3_ACCEPT_READ'))
+  const resource = ['M3_RESOURCE_CONTROL','M3_PLAN','M3_RESTORE','M3_STOP'].some(has)
   const desks = {
-    dispatch: has('M3_DISPATCH'),
-    work: has('M3_WORK') && Boolean(context?.userId),
-    acceptance: accept || resource,
+    dispatch: (has('M3_DISPATCH')||has('M3_DISPATCH_READ')),
+    work: (has('M3_WORK')||has('M3_WORK_READ')) && Boolean(context?.userId),
+    acceptance: accept || has('M3_RESOURCE_CONTROL') || has('M3_RESTORE') || has('M3_CORRECTION_REVIEW'),
     resource,
   }
   const links = [

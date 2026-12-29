@@ -51,6 +51,8 @@
 | D54 | M2 | 身份权限管理员 | 查询有效权限来源和历史授权，仅返回必要字段。 | 无JSON体 → EffectiveAccess |
 | D55 | M2 | 身份权限管理员 | 查询可选授权教室，仅返回必要字段。 | 无JSON体 → ScopeRoomPage |
 | D56 | M1 | 本教室 ROOM_STOP_READ 或原 ROOM_MANAGE | 只返回本教室管理员停用的协调状态。两模块均完成才返回 COMPLETED，不包含回执和邮件结果。 | 无JSON体 → StopProgress |
+| D57 | M2 | 身份权限管理员 | 仅最高管理员可查已保存的权限变更。按北京时间、操作、目标账号过滤后分页。 | 无JSON体 → PermissionChangePage |
+| D58 | M2 | 身份权限管理员 | 仅最高管理员试算。返回变更前后、成员和有效权限差异，不写入持久记录。 | PreviewRequest → PermissionPreview |
 | M101 | M1 | 登录及对应用途权限 | 代理D查询，固定用途 PERSONAL。 | 无JSON体 → RoomPage |
 | M102 | M1 | 有权访问对应教室 | 查询座位与插座。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → SeatPage |
 | M103 | M1 | 有权访问教室；不含他人身份 | 查看脱敏座位时间轴。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 | 无JSON体 → Availability |

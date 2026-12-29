@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canOpen, expire, login, logout, restore, session } from '../src/session.ts'
+import { refreshAccess, refreshError, canOpen, expire, login, logout, restore, session } from '../src/session.ts'
 import { request, writeOrder } from '../src/m3/api.ts'
 import { call } from '../src/m2/api.ts'
 
@@ -58,4 +58,47 @@ test('同一登录跨模块复用，403 和故障保留身份，401 只清除对
   assert.equal(session.value,undefined)
   assert.equal(data.size,0)
   await logout()
+})
+
+test('登录中更新具体动作，403 刷新，故障保留登录，旧身份响应不能覆盖新账号',async t=>{
+ let name='teacher',enabled=false,failed=false,paused=false
+ let unblock!:()=>void
+ const delay=new Promise<void>(r=>{unblock=r})
+ t.mock.method(globalThis,'fetch',async(url:string)=>{
+  const account=name
+  if(url.endsWith('/sessions'))return Response.json({userId:account,accessToken:account})
+  if(url.endsWith('/context')){
+    if(paused)await delay
+    if(failed)return Response.json({},{status:503})
+    return Response.json({userId:account,permissions:enabled?['M1_ROOM_REPORT','M2_REVIEW_L1_READ']:[],roomScopes:enabled?['202']:[]})
+  }
+  if(url.endsWith('/logout'))return Response.json({ok:true})
+  return Response.json({},{status:403})
+ })
+ await login(name,'temporary')
+ const initial=session.value
+ await refreshAccess()
+ assert.equal(session.value,initial)
+ enabled=true
+ await refreshAccess()
+ assert.ok(session.value?.access.report)
+ assert.ok(canOpen('#/room-approval',session.value!.context.permissions))
+ enabled=false
+ await assert.rejects(session.value!.request('/api/v1/m1/reports/reservations'),/没有访问权限/)
+ assert.equal(session.value?.access.report,false)
+ failed=true
+ await refreshAccess()
+ assert.match(refreshError.value,/重试/)
+ assert.equal(session.value?.account,'teacher')
+ failed=false
+ await refreshAccess()
+ assert.equal(refreshError.value,'')
+ paused=true
+ const stale=refreshAccess()
+ await logout()
+ paused=false;name='other'
+ await login(name,'temporary')
+ unblock();await stale
+ assert.equal(session.value?.account,'other')
+ await logout()
 })

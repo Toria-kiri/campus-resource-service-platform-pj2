@@ -1701,6 +1701,10 @@
           "reason": {
             "type": "string",
             "minLength": 1
+          },
+          "previewHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
@@ -3908,6 +3912,10 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "previewHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
@@ -3947,6 +3955,10 @@
             },
             "uniqueItems": true,
             "description": "与 roleIds 顺序一致且逐项对应。仅旧格式可省略，已有指定范围时省略返回409。"
+          },
+          "previewHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
@@ -4752,6 +4764,225 @@
           "roomId",
           "coordinationId",
           "coordinationStatus"
+        ],
+        "additionalProperties": false
+      },
+      "PermissionChangePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "actor": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "action": {
+                  "enum": [
+                    "role",
+                    "assignment",
+                    "grant"
+                  ]
+                },
+                "result": {
+                  "enum": [
+                    "SUCCEEDED"
+                  ]
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "after": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "actor",
+                "target",
+                "action",
+                "result",
+                "occurredAt",
+                "reason",
+                "before",
+                "after"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      },
+      "PreviewRequest": {
+        "type": "object",
+        "properties": {
+          "targetId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RoleChange"
+              },
+              {
+                "$ref": "#/components/schemas/GrantChange"
+              },
+              {
+                "$ref": "#/components/schemas/RoleAssignment"
+              }
+            ]
+          }
+        },
+        "required": [
+          "targetId",
+          "change"
+        ],
+        "additionalProperties": false
+      },
+      "PermissionPreview": {
+        "type": "object",
+        "properties": {
+          "previewHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "account": {
+                  "type": "string"
+                },
+                "added": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "permission": {
+                        "type": "string"
+                      },
+                      "roomIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "permission",
+                      "roomIds"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "removed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "permission": {
+                        "type": "string"
+                      },
+                      "roomIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "permission",
+                      "roomIds"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "retained": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "permission": {
+                        "type": "string"
+                      },
+                      "roomIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "permission",
+                      "roomIds"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "account",
+                "added",
+                "removed",
+                "retained"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "before": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "previewHash",
+          "members",
+          "before",
+          "after"
         ],
         "additionalProperties": false
       }

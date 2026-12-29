@@ -114,10 +114,10 @@ export const formatTime = (value: string) =>
     minute: '2-digit',
   }).format(new Date(value))
 
-let session: { token: string; userId: string; expired: () => void | Promise<void> } | undefined
+let session: { token: string; userId: string; expired: () => void | Promise<void>; denied?:()=>Promise<void> } | undefined
 
-export function setSession(token: string, expired: () => void | Promise<void>, userId: string) {
-  session = { token, expired, userId }
+export function setSession(token: string, expired: () => void | Promise<void>, userId: string, denied?:()=>Promise<void>) {
+  session = { token, expired, userId, denied }
 }
 
 export function clearSession() {
@@ -143,6 +143,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       if (current && current === session) await current.expired()
       throw new Error(data?.message || '登录已过期，请重新登录。')
     }
+    if (res.status === 403 && current === session) await current?.denied?.()
     if (res.status === 403) throw new Error('没有访问权限')
     if (res.status === 409 && data?.code === 'VERSION_CONFLICT')
       throw new Error('工单已更新，请刷新详情后再操作。')

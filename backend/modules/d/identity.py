@@ -553,6 +553,8 @@ def expect(previous, expected):
 
 
 def modify(path, token, key, action, target, fields, change):
+    from .access_review import impact
+
     with transaction(path, write=True) as db:
         actor = require_admin(db, token)
         scope = (actor, action, target, key)
@@ -568,6 +570,14 @@ def modify(path, token, key, action, target, fields, change):
             return json.loads(saved["after_value"])
         if action in {"grant", "assignment"} and fields["subjectId"] == actor:
             raise forbidden()
+        if "previewHash" in fields:
+            fields = fields.copy()
+            expected = fields.pop("previewHash")
+            if (
+                impact(db, actor, action, target, fields, change)["previewHash"]
+                != expected
+            ):
+                raise conflict()
         before, after = change(db, target, fields)
         db.execute(
             """INSERT INTO d_identity_changes(actor_id,action,target_id,request_key,input_digest,

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Changes from './Changes.vue'
+import ReviewDialog from './ReviewDialog.vue'
 import { ref, computed, onMounted, nextTick } from 'vue'
 import {
   all,
@@ -8,7 +10,6 @@ import {
   range,
   root,
   id,
-  writer,
   message,
   reduction,
   scopes,
@@ -73,7 +74,7 @@ function scopeLabel(code: string) {
   return action ? scopes[action.scopeType] : '请刷新目录'
 }
 const sources = computed(() => groupSources(effective.value?.sources ?? []))
-const write = writer(props.request)
+const dialog = ref<InstanceType<typeof ReviewDialog>>()
 const pendingRole = ref(false)
 let version = 0
 async function search(n = 1) {
@@ -168,12 +169,19 @@ async function save() {
   emit('saving', true)
   error.value = ''
   try {
-    if (g) await write('grants/' + id(g.grantId), reduction(g, keep.value, places.value, reason.value))
-    else
-      await write(
-        'users/' + id(a.userId) + '/roles',
-        assignmentBody(a.userId, draft.value, reason.value),
-      )
+    const path = g ? 'grants/' + id(g.grantId) : 'users/' + id(a.userId) + '/roles'
+    const body = g
+      ? reduction(g, keep.value, places.value, reason.value)
+      : assignmentBody(a.userId, draft.value, reason.value)
+    if (
+      !(await dialog.value?.review(
+        path,
+        g?.grantId ?? a.userId,
+        body,
+        a.displayName + ' · ' + a.account,
+      ))
+    )
+      return
     emit('saved', '已更新 ' + a.displayName + ' 的' + (g ? '历史授权' : '角色分配') + '。', a)
   } catch (e) {
     error.value = message(e)
@@ -198,6 +206,7 @@ function closePanel() {
 }
 </script>
 <template>
+  <ReviewDialog ref="dialog" :request="request" :label="label" />
   <div v-if="add" class="rb-note">选择要加入「{{ roleName(add) }}」的账号，再添加角色并保存范围。</div>
   <div class="rb-grid" :class="{ opened: selected }">
     <div class="rb-card">
@@ -263,7 +272,7 @@ function closePanel() {
       <template v-if="draft && effective">
         <div class="rb-tabs">
           <button
-            v-for="(title, i) in ['角色分配', '有效权限']"
+            v-for="(title, i) in ['角色分配', '有效权限', '变更记录']"
             :key="title"
             :disabled="saving"
             :aria-pressed="tab === i"
@@ -276,7 +285,13 @@ function closePanel() {
         <p v-if="selected.accountType === 'STUDENT'" class="rb-note">
           学生基础权益随学生账号自动获得，不能手动移除。
         </p>
-        <form @submit.prevent="save">
+        <Changes
+          v-if="tab === 2"
+          :request="request"
+          :subject-id="selected.userId"
+          :key="selected.userId"
+        />
+        <form v-else @submit.prevent="save">
           <fieldset :disabled="saving || locked">
             <template v-if="tab === 0 && !locked">
               <div v-for="(s, index) in draft.roleScopes" :key="s.roleId" class="rb-item">
