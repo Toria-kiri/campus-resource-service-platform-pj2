@@ -833,8 +833,8 @@
     "/api/v1/m1/reservations/{reservationId}": {
       "get": {
         "operationId": "M106",
-        "summary": "查询本人预约详情",
-        "description": "查询本人预约详情。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。",
+        "summary": "查询本人或授权只读预约详情",
+        "description": "本人保留原有操作，管理员只读，不可见时返回 404。",
         "tags": [
           "M1"
         ],
@@ -848,7 +848,7 @@
           "M1-R03",
           "M1-R16"
         ],
-        "x-permission": "本人；或具有违约核实权限的管理员，仅核实相关预约",
+        "x-permission": "本人、授权教室 M1_REPORT_DETAIL 或仅违约关联记录 M1_VIOLATION_READ",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -1892,7 +1892,7 @@
           "M1-R26",
           "M1-06"
         ],
-        "x-permission": "授权教室管理范围",
+        "x-permission": "按教室 M1_ROOM_REPORT 或按座位 M1_SEAT_REPORT，兼容原 M1_REPORT_READ",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [

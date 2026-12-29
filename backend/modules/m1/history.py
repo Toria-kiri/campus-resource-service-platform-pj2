@@ -46,19 +46,25 @@ def detail(session, rid):
         ).fetchone()
         if row and row["actor"] == actor:
             return r.reservation(row, db)
-        if not row or (row["status"] != "NO_SHOW" and not row["corrected_at"]):
+        if not row:
             raise HTTPException(404, "未找到预约")
-    try:
-        d.delegation(token, actor, row["room"], "M1_VIOLATION_READ")
-    except HTTPException as error:
-        if error.status_code == 403:
-            raise HTTPException(404, "未找到预约") from None
-        raise
+    actions = ["M1_REPORT_DETAIL"]
+    if row["status"] == "NO_SHOW" or row["corrected_at"]:
+        actions.append("M1_VIOLATION_READ")
+    for action in actions:
+        try:
+            d.delegation(token, actor, row["room"], action)
+            break
+        except HTTPException as error:
+            if error.status_code != 403:
+                raise
+    else:
+        raise HTTPException(404, "未找到预约")
     with transaction(database_path()) as db:
         current = db.execute(
             f"""SELECT * FROM {r.HISTORY} WHERE reservation_id=? AND room=?
-            AND (status='NO_SHOW' OR corrected_at IS NOT NULL)""",
-            (rid, row["room"]),
+            AND (?='M1_REPORT_DETAIL' OR status='NO_SHOW' OR corrected_at IS NOT NULL)""",
+            (rid, row["room"], action),
         ).fetchone()
         return r.reservation(current, db, readonly=True)
 

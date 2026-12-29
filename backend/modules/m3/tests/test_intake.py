@@ -96,6 +96,8 @@ def test_scope_visibility_and_worker_projection(env):
         )
         db.commit()
     d.scopes["bob"] = (["M3_WORK"], [])
+    assert c.get(detail).status_code == 404
+    d.scopes["bob"] = (["M3_WORK"], ["101"])
     worker = c.get(detail)
     assert worker.status_code == 200 and "evaluation" not in worker.json()
     assert worker.json()["description"] == BODY["description"]

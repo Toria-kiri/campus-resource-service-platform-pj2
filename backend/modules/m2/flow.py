@@ -3,7 +3,7 @@
 from uuid import uuid4
 
 from . import rules, store
-from .d_client import resource_conflict, unavailable
+from .d_client import action_for, resource_conflict, review_action, unavailable
 
 
 def source(value):
@@ -32,7 +32,13 @@ def create(path, directory, person, key, body):
     room = body["roomId"]
     app_id = uuid4().hex
     event = audit_event(app_id, room, "CREATE")
-    require(directory, person, "M2_APPLY", room, event)
+    require(
+        directory,
+        person,
+        action_for(person, room, "M2_SUBMIT", "M2_APPLY"),
+        room,
+        event,
+    )
     preflight(directory, room, start, end, body["participantCount"])
     with store.transaction(path, write=True) as db:
         request = store.find_request(db, actor, "CREATE", "", key, body)
@@ -94,21 +100,30 @@ def preflight(directory, room, start, end, count):
 def can_view(directory, person, value):
     if value["applicantId"] == person["userId"]:
         return True
-    return any(
-        directory.allows(person, p, value["roomId"])
-        for p in (
-            "M2_APPROVE_L1",
-            "M2_APPROVE_L2",
-            "M2_AUDIT_READ",
-        )
-    )
+    room = value["roomId"]
+    # Legacy reviewers retain existing detail access. A new task reader sees
+    # only their current stage or a decision they actually handled.
+    stages = {
+        r["stage"]
+        for r in value["approvalRecords"]
+        if r["reviewerId"] == person["userId"]
+    }
+    if (
+        value["status"] in rules.PENDING.values()
+        and not stages
+        and rules.now() < rules.local(value["deadlineAt"])
+    ):
+        stages.add(value["currentStage"])
+    actions = [f"M2_REVIEW_L{stage}_READ" for stage in stages]
+    actions.extend(["M2_APPROVE_L1", "M2_APPROVE_L2", "M2_AUDIT_READ"])
+    return any(directory.allows(person, p, room) for p in actions)
 
 
 def decide(path, directory, person, app_id, key, body):
     actor = person["userId"]
     with store.transaction(path) as db:
         value = store.get(db, app_id)
-    permission = f"M2_APPROVE_L{body['stage']}"
+    permission = review_action(person, value["roomId"], body["stage"], body["decision"])
     final = body["stage"] == 2 and body["decision"] == "APPROVE"
     action = "FINAL_REVIEW" if final else "FIRST_REVIEW"
     if body["decision"] == "REJECT":
@@ -200,7 +215,12 @@ def withdraw(path, directory, person, app_id, key, body):
             return value, replay
     event = audit_event(app_id, value["roomId"], "WITHDRAW")
     # Ownership still permits withdrawal after the application grant is revoked.
-    if not directory.allows(person, "M2_APPLY", value["roomId"], event=event):
+    if not directory.allows(
+        person,
+        action_for(person, value["roomId"], "M2_WITHDRAW", "M2_APPLY"),
+        value["roomId"],
+        event=event,
+    ):
         event = None
     with store.transaction(path, write=True) as db:
         value = store.get(db, app_id)

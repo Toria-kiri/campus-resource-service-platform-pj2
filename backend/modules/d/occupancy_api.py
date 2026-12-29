@@ -226,13 +226,10 @@ def authorize(db, b):
     module = b.source.module
     if module != ("M1" if personal else "M2"):
         raise identity.forbidden()
-    action = "M1_RESERVE" if personal else "M2_APPROVE_L2"
-    actor = b.delegation.actorId
-    access = identity.delegated_access(
-        db, module, actor, action, b.roomId, b.delegation.authorizationRef
-    )
-    if (personal and actor != b.subjectId) or not access.allows(action, b.roomId):
+    if personal and b.delegation.actorId != b.subjectId:
         raise identity.forbidden()
+    actions = ("M1_RESERVE",) if personal else ("M2_REVIEW_L2_APPROVE", "M2_APPROVE_L2")
+    identity.require_resource_action(db, module, b.delegation, b.roomId, *actions)
 
 
 def check_room(db, b):

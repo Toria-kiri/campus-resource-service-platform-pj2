@@ -1,6 +1,6 @@
 # D-ID-RBAC 统一权限管理与六次开发计划
 
-关联 D-01、D-ID、A09、A13。项目开发者已选定十项设计，第一阶段已通过 PR #80 合入 main，第二阶段在分支验证，第三至第六阶段待开发。D 公共变更仍需按阶段人工评审。以审核合入 main 的版本为共同依据。这里的权限编号只用于讨论和验收，不占用接口编号。
+关联 D-01、D-ID、A09、A13。项目开发者已选定十项设计，第一阶段已通过 PR #80 合入 main，第二阶段已通过 PR #81 合入 main，第三阶段在分支验证，第四至第六阶段待开发。D 公共变更仍需按阶段人工评审。以审核合入 main 的版本为共同依据。这里的权限编号只用于讨论和验收，不占用接口编号。
 
 [现有身份实现](D-ID.md) · [开发计划](development-plan.md) · [D 需求](../requirements/D-requirements.md) · [接口约定](../../contracts/conventions.md) · [公共分工](../adr/0005-public-layer-and-business-baseline.md)
 
@@ -129,7 +129,7 @@ E10 维护通知邮箱沿用 D39 现有管理要求，独立列入目录，不�
 | A01～A10 | 学生身份、M1_RESERVE、M1_CHECK_IN、本人归属。M101～M110、M112 | 学生基础项沿用现有检查，不开放普通角色勾选 |
 | A11～A13 | M1_REPORT_READ，M113 教室、座位、必要字段 | M1_ROOM_REPORT、M1_SEAT_REPORT、M1_REPORT_DETAIL |
 | A14 | M106 违约关联详情 | M1_VIOLATION_READ |
-| B01～B05 | D04、D43、D42、D30，原 ROOM_MANAGE | ROOM_CONFIG_READ、ROOM_WINDOW_EDIT、ROOM_ENABLE、ROOM_DISABLE、ROOM_STOP_READ |
+| B01～B05 | D04、D43、D42、D56（D30 限服务），原 ROOM_MANAGE | ROOM_CONFIG_READ、ROOM_WINDOW_EDIT、ROOM_ENABLE、ROOM_DISABLE、ROOM_STOP_READ |
 | B06～B08 | D40 公开规则，D41 旧 ROOM_MANAGE 须覆盖全部教室，D17 | 保留公开查看、ROOM_POLICY_EDIT、ROOM_CODE_DISPLAY。禁止把局部管理自动升级成全局规则修改 |
 | C01～C04 | M201～M206，M2_APPLY 和本人 | M2_ROOM_READ、M2_SUBMIT、本人查看、M2_WITHDRAW |
 | C05～C10 | M207/M208、D49，原 M2_APPROVE_L1/L2 | 每级分别 M2_REVIEW_L1_READ、M2_REVIEW_L1_APPROVE、M2_REVIEW_L1_REJECT，二级用 L2。同步审批学号查询、D20 操作绑定及两级隔离 |
@@ -155,7 +155,7 @@ E10 维护通知邮箱沿用 D39 现有管理要求，独立列入目录，不�
 
 ## RBAC-02 实施记录
 
-基于 origin/main 94ebeb4，分支 feat/RBAC-02-role-management，待人工评审。沿用 RBAC-01 的正式路径、字段、数据所有权和部署方式，无新公共接口或表结构。M2 负责 D 身份服务，M1、M2、M3 复核范围和旧权限兼容，M3 同时核对启停审计。
+基于 origin/main 94ebeb4，分支 feat/RBAC-02-role-management，已通过 #81 合入。沿用 RBAC-01 的正式路径、字段、数据所有权和部署方式，无新公共接口或表结构。M2 负责 D 身份服务，M1、M2、M3 复核范围和旧权限兼容，M3 同时核对启停审计。
 
 - [第 12 版迁移](../../database/migrations/d_012_role_templates.sql)只加 17 个模板。旧编号冲突给新模板另取编号，同名给新模板加「预置」，不覆盖旧角色、成员、会话或授权。升级库按 D45 的实际编号操作。学生和最高管理员的成员由账号身份确定，D53 显示只读模板版本，D47/D48 仅管理显式分配。禁止自授权，也禁止编辑最高管理员历史持有的业务角色以间接提权。
 - [D44 目录](../../backend/modules/d/role_catalog.py)列出分组、适用范围、依赖和关联角色。65 项设计中修20拆成申请、复核两项，另保留旧动作组。D46 校验前提，不自动代选。D45 搜索角色，D52 先按姓名或账号及同一份角色范围过滤再分页，D53 查成员，D55 过滤适用教室，报修保留停用教室。见[管理查询](../../backend/modules/d/role_queries.py)和[HTTP 入口](../../backend/modules/d/identity_api.py)。
@@ -244,3 +244,44 @@ Set-ReviewEnabled $true
 Invoke-RestMethod "$base/users" -Headers $teacher
 Set-RbacValue "users/$uid/roles" $assignment
 ```
+
+## RBAC-03 实施记录
+
+基于 main e0a6673，分支 feat/RBAC-03-action-checks。开发者确认相关负责人同意 D56 管理摘要、M106 只读详情、M2 撤权后仍可按原条件撤销本人申请和 D49 分级待办查看。D 身份权限由 M2 负责，D56 由 M1 负责，D20 由 M3 负责。合入前仍需非作者和受影响模块共同审核。
+
+- D 复用原角色与权限来源。全局时长、开放时间、启用、停用、进度独立检查。D04 仍允许在原访问范围查看教室基本资料。D56 仅返回教室编号、协调编号和进度。D30 不向管理员开放。D07、限制服务、D20、D29、D49 同步核实相应细项或旧授权。
+- M1 把教室查询、座位查询、详情分开。查看不意味着可以代学生取消。本人取消和提前结束在写入前复查授权。
+- M2 按教室和级别区分查看、通过、驳回。原登录下先撤再授，交接前的待办可由新审批人处理。仅查看不能作决定，不能自审或连审两级。学号只随符合条件的待办或本人已处理记录提供。
+- M3 区分派单和改派、维修归属、验收通过和退回、停用和恢复、计划及纠错。仅有 102 维修权，即使另有 101 展码权也看不到 101 的维修任务。只读人员不能被派单。旧 D28 报修与自定义角色区别见[兼容说明](../../contracts/conventions.md#rbac-03-业务检查)。
+- 不新增表、服务或依赖。未修改前端，角色管理、页面权限提示及完整 202 交接演示仍属 RBAC-04～06。下列测试只验证后端。
+
+### RBAC-03 验证证据
+
+- `uv run --locked ruff check .` 和 `uv run --locked ruff format --check .` 通过，191 个文件格式正确。
+- 全量 `uv run --locked pytest -q --tb=short` 通过 263 项，耗时 777.38 秒。保留 1 条 Starlette 测试客户端弃用警告。该轮在最后收紧 D29 可派人员条件前启动，最后改动另做下列专项回归。
+- 加强 202 交接、错误进度编号和只读维修人员拒派断言后，执行 `uv run --locked pytest -q tests/test_rbac_actions.py backend/modules/d/tests/test_identity.py backend/modules/m3/tests/test_dispatch.py`，20 项通过。通过 D46、D48 改变实际角色和教室后重复请求，验证拒绝后恢复授权可以继续操作。测试使用独立临时目录。
+- 另用测试库初始化 12 版，使用临时账号和独立 D 进程，PowerShell 请求 203、202、203 的停用进度，依次为 PROCESSING、403、PROCESSING。同一登录未丢失。没有操作共享库或生产库。
+- 接口检查使用 `uv run --locked --with jsonschema --with openapi-spec-validator python contracts/tools/validate_contracts.py`。通过 4 份 OpenAPI、96 个操作、79 组示例和 730 条本地文档链接检查。
+
+### RBAC-03 手动验收
+
+在仓库根目录用 PowerShell 执行本文件 RBAC-02 的两个终端步骤。使用新的隔离库，运行到 `Set-ReviewEnabled $true` 并查询张老师的权限为止，保留两个终端。张老师在 202 只能一级审批，在 203 管理教室。继续在终端二运行以下命令。
+
+```powershell
+$room = Invoke-RestMethod "$base/rooms/203" -Headers $teacher
+$headers = $teacher + @{'Idempotency-Key'=[guid]::NewGuid().ToString()}
+$body = @{disabled=$true;reason='RBAC-03';expectedVersion=$room.version} | ConvertTo-Json
+$stop = Invoke-RestMethod "$base/rooms/203/status" -Method Put -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod "$base/rooms/203/stop-progress/$($stop.coordinationId)" -Headers $teacher
+Invoke-RestMethod "$base/rooms/202/stop-progress/$($stop.coordinationId)" -Headers $teacher
+```
+
+203 返回 200，仅三项。单独运行 D 时未收到 M1 和 M2 两份完成回执，预期 PROCESSING。最后一条应报 403。再查 203 应仍成功，不需要重新登录。若停用报 409，检查是否复用了旧测试库或版本已经变化。完成后停止隔离 D。
+
+单独核验跨模块流程可执行以下命令。测试自动创建隔离 SQLite 库、启动四个服务、创建临时账号并通过 HTTP 登录。无需输入真实凭据。
+
+```powershell
+uv run --locked pytest -v tests/test_rbac_actions.py --basetemp "tmp/rbac03-$([guid]::NewGuid())"
+```
+
+[专项测试](../../tests/test_rbac_actions.py)中 first 和 reviewer 分别模拟张老师和王老师。检查一级交接、另一人二审、成功后撤销本人申请。其余三项检查 M1 预约和 D56 两份回执齐全后变为 COMPLETED、M3 维修及安全恢复、教室开放时间与全局时长分离。

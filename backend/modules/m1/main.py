@@ -136,7 +136,7 @@ def seats(
     size: Size = 20,
 ):
     d, actor, token = session
-    d.delegation(token, actor, roomId)
+    d.delegation(token, actor, roomId, "M1_SEAT_READ")
     params = dict(page=page, size=size)
     if hasSocket is not None:
         params["hasSocket"] = hasSocket
@@ -148,7 +148,7 @@ def availability(
     session: Session, roomId: Room, startAt: str, endAt: str, seatId: str | None = None
 ):
     d, actor, token = session
-    d.delegation(token, actor, roomId)
+    d.delegation(token, actor, roomId, "M1_AVAILABILITY_READ")
     params = dict(roomId=roomId, startAt=startAt, endAt=endAt)
     if seatId is not None:
         params["seatId"] = seatId
@@ -242,7 +242,7 @@ def report(
     size: Size = 20,
 ):
     d, actor, token = session
-    d.delegation(token, actor, roomId, "M1_REPORT_READ")
+    d.delegation(token, actor, roomId, "M1_SEAT_REPORT" if seatId else "M1_ROOM_REPORT")
     return history.records(
         dateFrom, dateTo, status, page, size, room=roomId, seat=seatId
     )

@@ -56,7 +56,7 @@ def flow(env):
         {
             "manager": (["M3_DISPATCH"], ["101"]),
             "safety": (["M3_RESOURCE_CONTROL"], ["101"]),
-            "worker": (["M3_WORK"], []),
+            "worker": (["M3_WORK"], ["101"]),
             "outside": (["M3_RESOURCE_CONTROL"], ["102"]),
         }
     )

@@ -41,7 +41,9 @@ def query_access(request: Request) -> QueryAccess:
     elif purpose == "PERSONAL":
         rooms = principal.personal_rooms
     elif purpose == "WHOLE_ROOM":
-        rooms = principal.permission_rooms.get("M2_APPLY", ())
+        rooms = principal.permission_rooms.get(
+            "M2_APPLY", set()
+        ) | principal.permission_rooms.get("M2_ROOM_READ", set())
     elif purpose == "REPAIR":
         rooms = principal.permission_rooms.get("M3_REPORT", ())
     else:

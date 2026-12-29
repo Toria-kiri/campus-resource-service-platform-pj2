@@ -106,7 +106,9 @@ class AuthorizationCheck(Input):
 class ApplicantStudentNumberQuery(Input):
     applicantId: NonEmpty
     delegation: Delegation
-    action: Literal["M2_APPROVE_L1", "M2_APPROVE_L2"]
+    action: Literal[
+        "M2_APPROVE_L1", "M2_APPROVE_L2", "M2_REVIEW_L1_READ", "M2_REVIEW_L2_READ"
+    ]
     roomId: RoomId
 
 
@@ -197,7 +199,14 @@ def maintenance_workers(
                 "eligible": True,
             }
             for row in candidates
-            if identity.access_for(db, row).allows("M3_WORK", roomId)
+            if (principal := identity.access_for(db, row)).allows("M3_WORK", roomId)
+            or (
+                principal.allows("M3_WORK_READ", roomId)
+                and any(
+                    principal.allows(action, roomId)
+                    for action in ("M3_START", "M3_PROGRESS", "M3_FINISH")
+                )
+            )
         ]
     return page_value(eligible[offset(page, size) :], page, size)
 

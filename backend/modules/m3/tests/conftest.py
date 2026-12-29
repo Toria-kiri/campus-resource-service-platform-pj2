@@ -352,7 +352,10 @@ def simulated_d():
 @pytest.fixture
 def service_env(simulated_d, tmp_path, monkeypatch):
     d, url = simulated_d
-    d.scopes = {user: (["M3_REPORT"], ["101"]) for user in ("alice", "bob")}
+    d.scopes = {
+        user: (["M3_REPORT", "M3_CANCEL_OWN", "M3_EVALUATE_OWN"], ["101"])
+        for user in ("alice", "bob")
+    }
     d.offline, d.allowed, d.supports_grants = False, True, True
     d.close_mode, d.close_calls, d.fenced = "ok", [], set()
     d.release_mode = "ok"

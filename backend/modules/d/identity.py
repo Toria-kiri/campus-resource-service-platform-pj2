@@ -213,6 +213,11 @@ class Access:
     def allows(self, permission, room_id):
         if permission in STUDENT_ACTIONS:
             return room_id in self.personal_rooms
+        if permission in {
+            "M1_ROOM_REPORT",
+            "M1_SEAT_REPORT",
+        } and room_id in self.permission_rooms.get("M1_REPORT_READ", ()):
+            return True
         return room_id in self.permission_rooms.get(permission, ())
 
     def context(self):
@@ -318,6 +323,10 @@ def effective_access(db, row):
         for code in grant["permissions"]:
             if code in catalog.LEGACY:
                 add(code, "GRANT", grant["grantId"], grant["roomIds"])
+                # Only the historical D28 bundle implies both owner actions.
+                if code == "M3_REPORT":
+                    for own in ("M3_CANCEL_OWN", "M3_EVALUATE_OWN"):
+                        add(own, "GRANT", grant["grantId"], grant["roomIds"])
     return dict(subjectId=uid, sources=sources, grants=grants)
 
 
@@ -388,6 +397,27 @@ def delegated_access(
     ):
         raise forbidden()
     return access_for(db, row)
+
+
+def require_resource_action(db, module, delegation, room, *actions):
+    """Accept a legacy or precise proof only for the exact resource operation."""
+    for action in actions:
+        try:
+            principal = delegated_access(
+                db,
+                module,
+                delegation.actorId,
+                action,
+                room,
+                delegation.authorizationRef,
+            )
+        except IdentityError as error:
+            if error.status != 403:
+                raise
+            continue
+        if principal.allows(action, room):
+            return
+    raise forbidden()
 
 
 def authorize(path, module, actor, action, room, reference, key):

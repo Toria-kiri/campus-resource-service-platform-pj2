@@ -1296,7 +1296,7 @@
         "x-requirements": [
           "M3-R07"
         ],
-        "x-permission": "调度；人员资格和教室范围有效",
+        "x-permission": "按教室分别核验首次派单和改派，人员资格有效",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -1422,7 +1422,7 @@
         "x-state-authority": "M3业务事实；D为资源事实唯一权威",
         "x-callers": "USER",
         "x-preconditions": [
-          "调度；人员资格和教室范围有效；当前合法业务阶段与版本；详见操作原说明"
+          "按教室分别核验首次派单和改派，人员资格有效；当前合法业务阶段与版本；详见操作原说明"
         ],
         "x-state-effects": [
           "派单或改派。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
@@ -1920,7 +1920,7 @@
           "M3-R03",
           "M3-R10"
         ],
-        "x-permission": "独立授权验收人，不得参与本轮维修",
+        "x-permission": "按教室分别核验验收通过或退回，独立验收，确认安全恢复另需恢复权",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -2065,7 +2065,7 @@
         "x-state-authority": "M3业务事实；D为资源事实唯一权威",
         "x-callers": "USER",
         "x-preconditions": [
-          "独立授权验收人，不得参与本轮维修；当前合法业务阶段与版本；详见操作原说明"
+          "按教室分别核验验收通过或退回，独立验收，确认安全恢复另需恢复权；当前合法业务阶段与版本；详见操作原说明"
         ],
         "x-state-effects": [
           "独立技术验收或退回返修。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
@@ -2093,7 +2093,7 @@
           "M3-R18",
           "M3-R13"
         ],
-        "x-permission": "资源管控权限",
+        "x-permission": "按教室核验普通提示或紧急停用 M3_STOP，计划停用 M3_PLAN，兼容原资源管控",
         "x-phase": "P0",
         "x-review-blockers": [],
         "parameters": [
@@ -2238,7 +2238,7 @@
         "x-state-authority": "M3业务事实；D为资源事实唯一权威",
         "x-callers": "USER",
         "x-preconditions": [
-          "资源管控权限；当前合法业务阶段与版本；详见操作原说明"
+          "按教室核验普通提示或紧急停用 M3_STOP，计划停用 M3_PLAN，兼容原资源管控；当前合法业务阶段与版本；详见操作原说明"
         ],
         "x-state-effects": [
           "授权确认提示/计划/紧急影响。执行前重新核实权限、资源范围和合法业务状态；错误分类见共同规范。 仅修改本模块事实；资源变更须D确认，未知不假成功。"
@@ -3204,7 +3204,7 @@
           "M3-R17",
           "M3-R22"
         ],
-        "x-permission": "本教室 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用",
+        "x-permission": "本教室 M3_PLAN 或原 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用",
         "x-phase": "P1",
         "x-review-blockers": [],
         "parameters": [
@@ -3357,7 +3357,7 @@
         "x-state-authority": "M3业务事实；D为资源事实唯一权威",
         "x-callers": "USER",
         "x-preconditions": [
-          "本教室 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用"
+          "本教室 M3_PLAN 或原 M3_RESOURCE_CONTROL；未开工且不在原生效窗口；仅 P1 草稿启用"
         ],
         "x-state-effects": [
           "按版本改期同一来源，D 确认前保留原窗口。响应未知可通过 M318 查询。"

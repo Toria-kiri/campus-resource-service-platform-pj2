@@ -62,6 +62,22 @@ class Context(BaseModel):
     userId: Id
     permissions: list[str]
     roomScopes: list[str]
+    permissionRooms: dict[str, list[str]] | None = None
+
+    def permits(self, code, room):
+        scopes = (
+            self.roomScopes
+            if self.permissionRooms is None
+            else self.permissionRooms.get(code, ())
+        )
+        return code in self.permissions and room in scopes
+
+    def action(self, room, code, legacy):
+        if self.permits(code, room):
+            return code
+        if legacy and self.permits(legacy, room):
+            return legacy
+        raise forbidden()
 
 
 class OpeningWindow(BaseModel):

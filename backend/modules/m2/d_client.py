@@ -29,6 +29,22 @@ def object_value(response):
     return result
 
 
+def action_for(person, room, action, legacy):
+    # D02 remains authoritative. D01 picks which precise proof to sign.
+    scopes = person.get("permissionRooms")
+    if action in person["permissions"] and (
+        scopes is None or room in scopes.get(action, ())
+    ):
+        return action
+    return legacy
+
+
+def review_action(person, room, stage, decision="READ"):
+    return action_for(
+        person, room, f"M2_REVIEW_L{stage}_{decision}", f"M2_APPROVE_L{stage}"
+    )
+
+
 class Directory:
     def __init__(self, client, user_token=None):
         self.client = client
@@ -105,7 +121,7 @@ class Directory:
         items = []
         actor = person["userId"]
         for value, stage in approvals:
-            action = f"M2_APPROVE_L{stage}"
+            action = review_action(person, value["roomId"], stage)
             room, applicant = value["roomId"], value["applicantId"]
             items.append(
                 {

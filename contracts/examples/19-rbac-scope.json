@@ -180,6 +180,24 @@
         }
       },
       "requestSchemaExpectedValid": false
+    },
+    {
+      "operationId": "D56",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/d/rooms/203/stop-progress/stop-203",
+        "headers": {
+          "Authorization": "Bearer <synthetic-user-credential>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "roomId": "203",
+          "coordinationId": "stop-203",
+          "coordinationStatus": "PROCESSING"
+        }
+      }
     }
   ]
 }
